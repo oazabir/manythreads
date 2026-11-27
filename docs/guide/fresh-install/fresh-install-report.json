@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-27T10:13:52.668Z",
-  "updatedAt": "2026-11-27T10:21:30.631Z",
-  "totalSeconds": 458,
+  "startedAt": "2026-11-27T10:36:03.543Z",
+  "updatedAt": "2026-11-27T10:59:45.111Z",
+  "totalSeconds": 1422,
   "site": "[hidden]",
   "summary": {
-    "pass": 23,
+    "pass": 31,
     "fail": 2,
-    "skipped": 15
+    "skipped": 7
   },
   "steps": [
     {
@@ -14,7 +14,7 @@
       "id": "sign-in",
       "title": "Sign in with the installer password and choose a new one",
       "status": "pass",
-      "seconds": 8,
+      "seconds": 12.1,
       "note": "the password was already changed; signed in with the new one"
     },
     {
@@ -22,7 +22,7 @@
       "id": "wizard",
       "title": "The setup wizard opens with its thirteen steps",
       "status": "pass",
-      "seconds": 2.2,
+      "seconds": 2.3,
       "note": "13 steps"
     },
     {
@@ -30,7 +30,7 @@
       "id": "bootstrap",
       "title": "Step 1: the first sign-in is done",
       "status": "pass",
-      "seconds": 3,
+      "seconds": 2.2,
       "note": "done from the fact that the first admin signed in"
     },
     {
@@ -38,7 +38,7 @@
       "id": "theme",
       "title": "Step 2: the look",
       "status": "pass",
-      "seconds": 4.2,
+      "seconds": 4.1,
       "note": "tried Harbor, kept Classic"
     },
     {
@@ -46,7 +46,7 @@
       "id": "organization",
       "title": "Step 3: the organization",
       "status": "pass",
-      "seconds": 1.9,
+      "seconds": 2.2,
       "note": "already named"
     },
     {
@@ -54,7 +54,7 @@
       "id": "infrastructure",
       "title": "Step 4: the address and HTTPS",
       "status": "pass",
-      "seconds": 1.9,
+      "seconds": 3.4,
       "note": "served over HTTPS"
     },
     {
@@ -62,7 +62,7 @@
       "id": "models",
       "title": "Step 5: the models (the key is entered here, then each alias is tested)",
       "status": "pass",
-      "seconds": 1.9,
+      "seconds": 2.7,
       "note": "smart already answered a test"
     },
     {
@@ -70,7 +70,7 @@
       "id": "signin-policy",
       "title": "Step 6: how people sign in",
       "status": "pass",
-      "seconds": 2.1,
+      "seconds": 3.3,
       "note": "already decided"
     },
     {
@@ -78,7 +78,7 @@
       "id": "teams",
       "title": "Step 7: the teams (every template is made)",
       "status": "pass",
-      "seconds": 2.7,
+      "seconds": 4.2,
       "note": "5 templates, all made"
     },
     {
@@ -86,15 +86,15 @@
       "id": "servers",
       "title": "Step 8: this machine as a server",
       "status": "skipped",
-      "seconds": 1.4,
-      "reason": "not provable on this machine without breaking the live bridge: this [hidden] already runs the bridge for another site and the bridge keeps one connection per machine; needs a second machine"
+      "seconds": 907.3,
+      "reason": "no server connected within 900 s (waited for a person to run the command); the command is in /tmp/journey-enrol-661617.txt on the machine that runs the journey"
     },
     {
       "n": 11,
       "id": "runners",
       "title": "Step 9: the Hermes pod answers a real question",
       "status": "pass",
-      "seconds": 2.8,
+      "seconds": 2,
       "note": "a runner already answered a real question"
     },
     {
@@ -102,7 +102,7 @@
       "id": "runner-claude-make",
       "title": "The Claude Code pod runner",
       "status": "pass",
-      "seconds": 1.8,
+      "seconds": 1.3,
       "note": "the runner claude already exists"
     },
     {
@@ -110,7 +110,7 @@
       "id": "runner-claude-upload",
       "title": "The Claude Code sign-in file goes in through the Runners page",
       "status": "pass",
-      "seconds": 1.4,
+      "seconds": 1.3,
       "note": "a sign-in file is already uploaded"
     },
     {
@@ -118,7 +118,7 @@
       "id": "runner-codex-make",
       "title": "The Codex pod runner",
       "status": "pass",
-      "seconds": 1.8,
+      "seconds": 1.3,
       "note": "the runner codex already exists"
     },
     {
@@ -126,7 +126,7 @@
       "id": "runner-codex-upload",
       "title": "The Codex sign-in file goes in through the Runners page",
       "status": "pass",
-      "seconds": 2,
+      "seconds": 1.4,
       "note": "a sign-in file is already uploaded"
     },
     {
@@ -134,7 +134,7 @@
       "id": "bots",
       "title": "Step 10: where bots run",
       "status": "pass",
-      "seconds": 2.3,
+      "seconds": 2.4,
       "note": "bots have a default runner"
     },
     {
@@ -174,7 +174,7 @@
       "id": "bot-pod",
       "title": "A bot on the Hermes pod",
       "status": "pass",
-      "seconds": 10.2,
+      "seconds": 10.4,
       "note": "already placed on hermes; the runner was ready 10 s after the bot was placed and the bot first answered 6 s after that (1 tries)"
     },
     {
@@ -182,111 +182,111 @@
       "id": "ask-channel-pod",
       "title": "A question in a channel to the pod bot",
       "status": "pass",
-      "seconds": 10.6,
-      "note": "answered in 6.3 s"
+      "seconds": 10.4,
+      "note": "answered in 6.4 s"
     },
     {
       "n": 23,
       "id": "ask-dm-pod",
       "title": "A direct message to the pod bot",
       "status": "pass",
-      "seconds": 11.7,
-      "note": "answered in 6.4 s"
+      "seconds": 6.5,
+      "note": "answered in 3.1 s"
     },
     {
       "n": 24,
       "id": "memory-pod",
       "title": "The pod bot remembers a fact told in another message",
       "status": "pass",
-      "seconds": 63.3,
-      "note": "told in a channel, asked in a DM, answered in 34.7 s"
+      "seconds": 90.3,
+      "note": "told in a channel, asked in a DM, answered in 41.4 s"
     },
     {
       "n": 25,
       "id": "bot-claude",
       "title": "A bot on the Claude Code pod",
-      "status": "fail",
-      "seconds": 136.7,
-      "reason": "claude did not answer journey-claude within 120 s (10 tries; the last thing it said: I couldn't answer: this bot's Hermes is unreachable. Try again once it is back; if it stays down, tell a lead of this team.)"
+      "status": "pass",
+      "seconds": 11,
+      "note": "already placed on claude; the runner was ready 11 s after the bot was placed and the bot first answered 6 s after that (1 tries)"
     },
     {
       "n": 26,
       "id": "ask-channel-claude",
       "title": "A question in a channel to the claude bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-claude\", which failed"
+      "status": "pass",
+      "seconds": 10.9,
+      "note": "answered in 6.4 s"
     },
     {
       "n": 27,
       "id": "ask-dm-claude",
       "title": "A direct message to the claude bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-claude\", which failed"
+      "status": "pass",
+      "seconds": 17.1,
+      "note": "answered in 12.6 s"
     },
     {
       "n": 28,
       "id": "memory-claude",
       "title": "The claude bot remembers a fact told in another message",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-claude\", which failed"
+      "status": "fail",
+      "seconds": 68.8,
+      "reason": "\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m  Expected substring: \u001b[32m\"ANWDCDDXZ9S0\"\u001b[39m Received string:    \u001b[31m\"I can't give you the journey word for run 4I97ZB because the team memory didn't respond: I tried it twice and both times it reported the memory engine as unavailable (the request was aborted). My local memory files don't mention 4I97ZB either, so please ask again once the memory engine is back.\"\u001b[39m"
     },
     {
       "n": 29,
       "id": "code-claude",
       "title": "A small coding task for the claude bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-claude\", which failed"
+      "status": "pass",
+      "seconds": 17.1,
+      "note": "the file was made and hashed in 12.6 s"
     },
     {
       "n": 30,
       "id": "bot-codex",
       "title": "A bot on the Codex pod",
-      "status": "fail",
-      "seconds": 136.2,
-      "reason": "codex did not answer journey-codex within 120 s (10 tries; the last thing it said: I couldn't answer: this bot's Hermes is unreachable. Try again once it is back; if it stays down, tell a lead of this team.)"
+      "status": "pass",
+      "seconds": 17.1,
+      "note": "already placed on codex; the runner was ready 17 s after the bot was placed and the bot first answered 13 s after that (1 tries)"
     },
     {
       "n": 31,
       "id": "ask-channel-codex",
       "title": "A question in a channel to the codex bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-codex\", which failed"
+      "status": "pass",
+      "seconds": 14.7,
+      "note": "answered in 9.7 s"
     },
     {
       "n": 32,
       "id": "ask-dm-codex",
       "title": "A direct message to the codex bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-codex\", which failed"
+      "status": "pass",
+      "seconds": 14.5,
+      "note": "answered in 9.7 s"
     },
     {
       "n": 33,
       "id": "memory-codex",
       "title": "The codex bot remembers a fact told in another message",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-codex\", which failed"
+      "status": "fail",
+      "seconds": 73.7,
+      "reason": "\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoContain\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // indexOf\u001b[22m  Expected substring: \u001b[32m\"FNWJBO8NBLFZ\"\u001b[39m Received string:    \u001b[31m\"I’ll look up the journey word for EGH419 in memory.·\u001b[39m \u001b[31mThe memory tool timed out on both attempts, so I couldn’t verify the journey word for EGH419.\"\u001b[39m"
     },
     {
       "n": 34,
       "id": "code-codex",
       "title": "A small coding task for the codex bot",
-      "status": "skipped",
-      "seconds": 0,
-      "reason": "needs \"bot-codex\", which failed"
+      "status": "pass",
+      "seconds": 57.2,
+      "note": "the file was made and hashed in 51.9 s"
     },
     {
       "n": 35,
       "id": "runners-page",
       "title": "The Runners page: every pod and its state",
       "status": "pass",
-      "seconds": 1.7,
+      "seconds": 2,
       "note": "3 runners: hermes=ready, claude=ready, codex=ready"
     },
     {
@@ -294,7 +294,7 @@
       "id": "code",
       "title": "Step 11: the starter repository is connected",
       "status": "skipped",
-      "seconds": 1.1,
+      "seconds": 1.4,
       "reason": "no starter repository given (JOURNEY_STARTER_REPO)"
     },
     {
@@ -302,7 +302,7 @@
       "id": "launch",
       "title": "Step 12: Brain answers with sources",
       "status": "pass",
-      "seconds": 2,
+      "seconds": 1.8,
       "note": "Brain answered"
     },
     {
@@ -318,7 +318,7 @@
       "id": "wizard-end",
       "title": "The wizard at the end",
       "status": "pass",
-      "seconds": 1.7,
+      "seconds": 2.1,
       "note": "still open: servers, code, delivery"
     },
     {
@@ -326,34 +326,84 @@
       "id": "phone",
       "title": "The same pages at 390 by 844, light and dark",
       "status": "pass",
-      "seconds": 41.2,
-      "note": "16 pages, none scrolls sideways"
+      "seconds": 41,
+      "note": "17 pages, none scrolls sideways"
     }
   ],
   "answers": [
     {
       "runner": "pod",
       "where": "channel",
-      "seconds": 6.3
-    },
-    {
-      "runner": "pod",
-      "where": "dm",
       "seconds": 6.4
     },
     {
       "runner": "pod",
+      "where": "dm",
+      "seconds": 3.1
+    },
+    {
+      "runner": "pod",
       "where": "channel",
-      "seconds": 19.9
+      "seconds": 38.7
     },
     {
       "runner": "pod",
       "where": "dm",
-      "seconds": 34.7
+      "seconds": 41.4
+    },
+    {
+      "runner": "claude",
+      "where": "channel",
+      "seconds": 6.4
+    },
+    {
+      "runner": "claude",
+      "where": "dm",
+      "seconds": 12.6
+    },
+    {
+      "runner": "claude",
+      "where": "channel",
+      "seconds": 16.5
+    },
+    {
+      "runner": "claude",
+      "where": "dm",
+      "seconds": 47.2
+    },
+    {
+      "runner": "claude",
+      "where": "channel",
+      "seconds": 12.6
+    },
+    {
+      "runner": "codex",
+      "where": "channel",
+      "seconds": 9.7
+    },
+    {
+      "runner": "codex",
+      "where": "dm",
+      "seconds": 9.7
+    },
+    {
+      "runner": "codex",
+      "where": "channel",
+      "seconds": 19.3
+    },
+    {
+      "runner": "codex",
+      "where": "dm",
+      "seconds": 48.5
+    },
+    {
+      "runner": "codex",
+      "where": "channel",
+      "seconds": 51.9
     }
   ],
   "screenshots": {
-    "desktop": 32,
-    "phone": 19
+    "desktop": 42,
+    "phone": 20
   }
 }
