@@ -46,9 +46,9 @@ export function mediaAddressFor(configured: string, requestOrigin: string | unde
   if (media.protocol !== 'wss:' && media.protocol !== 'ws:') return configured;
   const path = media.pathname.replace(/\/+$/, '');
   if (path === '') return configured;
-  // Only the site's own host is rewritten; without a site address to compare with, nothing is (fail closed).
+  // Only the site's own host NAME is rewritten (the port is left out of the comparison: the chart's address `wss://<domain>/livekit` has none while a site served on a port, https://10.0.0.5:8443, has one); without a site address to compare with, nothing is (fail closed).
   try {
-    if (!publicUrl || new URL(publicUrl).host.toLowerCase() !== media.host.toLowerCase()) return configured;
+    if (!publicUrl || new URL(publicUrl).hostname.toLowerCase() !== media.hostname.toLowerCase()) return configured;
   } catch {
     return configured;
   }

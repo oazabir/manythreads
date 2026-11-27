@@ -37,6 +37,13 @@ describe('mediaAddressFor, the same-origin path form', () => {
     expect(mediaAddressFor(PATH_FORM, 'http://192.168.1.20:3000', SITE)).toBe('ws://192.168.1.20:3000/livekit');
     expect(mediaAddressFor(PATH_FORM, 'http://localhost:3000', SITE)).toBe('ws://localhost:3000/livekit');
   });
+  it('follows when the site itself is served on a port the configured address does not name (a site at a local IP and port)', () => {
+    const site = 'https://10.0.0.5:8443';
+    const configured = 'wss://10.0.0.5/livekit';
+    expect(mediaAddressFor(configured, 'https://10.0.0.5:8443', site)).toBe('wss://10.0.0.5:8443/livekit');
+    expect(mediaAddressFor(configured, 'https://team.other.example', site)).toBe('wss://team.other.example/livekit');
+    expect(mediaAddressFor('wss://media.example.org/livekit', 'https://team.other.example', site)).toBe('wss://media.example.org/livekit');
+  });
   it('keeps a deeper path, drops a trailing slash and keeps a query', () => {
     expect(mediaAddressFor('wss://manythreads.example.org/media/livekit/', 'https://x.example', SITE)).toBe('wss://x.example/media/livekit');
     expect(mediaAddressFor('wss://manythreads.example.org/livekit?a=1', 'https://x.example', SITE)).toBe('wss://x.example/livekit?a=1');
