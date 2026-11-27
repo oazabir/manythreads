@@ -31,6 +31,13 @@ spec:
           podSelector: { matchLabels: { app.kubernetes.io/component: hermes-pod } }
       ports:
         - { port: 8642, protocol: TCP }
+    {{- if .Values.claudePod.enabled }}
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $bots }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: claude-pod } }
+      ports:
+        - { port: 8650, protocol: TCP }
+    {{- end }}
     - to:
         - ipBlock: { cidr: {{ include "manythreads.apiServerCidr" . }} }
       ports:
@@ -53,4 +60,11 @@ spec:
           podSelector: { matchLabels: { app.kubernetes.io/component: hermes-pod } }
       ports:
         - { port: {{ .Values.server.port }}, protocol: TCP }
+    {{- if .Values.claudePod.enabled }}
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $bots }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: claude-pod } }
+      ports:
+        - { port: {{ .Values.server.port }}, protocol: TCP }
+    {{- end }}
 {{- end }}

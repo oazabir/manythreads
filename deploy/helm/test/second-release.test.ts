@@ -132,6 +132,18 @@ describe.skipIf(!haveHelm)('a second release on the same cluster', () => {
     expect(JSON.stringify(from['spec'].ingress)).toContain('test-bots');
   });
 
+  it('opens the server to the Claude Code and Codex pods in the leased namespace only when claudePod is on (P38-05b: bots on them were unreachable)', () => {
+    const find = (docs: K8sDoc[], n: string) => docs.find((d) => d.metadata.name === n)!;
+    const off = renderSecond();
+    expect(JSON.stringify(find(off.docs, 'manythreads-server-to-pods')['spec'].egress)).not.toContain('claude-pod');
+    const on = renderSecond([...SECOND_SET, 'claudePod.enabled=true']);
+    expect(on.code).toBe(0);
+    const to = JSON.stringify(find(on.docs, 'manythreads-server-to-pods')['spec'].egress);
+    expect(to).toContain('claude-pod');
+    expect(to).toContain('8650');
+    expect(JSON.stringify(find(on.docs, 'manythreads-server-from-pods')['spec'].ingress)).toContain('claude-pod');
+  });
+
   it('serves HTTPS with Let\'s Encrypt for the one host and leaves the cluster\'s default certificate to the first release', () => {
     expect(byKind(second.docs, 'TLSStore')).toEqual([]);
     const cert = byKind(second.docs, 'Certificate')[0]!;
