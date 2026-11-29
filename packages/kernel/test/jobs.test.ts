@@ -198,6 +198,54 @@ describe('job queue', () => {
     expect(calls).toEqual({ five: 1, once: 0 });
   }, 60_000);
 
+  it('idle workers make no claim queries: one poll finds the queues with due jobs', async () => {
+    const counted = createSystemPool(db.systemUrl, 8);
+    const seen: string[] = [];
+    counted.on('connect', (client) => {
+      const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+      client.query = ((...args: unknown[]) => {
+        if (typeof args[0] === 'string') seen.push(args[0]);
+        return query(...args);
+      }) as typeof client.query;
+    });
+    const claims = (): number => seen.filter((q) => q.includes("state = 'running', attempts")).length;
+    const polls = (): number => seen.filter((q) => q.includes('SELECT DISTINCT queue FROM app.jobs')).length;
+    const ran: string[] = [];
+    const workers = Array.from({ length: 20 }, (_, i) =>
+      startWorker({ queue: `idle.${i}`, workerId: `w-idle-${i}`, pool: counted, pollMs: 100, handler: () => void ran.push(`idle.${i}`) }),
+    );
+    try {
+      await waitFor(() => claims() >= 20); // each looks once as it starts
+      await sleep(200);
+      seen.length = 0;
+      await sleep(1000);
+      expect(claims()).toBe(0);
+      expect(polls()).toBeGreaterThanOrEqual(3);
+      expect(polls()).toBeLessThanOrEqual(12); // one poll for all twenty, not one each
+
+      // a job that becomes due later is announced only when it is added; the poll finds it when its time comes, and only its worker looks
+      await withSystem((tx) => enqueue(tx, 'idle.7', {}, { runAt: new Date(Date.now() + 500) }), { pool: counted });
+      await waitFor(async () => (await states('idle.7'))['done'] === 1);
+      expect(ran).toEqual(['idle.7']);
+      expect(claims()).toBeLessThanOrEqual(4);
+    } finally {
+      await Promise.all(workers.map((w) => w.stop()));
+      await counted.end();
+    }
+  }, 60_000);
+
+  it('a new job starts at once, and a worker at its limit takes the next as soon as it has room', async () => {
+    const q = 'prompt';
+    const started: number[] = [];
+    // a poll far away: only the announcement and the finished job can start these
+    const w = startWorker({ queue: q, workerId: 'w-prompt', pool, pollMs: 600_000, handler: async () => (started.push(Date.now()), sleep(100)) });
+    await sleep(300);
+    await enqueueMany(q, 3);
+    await waitFor(async () => (await states(q))['done'] === 3, 10_000);
+    await w.stop();
+    expect(started).toHaveLength(3);
+  }, 30_000);
+
   it('failing jobs back off then go dead', async () => {
     const q = 'failing';
     await enqueueMany(q, 1);

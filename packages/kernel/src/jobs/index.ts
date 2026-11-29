@@ -1,7 +1,8 @@
 import type pg from 'pg';
 import { toJob, getSystemPool, withSystem, type Tx, type JobRow } from '../db/index.ts';
-import { backoffMs, listen, sleepUnlessWoken } from '../outbox/listen.ts';
+import { backoffMs } from '../outbox/listen.ts';
 import { latestSlot, parseCron } from './cron.ts';
+import { joinPoller } from './poller.ts';
 import { DEFAULT_MAX_ATTEMPTS, joinReaper } from './reaper.ts';
 
 export { cronMatches, latestSlot, parseCron } from './cron.ts';
@@ -52,6 +53,7 @@ export interface WorkerOptions {
   concurrency?: number;
   /** A payload field name: at most one job per distinct value of it runs at a time, in the whole queue (see `claimJobs`). */
   serialKey?: string;
+  /** How soon after becoming due a job is noticed when no notification told of it (default 5000); the process polls once for all its workers, at the shortest of these. */
   pollMs?: number;
   /** Lease length; heartbeats renew it every leaseMs/3 (default 60000, as in A.8). */
   leaseMs?: number;
@@ -151,12 +153,18 @@ export function startWorker(options: WorkerOptions): Worker {
   const reaperMs = options.reaperMs ?? Math.max(50, Math.floor(leaseMs / 2));
   const pool = options.pool ?? getSystemPool();
   const poolOpt = { pool };
-  const signal: { wake: (() => void) | null } = { wake: null };
+  // A wake that arrives while the loop is busy (claiming, say) is kept, so the loop looks again instead of sleeping through it.
+  let nudged = false;
+  let wakeSleeper: (() => void) | null = null;
+  const wake = (): void => {
+    nudged = true;
+    wakeSleeper?.();
+    wakeSleeper = null;
+  };
   const held = new Map<string, number>(); // job id -> attempt claimed
   let running = true;
   let halted = false;
   let completedCount = 0;
-  let stopListening: (() => Promise<void>) | undefined;
   const inflight = new Set<Promise<void>>();
 
   const finish = async (job: ClaimedJob, err: unknown): Promise<void> => {
@@ -218,13 +226,14 @@ export function startWorker(options: WorkerOptions): Worker {
     ).catch(() => undefined);
   }, Math.max(20, Math.floor(leaseMs / 3)));
 
-  const leaveReaper = joinReaper(pool, { queue, maxAttempts, everyMs: reaperMs, wake: () => signal.wake?.() });
+  const leaveReaper = joinReaper(pool, { queue, maxAttempts, everyMs: reaperMs, wake });
+  const poller = joinPoller(pool, { queue, everyMs: pollMs, hasRoom: () => inflight.size < concurrency, wake });
 
   const loop = (async () => {
-    stopListening = await listen(pool, 'manythreads_jobs', (payload) => {
-      if (payload === queue) signal.wake?.();
-    });
+    // listen first, then look: a job added in between is either seen by the look or announced
+    await poller.ready;
     while (running) {
+      nudged = false;
       const free = concurrency - inflight.size;
       let claimed: ClaimedJob[] = [];
       if (free > 0) {
@@ -236,13 +245,15 @@ export function startWorker(options: WorkerOptions): Worker {
         for (const job of claimed) {
           const p = runJob(job).finally(() => {
             inflight.delete(p);
-            signal.wake?.();
+            wake();
           });
           inflight.add(p);
         }
       }
-      // A full claim means more may be waiting; otherwise sleep until NOTIFY, a finished job, or the poll net.
-      if (running && (free <= 0 || claimed.length < free)) await sleepUnlessWoken(pollMs, signal);
+      // A full claim means more may be waiting. Otherwise there is nothing to do until a new job is announced, a job in flight ends, or the
+      // process's poll finds a due one.
+      const more = free > 0 && claimed.length >= free;
+      if (running && !more && !nudged) await new Promise<void>((resolve) => (wakeSleeper = resolve));
     }
   })();
 
@@ -252,7 +263,7 @@ export function startWorker(options: WorkerOptions): Worker {
       clearInterval(heartbeat);
       leaveReaper();
       await loop;
-      await stopListening?.();
+      await poller.leave();
     })());
 
   return {
@@ -260,12 +271,12 @@ export function startWorker(options: WorkerOptions): Worker {
     halt() {
       halted = true;
       running = false;
-      signal.wake?.();
+      wake();
       shutdown().catch(() => undefined);
     },
     async stop() {
       running = false;
-      signal.wake?.();
+      wake();
       await loop;
       await Promise.allSettled([...inflight]);
       await shutdown();

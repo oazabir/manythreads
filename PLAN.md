@@ -174,7 +174,7 @@ Done when: `docs/retro/phase-N.md` exists; every task merged with a reviewer PAS
 | 36 | 36 | Calls the Discord way and the team Schedule: one live call per channel (voice or video), meetings without a channel, a Schedule in the sidebar, Bookmarks, a calmer composer and the user manual (owner, 2026-11-23 to 2026-11-25) | L | 15, 17, 35 | 10 of 10 built, live |
 | 37 | 37 | Calmer screens and a daily start: the formatting bar on focus, Deliveries as cards, Knowledge sources explained, meetings inside Chat, a Bookmarks panel, Summaries with the threads the person was in lately (owner, 2026-11-25) | M | 36 | 9 of 9 built, live |
 | 38 | 38 | Proof of the whole stack: the specs and documents brought up to date, a call readiness report, a real audio and video call test, a fresh install with the full onboarding journey on the test site, a green full e2e suite (owner, 2026-11-26) | L | 36, 37 | 1 of 6 built |
-| 39 | 39 | A quieter background job system: stuck jobs recovered by their own limit, one poller, old finished timer jobs removed (days set in Settings → Jobs), cheaper bot tool listing and event polling (owner, 2026-11-29) | M | 1 | 1 of 5 built |
+| 39 | 39 | A quieter background job system: stuck jobs recovered by their own limit, one poller, old finished timer jobs removed (days set in Settings → Jobs), cheaper bot tool listing and event polling (owner, 2026-11-29) | M | 1 | 2 of 5 built |
 
 The last column counts tasks against the code; the task-by-task list is **§8 Build ledger**, placed after this section. `STATUS.md` keeps the dated history.
 
@@ -299,7 +299,7 @@ How to read it: **Built** = everything the row describes exists and is wired. **
 | 36 · Calls the Discord way and the team Schedule | 10 | 0 | 0 | 0 |
 | 37 · Calmer screens and a daily start | 9 | 0 | 0 | 0 |
 | 38 · Proof of the whole stack | 1 | 0 | 5 | 0 |
-| 39 · A quieter background job system | 1 | 0 | 4 | 0 |
+| 39 · A quieter background job system | 2 | 0 | 3 | 0 |
 
 ### Phase 1 · Foundations — 12 built, 1 partly, 0 not built
 
@@ -1089,14 +1089,14 @@ The code has grown faster than its proof: the specs, the install and the calls h
 | P38-10 | **Calls and TURN out of the box, the installer (owner 2026-11-27):** `deploy/install/install.sh` turns calls and TURN on for NEW installs only (never in `values-install.yaml`, which upgrades reapply): `media.enabled`, `ingressPath /livekit`, TURN on with `tlsPort 0`, the machine's address in `nodeIp`; extra handling by machine type (public IP or NAT that loops back: address only; NAT that cannot loop back: also advertise the private address and let the relay reach it; local network only: let the relay reach that one private address; `--tls none`: calls stay off; behind Cloudflare: ask first); opens or checks UDP 3478, 50000–50100, 50101–50300 and TCP 7881, blocks outside access to 7880; `--no-calls`; commands to enable calls on an existing install and to check call health; tests and `docs/deploy/install.md`. | Built (not yet deployed); merged 2026-11-27 |
 | P38-11 | **The call address matches the page (owner 2026-11-27):** a person who opens the site through a second domain or a local IP is not blocked by the browser's security policy: the app gives the call address that matches the page they are on. Docker Compose installs have no call server (separate work, not in this row). | Built (not yet deployed); merged 2026-11-27 |
 
-### Phase 39 · A quieter background job system (owner, 2026-11-29) — 1 built, 0 partly, 4 not built
+### Phase 39 · A quieter background job system (owner, 2026-11-29) — 2 built, 0 partly, 3 not built
 
 An idle site asked its database for work far more often than it had work: each of about 100 job queues polled on its own, bot tool listings checked one permission per query, the event queue was read twice a second and finished jobs were never removed. Measured on 2026-11-29: about 36 transactions per second on the live site and 108 on the test site; the `jobs` table 262 MB of a 438 MB database. Targets (estimates): live under 10 transactions and 5 `jobs` scans per second. The central timer list (66 timers) stays as it is.
 
 | ID | Task | Status |
 |---|---|---|
 | P39-01 | **Stuck jobs follow their own queue's limit:** one reaper (the step that recovers a job whose worker stopped) per server process, using each queue's attempt limit; before, every queue's reaper judged every stuck job by its own limit, so a job that may be retried could be given up, and a one-attempt job rerun | Built 2026-11-29 (`packages/kernel/src/jobs/reaper.ts`) |
-| P39-02 | **One poller for all queues:** one query every 5 seconds finds the queues with due jobs and wakes only their workers; new jobs still start at once | Not built |
+| P39-02 | **One poller for all queues:** one query every 5 seconds finds the queues with due jobs and wakes only their workers; new jobs still start at once | Built 2026-11-29 (`packages/kernel/src/jobs/poller.ts`) |
 | P39-03 | **Old finished timer jobs are removed:** hourly, in batches; kept 7 days unless a workspace admin changes it in Settings → Jobs (1 to 365); other jobs and failed jobs are kept; timers that no code declares are switched off at start | Not built |
 | P39-04 | **Bot tool listing checks permissions in one query:** the same decision as today for every tool, including wildcard grants and refusals; a tool call still reads the database each time; find why idle test bots ask for the tool list about 20 times a minute | Not built |
 | P39-05 | **Calmer event polling:** the event queue is read every 5 seconds and at once when an event arrives | Not built |
