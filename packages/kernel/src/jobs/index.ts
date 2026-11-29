@@ -2,8 +2,10 @@ import type pg from 'pg';
 import { toJob, getSystemPool, withSystem, type Tx, type JobRow } from '../db/index.ts';
 import { backoffMs, listen, sleepUnlessWoken } from '../outbox/listen.ts';
 import { latestSlot, parseCron } from './cron.ts';
+import { DEFAULT_MAX_ATTEMPTS, joinReaper } from './reaper.ts';
 
 export { cronMatches, latestSlot, parseCron } from './cron.ts';
+export { reapJobs, type ReapOptions } from './reaper.ts';
 
 export type Job = ReturnType<typeof toJob>;
 
@@ -53,7 +55,7 @@ export interface WorkerOptions {
   pollMs?: number;
   /** Lease length; heartbeats renew it every leaseMs/3 (default 60000, as in A.8). */
   leaseMs?: number;
-  /** How often this worker runs the reaper (default leaseMs/2). */
+  /** How often stuck jobs are looked for (default leaseMs/2); the process runs one reaper, at the shortest of its workers' values. */
   reaperMs?: number;
   maxAttempts?: number;
   backoffBaseMs?: number;
@@ -132,34 +134,6 @@ export async function claimJobs(
   );
 }
 
-/**
- * Reaper: running jobs whose lease is missing (the UNLOGGED table was emptied by a crash) or expired go back to
- * ready, or to dead when attempts are exhausted. Returns how many were requeued.
- */
-export async function reapJobs(options: { maxAttempts?: number; pool?: pg.Pool } = {}): Promise<number> {
-  const { maxAttempts = 5 } = options;
-  return withSystem(
-    async (tx) => {
-      const res = await tx.query(
-        `WITH orphan AS (
-           SELECT j.id FROM app.jobs j
-           WHERE j.state = 'running'
-             AND NOT EXISTS (SELECT 1 FROM app.job_leases l WHERE l.job_id = j.id AND l.expires_at > now())
-           FOR UPDATE OF j SKIP LOCKED),
-         gone AS (DELETE FROM app.job_leases WHERE job_id IN (SELECT id FROM orphan))
-         UPDATE app.jobs j SET
-           state = CASE WHEN j.attempts >= $1 THEN 'dead' ELSE 'ready' END,
-           run_at = now(), last_error = coalesce(j.last_error, 'lease lost'),
-           finished_at = CASE WHEN j.attempts >= $1 THEN now() END
-         FROM orphan WHERE j.id = orphan.id`,
-        [maxAttempts],
-      );
-      return res.rowCount ?? 0;
-    },
-    options.pool ? { pool: options.pool } : {},
-  );
-}
-
 /** Pulls ready jobs of one queue, runs them with bounded concurrency, heartbeats leases, backs off, dead-letters. */
 export function startWorker(options: WorkerOptions): Worker {
   const {
@@ -170,7 +144,7 @@ export function startWorker(options: WorkerOptions): Worker {
     serialKey,
     pollMs = 5000,
     leaseMs = 60_000,
-    maxAttempts = 5,
+    maxAttempts = DEFAULT_MAX_ATTEMPTS,
     backoffBaseMs = 1000,
     backoffCapMs = 300_000,
   } = options;
@@ -244,10 +218,7 @@ export function startWorker(options: WorkerOptions): Worker {
     ).catch(() => undefined);
   }, Math.max(20, Math.floor(leaseMs / 3)));
 
-  const reaper = setInterval(() => {
-    if (halted) return;
-    reapJobs({ maxAttempts, pool }).then((n) => n > 0 && signal.wake?.(), () => undefined);
-  }, reaperMs);
+  const leaveReaper = joinReaper(pool, { queue, maxAttempts, everyMs: reaperMs, wake: () => signal.wake?.() });
 
   const loop = (async () => {
     stopListening = await listen(pool, 'manythreads_jobs', (payload) => {
@@ -279,7 +250,7 @@ export function startWorker(options: WorkerOptions): Worker {
   const shutdown = (): Promise<void> =>
     (shutdownDone ??= (async () => {
       clearInterval(heartbeat);
-      clearInterval(reaper);
+      leaveReaper();
       await loop;
       await stopListening?.();
     })());

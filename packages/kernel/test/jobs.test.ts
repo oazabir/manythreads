@@ -159,6 +159,45 @@ describe('job queue', () => {
     expect(Number(requeued.rows[0].n)).toBeGreaterThanOrEqual(1); // the victim's job was reaped and rerun
   }, 60_000);
 
+  // A job whose worker died: running, with the attempts it has used, and no lease.
+  const stuck = async (queue: string, attempts: number): Promise<string> =>
+    (await owner.query<{ id: string }>(`INSERT INTO app.jobs (queue, state, attempts) VALUES ($1, 'running', $2) RETURNING id`, [queue, attempts])).rows[0]!.id;
+  const jobRow = async (id: string): Promise<{ state: string; attempts: number; last_error: string | null }> =>
+    (await owner.query<{ state: string; attempts: number; last_error: string | null }>('SELECT state, attempts, last_error FROM app.jobs WHERE id = $1', [id])).rows[0]!;
+
+  it('reaper: each stuck job is judged by its own queue\'s attempt limit', async () => {
+    const [five, fiveUsedUp, once, unknown, unknownUsedUp] = await Promise.all([
+      stuck('lim.five', 1),
+      stuck('lim.five', 5),
+      stuck('lim.once', 1),
+      stuck('lim.unknown', 4),
+      stuck('lim.unknown', 5),
+    ]);
+    expect(await reapJobs({ pool, limits: new Map([['lim.five', 5], ['lim.once', 1]]) })).toBe(5);
+    expect((await jobRow(five)).state).toBe('ready'); // not given up because another queue allows one attempt
+    expect((await jobRow(fiveUsedUp)).state).toBe('dead');
+    expect(await jobRow(once)).toMatchObject({ state: 'dead', attempts: 1, last_error: 'lease lost' }); // never rerun
+    expect((await jobRow(unknown)).state).toBe('ready'); // a queue nobody here knows has the default of 5
+    expect((await jobRow(unknownUsedUp)).state).toBe('dead');
+    await owner.query(`DELETE FROM app.jobs WHERE queue LIKE 'lim.%'`);
+  });
+
+  it('reaper: workers with different limits in one process do not decide for each other', async () => {
+    const calls = { five: 0, once: 0 };
+    const mk = (name: keyof typeof calls, maxAttempts: number, reaperMs: number) =>
+      startWorker({ queue: `shared.${name}`, workerId: `w-${name}`, pool, pollMs: 40, reaperMs, maxAttempts, handler: () => void calls[name]++ });
+    // The one-attempt worker looks most often: before there was one reaper, it gave up the other queue's job.
+    const workers = [mk('once', 1, 50), mk('five', 5, 5000)];
+    const five = await stuck('shared.five', 1);
+    const once = await stuck('shared.once', 1);
+    await waitFor(async () => (await jobRow(five)).state === 'done' && (await jobRow(once)).state === 'dead');
+    await sleep(200);
+    await Promise.all(workers.map((w) => w.stop()));
+    expect(await jobRow(five)).toMatchObject({ state: 'done', attempts: 2 });
+    expect(await jobRow(once)).toMatchObject({ state: 'dead', attempts: 1 });
+    expect(calls).toEqual({ five: 1, once: 0 });
+  }, 60_000);
+
   it('failing jobs back off then go dead', async () => {
     const q = 'failing';
     await enqueueMany(q, 1);
