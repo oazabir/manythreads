@@ -110,6 +110,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'knowledge.document.removed': { teamId: id(20), baseId: id(90), documentId: id(91), removedBy: id(13), at: AT },
   'knowledge.base.resynced': { teamId: id(20), baseId: id(90), checked: 3, updated: 1, added: 0, removed: 0, failed: 0, resyncedBy: id(13), at: AT },
   'retention.settings.changed': { changedBy: id(13), runLogDays: { from: 30, to: 60 }, memoryLogDays: { from: 30, to: 30 }, changedAt: AT },
+  'retention.job_history.changed': { changedBy: id(13), keepDays: { from: 7, to: 30 }, changedAt: AT },
   'linkpreview.settings.updated': { changedBy: id(13), enabled: { from: true, to: false }, allowCount: { from: 0, to: 2 }, denyCount: { from: 1, to: 1 }, at: AT },
   'channel.custom_emoji.changed': { emojiId: id(92), name: 'party_parrot', change: 'added', changedBy: id(13), at: AT },
   'import.run.uploaded': { runId: id(80), source: 'slack', teamId: id(20), size: 1200, uploadedBy: id(13), at: AT },

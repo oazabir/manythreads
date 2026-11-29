@@ -44,6 +44,7 @@ import { ConversationsFeedbackGivenEvent } from './conversations.feedback.given.
 import { ConversationsTurnRegeneratedEvent } from './conversations.turn.regenerated.ts';
 import { RetentionSweepCompletedEvent } from './retention.sweep.completed.ts';
 import { RetentionSettingsChangedEvent } from './retention.settings.changed.ts';
+import { RetentionJobHistoryChangedEvent } from './retention.job_history.changed.ts';
 import { LinkPreviewSettingsUpdatedEvent } from './linkpreview.settings.updated.ts';
 import { ImportPersonClaimedEvent } from './import.person.claimed.ts';
 import { ImportRunAnalysedEvent } from './import.run.analysed.ts';
@@ -288,6 +289,7 @@ export const eventRegistry = {
   'answer.answer.shared': { 1: AnswerAnswerSharedEvent },
   'retention.sweep.completed': { 1: RetentionSweepCompletedEvent },
   'retention.settings.changed': { 1: RetentionSettingsChangedEvent },
+  'retention.job_history.changed': { 1: RetentionJobHistoryChangedEvent },
   'linkpreview.settings.updated': { 1: LinkPreviewSettingsUpdatedEvent },
   'import.run.uploaded': { 1: ImportRunUploadedEvent },
   'import.run.analysed': { 1: ImportRunAnalysedEvent },
@@ -557,6 +559,7 @@ export type AnyEvent =
   | z.infer<typeof ConversationsTurnRegeneratedEvent>
   | z.infer<typeof RetentionSweepCompletedEvent>
   | z.infer<typeof RetentionSettingsChangedEvent>
+  | z.infer<typeof RetentionJobHistoryChangedEvent>
   | z.infer<typeof LinkPreviewSettingsUpdatedEvent>
   | z.infer<typeof ImportRunUploadedEvent>
   | z.infer<typeof ImportRunAnalysedEvent>
@@ -679,6 +682,7 @@ export type LatestEvent =
   | z.infer<typeof ConversationsTurnRegeneratedEvent>
   | z.infer<typeof RetentionSweepCompletedEvent>
   | z.infer<typeof RetentionSettingsChangedEvent>
+  | z.infer<typeof RetentionJobHistoryChangedEvent>
   | z.infer<typeof LinkPreviewSettingsUpdatedEvent>
   | z.infer<typeof ImportRunUploadedEvent>
   | z.infer<typeof ImportRunAnalysedEvent>

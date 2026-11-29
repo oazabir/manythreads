@@ -28,6 +28,7 @@ import { SignInMethods } from './screens/SignInMethods';
 import { Shell } from './shell/Shell';
 import { WorkspaceHttps } from './screens/https/WorkspaceHttps';
 import { SystemHealth } from './screens/health/SystemHealth';
+import { JobSettings } from './screens/admin/jobs/JobSettings';
 import { Audit } from './screens/audit/Audit';
 import { BotUsage, TeamUsage, WorkspaceUsage } from './screens/usage/UsageScreens';
 import { ImportScreen } from './screens/import/ImportScreen';
@@ -216,6 +217,7 @@ function AppRoutes() {
               <Route path="memory-sharing" element={<MemorySharing />} />
               <Route path="https" element={<WorkspaceHttps />} />
               <Route path="health" element={<SystemHealth />} />
+              <Route path="jobs" element={<JobSettings />} />
               <Route path="guardrails" element={<Guardrails />} />
               <Route path="audit" element={<Audit />} />
               <Route path="usage" element={<WorkspaceUsage />} />

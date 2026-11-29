@@ -32,6 +32,7 @@ export * from './mcp.ts';
 export * from './approval.ts';
 export * from './memory.ts';
 export * from './retention.ts';
+export * from './job-history.ts';
 export * from './task.ts';
 export * from './scheduled-job.ts';
 export * from './personal-routine-recipes.ts';

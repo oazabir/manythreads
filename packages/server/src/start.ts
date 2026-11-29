@@ -25,6 +25,7 @@ import {
   loadPlugins,
   processedOnce,
   readMigrationFiles,
+  retireSchedules,
   schedule,
   startConsumer,
   startScheduler,
@@ -427,15 +428,15 @@ export async function startServer(options: StartServerOptions): Promise<RunningS
   let scheduler: { stop(): void } | undefined;
   if (options.jobWorkers !== false) {
     const scheduled = host.registries.jobs.list().filter((e) => e.value.options.cron !== undefined);
-    if (scheduled.length > 0) {
-      await withSystem(
-        async (tx) => {
-          for (const { value } of scheduled) await schedule(tx, value.queue, value.options.cron as string, value.queue, {});
-        },
-        { pool: systemPool },
-      );
-      scheduler = startScheduler({ pool: systemPool });
-    }
+    const retired = await withSystem(
+      async (tx) => {
+        for (const { value } of scheduled) await schedule(tx, value.queue, value.options.cron as string, value.queue, {});
+        return retireSchedules(tx, scheduled.map((e) => e.value.queue));
+      },
+      { pool: systemPool },
+    );
+    if (retired.length > 0) app.log.warn(`jobs: switched off ${retired.length} timer(s) that no code declares: ${retired.join(', ')}`);
+    if (scheduled.length > 0) scheduler = startScheduler({ pool: systemPool });
   }
 
   await app.listen({ port: options.port ?? 0, host: options.host ?? '127.0.0.1' });

@@ -2,7 +2,7 @@
 
 Run logs are kept for a window and then pruned; **the audit trail never is** (SPEC §15, PLAN P5-14). One plugin, one daily sweep, small batches, a dry-run mode, and a window each workspace chooses within bounds.
 
-Package: `packages/plugins/retention`. Manifest: `extends: ['event.emit', 'job.register']`, `dependsOn: ['bots', 'memory', 'approvals', 'meetings']`, emits `retention.sweep.completed` and `retention.settings.changed`. Schemas: `packages/shared/src/{entities/retention,api/retention,events/retention.*}`.
+Package: `packages/plugins/retention`. Manifest: `extends: ['event.emit', 'job.register']`, `dependsOn: ['bots', 'memory', 'approvals', 'meetings']`, emits `retention.sweep.completed`, `retention.settings.changed` and `retention.job_history.changed`. Schemas: `packages/shared/src/{entities/retention,entities/job-history,api/retention,events/retention.*}`. It also removes the history of finished timer jobs (see below).
 
 ## What is pruned, and what never is
 
@@ -14,7 +14,8 @@ Package: `packages/plugins/retention`. Manifest: `extends: ['event.emit', 'job.r
 
 | Never pruned | Why |
 |---|---|
-| `events` (and everything an auditor export reads from it), `outbox`, `jobs` | the audit trail. The system role has no UPDATE or DELETE on `events`, and no code here names it. The sweep's own result is an event. Delivery state (`outbox`, `jobs`) is the kernel's: no retention policy yet (open) |
+| `events` (and everything an auditor export reads from it), `outbox` | the audit trail. The system role has no UPDATE or DELETE on `events`, and no code here names it. The sweep's own result is an event. Delivery state (`outbox`) is the kernel's: no retention policy yet (open) |
+| `jobs` that failed (`dead`) and finished jobs of queues that have no timer | looked into, or read after they finish (a bot's run, a mail claim). Finished **timer** jobs are removed: see "Job history" |
 | `approvals` and `approval_decisions` | who decided what is an action record (SPEC §15); the Approvals inbox's history. Not pruned by default and not configurable here (a workspace that wants it later gets a third window, and a memo for the feed — see below) |
 | `llm_spend` | the money ledger is append-only for every role |
 | `memory_retain_log` lines `withheld` | SPEC §15's "what was withheld" record: one per source and reason, bounded by the feed's volume |
@@ -25,6 +26,16 @@ Package: `packages/plugins/retention`. Manifest: `extends: ['event.emit', 'job.r
 | documents in the memory bank, the team repo, pages, files | retention is about logs, not about memory: the run summary document of a pruned run stays in the bank |
 
 > **Open, for the owner:** `run_source_log` is today the only record of "what a run reached" (SPEC §15's audit store is the `audit` plugin, phase 10). Pruning it at 90 days is PLAN's rule and the default; a workspace can raise it to ten years, and the deployment keeps it at `dry-run` until an operator says `on`.
+
+## Job history (finished timer jobs, P39-03)
+
+A **timer job** is one run of the platform's own repeating work: a queue listed in `app.job_schedules`. A site makes tens of thousands a day and nothing reads a finished one.
+
+* **What goes:** rows of `app.jobs` with `state = 'done'`, a timer queue, and `finished_at` older than the number of days. Nothing else: failed (`dead`) jobs and finished jobs of other queues stay.
+* **How long:** 7 days unless a workspace owner or admin changes it in **Settings → Jobs** (1 to 365; a value outside is refused, never clamped). Table `app.job_history_settings`; `GET` / `PUT /api/workspace/job-history`; a change is the audited event `retention.job_history.changed`. Jobs belong to the whole installation, so with several workspaces the longest choice wins.
+* **When:** `retention.job-history`, hourly at minute 23, 5,000 rows per transaction until none are left. The page shows what the last cleanup removed.
+* **Mode:** it runs in `dry-run` (the default) as well as `on`, because it removes queue bookkeeping and no record of who did what; `MANYTHREADS_RETENTION=off` stops it.
+* The table file does not shrink by itself; Postgres reuses the freed space. A one-off `VACUUM FULL app.jobs` returns it to the disk but locks the table while it runs, so it is for a quiet moment.
 
 ## Mode and windows
 
@@ -67,11 +78,12 @@ The system role has no DELETE on the append-only retain log and gains none: `app
 * `test/sweep.test.ts` ("Personal spaces of deactivated people") — 31 days empties a space, 29 days, an active person and a reactivated one keep theirs, a dry run counts only, the next sweep counts none, a forged recent cutoff deletes nothing.
 * `test/rows.test.ts` — the mapper of `retention_settings` (defaults, bounds, two summaries, `updatedAt` null).
 * `test/retention.test.ts` — through the real server: who may read and change the windows (200 / 403 / 401), bounds refused (400), the audit events (none for a no-op change), a dry run that deletes nothing and is not "the last sweep", the daily job with the mode `on` pruning exactly what is outside the workspace's window, a preview after it leaving the real summary alone, `off`, the audit trail untouched.
+* `test/job-history.test.ts` — through the real server: who may read and change the days, what the cleanup removes and keeps, a backlog larger than a batch, bounds, the audit event, `off`.
 * `packages/plugins/memory/test/feed-drain.test.ts` ("after retention pruned the run") and `test/rls/memo.test.ts`; `packages/shared/test/events/phase5-retention-contracts.test.ts`.
 
 ## Not here (open)
 
-* `app.jobs`, `app.outbox`, `app.outbox_processed` and `app.events` have no policy: events never (the audit trail); jobs and outbox are the kernel's delivery state and grow without bound.
+* `app.outbox`, `app.outbox_processed` and `app.events` have no policy: events never (the audit trail); the outbox is the kernel's delivery state and grows without bound. So do the finished jobs of queues that have no timer.
 * Decided approvals are not pruned (see above); a window for them needs the memo to carry what `resolveApproval` reads.
 * Revoked pairing tokens, expired sessions: identity's and bots' own housekeeping.
 * The Workspace → Retention screen (the routes are ready).

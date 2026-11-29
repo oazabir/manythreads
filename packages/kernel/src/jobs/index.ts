@@ -304,6 +304,17 @@ export async function schedule(
 }
 
 /**
+ * Switches off every stored schedule whose name is not in `declared`: a timer of code that was removed would otherwise go on adding jobs that no
+ * worker takes. A schedule declared again is switched on again by `schedule`. Needs a system transaction. Returns the names switched off.
+ */
+export async function retireSchedules(tx: Tx, declared: readonly string[]): Promise<string[]> {
+  const res = await tx.query<{ name: string }>('UPDATE app.job_schedules SET enabled = false WHERE enabled AND name <> ALL($1::text[]) RETURNING name', [
+    declared,
+  ]);
+  return res.rows.map((r) => r.name);
+}
+
+/**
  * Enqueues the latest due slot of every enabled schedule (missed slots coalesce into one run). Safe from many
  * replicas: the schedule row is locked, `last_slot` advances in the same transaction as the enqueue, and the dedupe
  * key is `name@slot`. Returns the number of jobs enqueued.

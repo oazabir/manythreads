@@ -170,6 +170,7 @@ export const AUDIT_ACTIONS = {
   'knowledge.document_removed': { category: 'content', label: 'Removed a document from a knowledge base' },
   'knowledge.base_resynced': { category: 'content', label: 'Re-read a knowledge base' },
   'retention.settings_changed': { category: 'settings', label: 'Changed retention' },
+  'retention.job_history_changed': { category: 'settings', label: 'Changed job history' },
   'linkpreview.settings_changed': { category: 'settings', label: 'Changed link previews' },
   'emoji.added': { category: 'settings', label: 'Added a custom emoji' },
   'emoji.deleted': { category: 'settings', label: 'Removed a custom emoji' },

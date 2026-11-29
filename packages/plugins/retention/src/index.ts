@@ -1,17 +1,20 @@
 import { definePlugin, type PluginContext } from '@manythreads/sdk';
 import { RetentionSweepSummary } from '@manythreads/shared';
 import { retentionMode } from './config.ts';
+import { registerJobHistory } from './job-history.ts';
 import { registerRoutes } from './routes.ts';
 import { PRUNE_QUEUE, SWEEP_QUEUE, SweepState, startSweep, sweepStep } from './sweep.ts';
 
 export { retentionBatch, retentionMode } from './config.ts';
+export { JOB_HISTORY_QUEUE } from './job-history.ts';
 export { PRUNE_QUEUE, SWEEP_QUEUE, SweepState, emptyCounts, loadWindows, startSweep, sweepStep } from './sweep.ts';
 
 /**
  * retention (PLAN P5-14; SPEC §15): run logs are kept for a window (90 days by default, per workspace within bounds) and then pruned, in small
  * batches, by a daily sweep. It deletes run logs and the memory feed's own bookkeeping and never the audit trail: `events`, approvals and their
  * decisions, the spend ledger, withheld lines and the newest state of any source are outside its reach. The deployment's mode
- * (`MANYTHREADS_RETENTION`) is `dry-run` unless an operator says `on`. docs/plugins/retention.md.
+ * (`MANYTHREADS_RETENTION`) is `dry-run` unless an operator says `on`. It also removes the history of finished timer jobs (P39-03), which is
+ * queue bookkeeping and runs in either mode. docs/plugins/retention.md.
  */
 export default definePlugin({
   manifest: {
@@ -19,7 +22,7 @@ export default definePlugin({
     version: '0.1.0',
     kind: 'server',
     extends: ['event.emit', 'job.register'],
-    events: { emits: ['retention.sweep.completed', 'retention.settings.changed'], consumes: [] },
+    events: { emits: ['retention.sweep.completed', 'retention.settings.changed', 'retention.job_history.changed'], consumes: [] },
     // bot_runs and run_source_log (bots), the memo and the log's pruning door (memory), the approvals a run may still be needed by, the Personal files of
     // people deactivated for 30 days (files, memory, memory-inbox, knowledge), and the recordings of voice rooms whose audio is past its keep days (meetings).
     dependsOn: ['bots', 'memory', 'approvals', 'files', 'memory-inbox', 'knowledge', 'meetings'],
@@ -27,6 +30,8 @@ export default definePlugin({
   },
   register(ctx: PluginContext) {
     registerRoutes(ctx);
+    // The hourly removal of finished timer jobs and the settings page for it (job-history.ts).
+    registerJobHistory(ctx);
 
     // The daily sweep (03:07 UTC): one chain of `retention.prune` jobs per workspace. Dry run unless the deployment says `on`.
     ctx.jobs.register(

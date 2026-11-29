@@ -3,7 +3,7 @@ import { createTestDatabase, dropTestDatabase, type TestDatabase, testPool } fro
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSystemPool, withSystem } from '../src/db/index.ts';
-import { cronMatches, enqueue, latestSlot, parseCron, reapJobs, schedule, startWorker, tickSchedules } from '../src/jobs/index.ts';
+import { cronMatches, enqueue, latestSlot, parseCron, reapJobs, retireSchedules, schedule, startWorker, tickSchedules } from '../src/jobs/index.ts';
 
 let db: TestDatabase;
 let pool: pg.Pool;
@@ -299,6 +299,21 @@ describe('job queue', () => {
 });
 
 describe('cron ticker', () => {
+  it('switches off a schedule no code declares, and a declared one back on', async () => {
+    const enabled = async (name: string): Promise<boolean> => (await owner.query<{ enabled: boolean }>('SELECT enabled FROM app.job_schedules WHERE name = $1', [name])).rows[0]!.enabled;
+    await withSystem(async (tx) => {
+      await schedule(tx, 'retire.kept', '0 0 1 1 *', 'retire.kept');
+      await schedule(tx, 'retire.gone', '0 0 1 1 *', 'retire.gone');
+    }, { pool });
+    const others = (await owner.query<{ name: string }>("SELECT name FROM app.job_schedules WHERE name <> 'retire.gone'")).rows.map((r) => r.name);
+    expect(await withSystem((tx) => retireSchedules(tx, others), { pool })).toEqual(['retire.gone']);
+    expect(await enabled('retire.kept')).toBe(true);
+    expect(await enabled('retire.gone')).toBe(false);
+    await withSystem((tx) => schedule(tx, 'retire.gone', '0 0 1 1 *', 'retire.gone'), { pool });
+    expect(await enabled('retire.gone')).toBe(true);
+    await owner.query("DELETE FROM app.job_schedules WHERE name LIKE 'retire.%'");
+  });
+
   it('enqueues once per slot, even from concurrent tickers', async () => {
     await withSystem((tx) => schedule(tx, 'every-minute', '* * * * *', 'cronq', { tick: true }), { pool });
     const t1 = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 2 * 60_000 + 10_000);

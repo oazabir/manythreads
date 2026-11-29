@@ -786,6 +786,10 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     };
     return { action: 'retention.settings_changed', who: actor(e['changedBy']), target: of('retention', null), reason: `Run logs ${win(e['runLogDays'])}; memory log ${win(e['memoryLogDays'])}` };
   },
+  'retention.job_history.changed': (e) => {
+    const o = e['keepDays'] && typeof e['keepDays'] === 'object' ? (e['keepDays'] as Fields) : {};
+    return { action: 'retention.job_history_changed', who: actor(e['changedBy']), target: of('retention', null), reason: `Finished timer jobs kept ${num(o['from'])} to ${num(o['to'])} days` };
+  },
   'linkpreview.settings.updated': (e) => {
     const flag = (v: unknown): boolean | null => (v && typeof v === 'object' && typeof (v as Fields)['to'] === 'boolean' ? ((v as Fields)['to'] as boolean) : null);
     const count = (v: unknown): number => (v && typeof v === 'object' ? num((v as Fields)['to']) : 0);

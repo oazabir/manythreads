@@ -1,4 +1,10 @@
 import {
+  JobHistorySettingsResponse,
+  SetJobHistorySettingsRequest,
+  getJobHistorySettingsRoute,
+  setJobHistorySettingsRoute,
+} from '@manythreads/shared';
+import {
   ListSavedBookmarksQuery,
   ListSavedBookmarksResponse,
   RemoveSavedBookmarkResponse,
@@ -604,6 +610,9 @@ export const fetchWorkspaceMembers = () => call(listWorkspaceMembersRoute, { res
 export const fetchWorkspace = () => call(getWorkspaceRoute, { response: GetWorkspaceResponse });
 export const fetchWorkspaceHttps = () => call(getWorkspaceHttpsRoute, { response: GetWorkspaceHttpsResponse });
 export const fetchOpsHealth = () => call(getOpsHealthRoute, { response: OpsHealthResponse });
+export const fetchJobHistorySettings = () => call(getJobHistorySettingsRoute, { response: JobHistorySettingsResponse });
+export const saveJobHistorySettings = (body: SetJobHistorySettingsRequest) =>
+  call(setJobHistorySettingsRoute, { request: SetJobHistorySettingsRequest, response: JobHistorySettingsResponse }, body);
 
 // ---- audit console (workspace admins) ---------------------------------------------------------------------
 export const fetchAudit = (query: Partial<ListAuditQuery>) => call(listAuditRoute, { request: ListAuditQuery, response: ListAuditResponse }, ListAuditQuery.parse(query));

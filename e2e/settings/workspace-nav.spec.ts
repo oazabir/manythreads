@@ -18,7 +18,7 @@ const GROUPS: Record<string, string[]> = {
   People: ['General', 'Members', 'Roles', 'Sign-in'],
   'Bots and models': ['LLM', 'Runners', 'Brain', 'Memory sharing', 'Connected apps', 'Chat apps'],
   Security: ['Data protection', 'Domain & HTTPS', 'Audit'],
-  Operations: ['Setup', 'System health', 'Usage', 'Import'],
+  Operations: ['Setup', 'System health', 'Jobs', 'Usage', 'Import'],
 };
 
 test('an admin sees four workspace groups in order, with an icon on each item', async ({ browser, playwright, isMobile }) => {
