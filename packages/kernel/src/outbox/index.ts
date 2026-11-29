@@ -24,7 +24,7 @@ export interface ConsumerOptions {
   handler: OutboxHandler;
   /** Rows claimed per round (default 50). */
   batch?: number;
-  /** Poll interval, the safety net behind LISTEN (default 5000). */
+  /** Poll interval, the safety net behind LISTEN (default 5000): it finds retries that came due and anything a lost notification left. */
   pollMs?: number;
   /** How long a claim is held before another consumer may take the row again (default 30000). */
   leaseMs?: number;
@@ -117,6 +117,8 @@ export function startConsumer(options: ConsumerOptions): Consumer {
   const pool = options.pool ?? getSystemPool();
   const poolOpt = { pool };
   const signal: { wake: (() => void) | null } = { wake: null };
+  // A notification that arrives while a round is being claimed or handled is remembered, so the next round starts at once (P39-05).
+  let nudged = false;
   let running = true;
   let halted = false;
   let deliveredCount = 0;
@@ -178,17 +180,20 @@ export function startConsumer(options: ConsumerOptions): Consumer {
 
   const loop = (async () => {
     stopListening = await listen(pool, 'manythreads_outbox', (payload) => {
-      if (payload === subscriber) signal.wake?.();
+      if (payload !== subscriber) return;
+      nudged = true;
+      signal.wake?.();
     });
     while (running) {
       let rows: ClaimedRow[] = [];
+      nudged = false;
       try {
         rows = await claimOutbox(subscriber, { batch, leaseMs, maxAttempts, pool });
         if (rows.length > 0 && running) await processRound(rows);
       } catch {
         rows = []; // transient DB error: fall through to the poll sleep
       }
-      if (running && rows.length < batch) await sleepUnlessWoken(pollMs, signal);
+      if (running && !nudged && rows.length < batch) await sleepUnlessWoken(pollMs, signal);
     }
   })();
 

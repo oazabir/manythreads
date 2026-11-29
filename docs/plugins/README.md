@@ -192,7 +192,7 @@ ctx.http.route({
 
 Event types are `domain.noun.verb` and must exist in the registry in `packages/shared/src/events` (the registry is the
 only place a payload shape is defined). `emit` validates, writes `events` and `outbox` in your transaction and throws
-(writing nothing) on an invalid payload. Subscribers run from the outbox, at least once; make effects idempotent. The
+(writing nothing) on an invalid payload. Subscribers run from the outbox, at least once (a new event is delivered at once, on a database notification; the queue is also read every 5 seconds, which is when a failed delivery that is due again is retried); make effects idempotent. The
 host dedupes per subscriber, so a handler's own transaction is the unit of exactly-once effect.
 
 ### Reading an address a person typed

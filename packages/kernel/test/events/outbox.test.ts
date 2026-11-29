@@ -125,6 +125,38 @@ describe('outbox consumers', () => {
     expect(Number(redelivered.rows[0].n)).toBe(20);
   }, 30_000);
 
+  it('takes an event that arrives while it is busy at once, not at the next poll', async () => {
+    const got: string[] = [];
+    let release = (): void => undefined;
+    const busy = new Promise<void>((resolve) => (release = resolve));
+    const add = async (): Promise<void> => {
+      await seed('busy', 1);
+      await owner.query("SELECT pg_notify('manythreads_outbox', 'busy')");
+    };
+    // a poll far beyond the test's patience: only a notification can bring the second event
+    const c = startConsumer({
+      subscriber: 'busy',
+      pool,
+      pollMs: 120_000,
+      handler: async (_event, meta) => {
+        got.push(meta.eventId);
+        if (got.length === 1) await busy;
+      },
+    });
+    try {
+      await new Promise((r) => setTimeout(r, 500)); // listening, and asleep after a first empty round
+      await add();
+      await waitFor(() => got.length === 1, 10_000);
+      await add();
+      await new Promise((r) => setTimeout(r, 300)); // the notification has arrived while the first event is still being handled
+      release();
+      await waitFor(() => got.length === 2, 10_000);
+    } finally {
+      release();
+      await c.stop();
+    }
+  });
+
   it('failures back off, then dead-letter after maxAttempts', async () => {
     await seed('poison', 1);
     let calls = 0;

@@ -134,6 +134,8 @@ export interface StartServerOptions {
   jobWorkers?: boolean;
   /** How often an idle job worker polls (it is also woken by NOTIFY); default 5000 ms. */
   jobPollMs?: number;
+  /** How often the event queue is read besides on notification (default 5000). */
+  outboxPollMs?: number;
   /** Load the test-only plugins (test-kernel, example-hello). */
   testPlugins?: boolean;
   /** Load the spike plugins (slack-compat). Off unless the entry point asks; `main.ts` reads `MANYTHREADS_SPIKE_SLACK_COMPAT`. */
@@ -349,7 +351,8 @@ export async function startServer(options: StartServerOptions): Promise<RunningS
       startConsumer({
         subscriber: OUTBOX_SUBSCRIBER,
         pool: systemPool,
-        pollMs: 500,
+        // A new event notifies and is taken at once; the poll is for a retry that came due or a notification that was lost (P39-05).
+        pollMs: options.outboxPollMs ?? 5000,
         handler: async (event, meta) => {
           await withSystem(
             async (tx) => {

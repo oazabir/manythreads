@@ -25,7 +25,7 @@ export interface TestServer extends RunningServer {
 }
 
 export type StartTestServerOptions = Partial<
-  Pick<StartServerOptions, 'testPlugins' | 'devAuth' | 'logger' | 'port' | 'now' | 'session' | 'testAuthToken' | 'publicUrl' | 'jobWorkers' | 'jobPollMs' | 'storage' | 'trustProxy' | 'limiter' | 'clientAddressHeader'>
+  Pick<StartServerOptions, 'testPlugins' | 'devAuth' | 'logger' | 'port' | 'now' | 'session' | 'testAuthToken' | 'publicUrl' | 'jobWorkers' | 'jobPollMs' | 'outboxPollMs' | 'storage' | 'trustProxy' | 'limiter' | 'clientAddressHeader'>
 >;
 
 /** Pulls the token out of the `first-admin setup: open <url>/bootstrap/<token> ...` log line. */
@@ -72,6 +72,7 @@ export async function startTestServer(options: StartTestServerOptions = {}): Pro
       ...(options.jobWorkers !== undefined ? { jobWorkers: options.jobWorkers } : {}),
       // Poll fast so a test does not wait out the production interval (NOTIFY wakes the worker anyway).
       jobPollMs: options.jobPollMs ?? 200,
+      outboxPollMs: options.outboxPollMs ?? 500,
       ...(options.session ? { session: options.session } : {}),
       logger: options.logger ?? {
         level: 'info',
