@@ -347,6 +347,18 @@ export function createRunService(options: RunServiceOptions): PluginRuns {
       return broker.check(botActor(run), capability, { ...context, trigger: context.trigger ?? run.trigger });
     },
 
+    async mayEach(run: BotRunHandle, capabilities: readonly string[], options: { alreadyLive?: boolean } = {}): Promise<ReadonlyMap<string, CapabilityDecision>> {
+      const answers = new Map<string, CapabilityDecision>();
+      if (options.alreadyLive !== true && !(await live(run.runId))) {
+        for (const capability of capabilities) answers.set(capability, { allowed: false, reason: 'the run has ended', needsApproval: false });
+        return answers;
+      }
+      if (capabilities.length === 0) return answers;
+      const check = await broker.checker(botActor(run));
+      for (const capability of capabilities) answers.set(capability, await check(capability, { trigger: run.trigger }));
+      return answers;
+    },
+
     catalog(): readonly ToolDescriptor[] {
       // a capability has an implementation when a plugin registered a handler for it or a tool source offers it (the two never overlap: the kernel refuses it)
       return registry

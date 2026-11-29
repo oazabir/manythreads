@@ -106,17 +106,21 @@ async function offeredBySources(ctx: PluginContext, run: BotRunHandle): Promise<
 export async function offeredTools(ctx: PluginContext, run: BotRunHandle): Promise<OfferedTool[]> {
   const offered: OfferedTool[] = [];
   const fromSources = await offeredBySources(ctx, run);
-  for (const tool of ctx.runs.catalog()) {
+  const candidates = ctx.runs.catalog().filter((tool) => {
     // a tool of a source needs the source's yes as well as the broker's: both must agree (a source is asked first, it is the cheaper "no")
     const owner = ctx.toolSources.find(tool.name);
-    if (owner && !fromSources.get(owner.source.id)?.has(tool.name)) continue;
+    if (owner && !fromSources.get(owner.source.id)?.has(tool.name)) return false;
     // a personal routine's reply is its output file: the reply tool of a conversation is not offered (personal-routine.ts)
-    if (personalRoutineHidesTool(run, tool.name)) continue;
+    if (personalRoutineHidesTool(run, tool.name)) return false;
     // a run that answers in a call is offered only the tools that can answer inside the room (meeting-runs.ts)
-    if (meetingRunRefusal(run, tool.name) !== null) continue;
-    // the run's token was resolved (it is `running`) a moment ago, in this request: no liveness read per capability
-    const decision = await ctx.runs.may(run, tool.name, {}, { alreadyLive: true });
-    if (!decision.allowed) continue;
+    return meetingRunRefusal(run, tool.name) === null;
+  });
+  // One reading of the bot's allowlist answers the whole listing. The run's token was resolved (it is `running`) a moment ago, in this request:
+  // no liveness read.
+  const decisions = await ctx.runs.mayEach(run, candidates.map((tool) => tool.name), { alreadyLive: true });
+  for (const tool of candidates) {
+    const decision = decisions.get(tool.name);
+    if (!decision?.allowed) continue;
     const definition = describeTool(ctx, tool.name);
     offered.push({
       descriptor: McpToolDescriptor.parse({

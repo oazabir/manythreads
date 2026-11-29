@@ -393,4 +393,59 @@ describe('broker with Postgres grants and the event audit sink', () => {
     // The event we emit is a valid registry event (parseEvent throws, naming the field, if not).
     expect(parseEvent(emitted[0])).toMatchObject({ type: 'kernel.capability.denied', capability: 'files.write', path: 'TEAM.md' });
   });
+
+  it('answers every capability as `check` does (exact entry, namespace entry, refusal, default, person scope), with one query', async () => {
+    const registry = new CapabilityRegistry();
+    for (const name of ['files.read', 'files.write', 'pages.write', 'pages.read', 'tasks.claim', 'gmail.read', 'memory.write']) {
+      registry.register({ name, destructive: false, plugin: 'test' });
+    }
+    registry.register({ name: 'files.purge', destructive: true, plugin: 'test' });
+    registry.register({ name: 'approvals.ask', destructive: false, default: true, plugin: 'test' });
+    const listed: Actor = { kind: 'bot', id: ActorId.parse(randomUUID()), workspaceId };
+    const opts = { pool };
+    await withSystem((tx) => tx.query('INSERT INTO app.actors (id, kind, workspace_id, ref_id) VALUES ($1, $2, $3, $4)', [listed.id, 'bot', workspaceId, randomUUID()]), opts);
+    const teamId = TeamId.parse(randomUUID());
+    await withSystem(async (tx) => {
+      // inserted as the BOT.md loader writes them: a namespace entry, an exact one beside it, one that needs a person
+      for (const [capability, needsApproval] of [['files.*', false], ['pages.*', true], ['pages.read', false], ['tasks.claim', true], ['person:*', false]] as const) {
+        await tx.query('INSERT INTO app.capability_grants (team_id, actor_id, capability, needs_approval, constraints) VALUES ($1, $2, $3, $4, $5)', [teamId, listed.id, capability, needsApproval, '{}']);
+      }
+    }, opts);
+
+    let queries = 0;
+    const db = createDbGrantSource({ pool });
+    const grants: GrantSource = {
+      find: (a, c) => {
+        queries += 1;
+        return db.find(a, c);
+      },
+      snapshot: (a) => {
+        queries += 1;
+        return db.snapshot!(a);
+      },
+    };
+    const broker = new CapabilityBroker({ registry, grants, audit: () => undefined });
+    const asked = [...registry.list().map((c) => c.name), 'nothing.at_all', 'person:*'];
+    for (const trigger of ['mention', 'routine']) {
+      for (const context of [{ trigger }, { trigger, constraints: { scope: 'person:*' } }]) {
+        queries = 0;
+        const check = await broker.checker(listed);
+        const together = [];
+        for (const name of asked) together.push([name, await check(name, context)]);
+        expect(queries).toBe(1);
+        const apart = [];
+        for (const name of asked) apart.push([name, await broker.check(listed, name, context)]);
+        expect(together).toEqual(apart);
+      }
+    }
+    const check = await broker.checker(listed);
+    expect(await check('files.write')).toMatchObject({ allowed: true, needsApproval: false });
+    expect(await check('pages.write')).toMatchObject({ allowed: true, needsApproval: true });
+    expect(await check('pages.read')).toMatchObject({ allowed: true, needsApproval: false });
+    expect((await check('files.purge')).allowed).toBe(false);
+    expect((await check('gmail.read')).allowed).toBe(false);
+    // a picture of one moment: the next one sees an entry that was taken away
+    await withSystem((tx) => tx.query("DELETE FROM app.capability_grants WHERE actor_id = $1 AND capability = 'files.*'", [listed.id]), opts);
+    expect((await (await broker.checker(listed))('files.write')).allowed).toBe(false);
+  });
 });

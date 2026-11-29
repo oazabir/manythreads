@@ -447,6 +447,11 @@ export interface PluginRuns {
    * grant level here — its path is a per-call fact and is judged when the call is authorized.
    */
   may(run: BotRunHandle, capability: string, context?: CapabilityAuthorizeContext, options?: { alreadyLive?: boolean }): Promise<CapabilityDecision>;
+  /**
+   * `may` for a whole listing: one answer per capability asked, all from one reading of the bot's allowlist. For listing only; a call is judged
+   * by `authorize`.
+   */
+  mayEach(run: BotRunHandle, capabilities: readonly string[], options?: { alreadyLive?: boolean }): Promise<ReadonlyMap<string, CapabilityDecision>>;
   /** Every capability that has an implementation loaded, in registration order. */
   catalog(): readonly ToolDescriptor[];
   /** Calls a registered capability handler in `tx`; throws when nothing implements `capability`. */

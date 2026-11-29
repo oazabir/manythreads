@@ -12,6 +12,11 @@ export interface GrantLookup {
 /** Where the broker finds a bot's allowlist entry. */
 export interface GrantSource {
   find(actorId: ActorId, capability: string): Promise<GrantLookup | undefined>;
+  /**
+   * All of one actor's entries, read once, as a source that answers `find` for that actor from memory: for a caller that asks about many
+   * capabilities at one moment (a tool listing). It is a picture of that moment: use it for one answer and drop it.
+   */
+  snapshot?(actorId: ActorId): Promise<GrantSource>;
 }
 
 /**
@@ -21,24 +26,41 @@ export interface GrantSource {
  * `files.write` without ever granting `files.delete`.
  */
 export function createDbGrantSource(options: { pool?: import('pg').Pool } = {}): GrantSource {
+  const system = options.pool ? { pool: options.pool } : {};
+  const lookup = (row: CapabilityGrantRow): GrantLookup => {
+    const grant = toCapabilityGrant(row);
+    return { needsApproval: grant.needsApproval, constraints: grant.constraints };
+  };
   return {
     find: (actorId, capability) =>
-      withSystem(
-        async (tx) => {
-          const res = await tx.query<CapabilityGrantRow & Record<string, unknown>>(
-            `SELECT * FROM app.capability_grants
-              WHERE actor_id = $1 AND (capability = $2 OR capability = split_part($2, '.', 1) || '.*')
-              ORDER BY (capability = $2) DESC
-              LIMIT 1`,
-            [actorId, capability],
-          );
-          const row = res.rows[0];
-          if (!row) return undefined;
-          const grant = toCapabilityGrant(row);
-          return { needsApproval: grant.needsApproval, constraints: grant.constraints };
+      withSystem(async (tx) => {
+        const res = await tx.query<CapabilityGrantRow & Record<string, unknown>>(
+          `SELECT * FROM app.capability_grants
+            WHERE actor_id = $1 AND (capability = $2 OR capability = split_part($2, '.', 1) || '.*')
+            ORDER BY (capability = $2) DESC
+            LIMIT 1`,
+          [actorId, capability],
+        );
+        const row = res.rows[0];
+        return row ? lookup(row) : undefined;
+      }, system),
+
+    async snapshot(actorId) {
+      const rows = await withSystem(
+        async (tx) =>
+          (await tx.query<CapabilityGrantRow & Record<string, unknown>>('SELECT * FROM app.capability_grants WHERE actor_id = $1', [actorId])).rows,
+        system,
+      );
+      const byName = new Map(rows.map((row) => [row.capability, row]));
+      return {
+        find: (asked, capability) => {
+          if (asked !== actorId) return Promise.reject(new Error('this grant snapshot is of another actor'));
+          // the same order as the query of `find`: the exact entry, else the namespace's (`split_part(capability, '.', 1) || '.*'`)
+          const row = byName.get(capability) ?? byName.get(`${capability.split('.')[0]}.*`);
+          return Promise.resolve(row ? lookup(row) : undefined);
         },
-        options.pool ? { pool: options.pool } : {},
-      ),
+      };
+    },
   };
 }
 

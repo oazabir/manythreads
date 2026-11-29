@@ -54,7 +54,7 @@ The run service still checks that an in-process asker is a `person` actor of the
 - both carry `app.run_id`, which is what `app.run_source_log`'s insert policy insists on (`run_id = app.run_id()`), so a
   run's reader is the only writer of its own source log;
 - **authorization is always the bot's**, through the broker, asked about the run's bot actor rather than about whoever
-  the transaction happens to be. `tools/list` uses the non-auditing `may` — offering a tool is not a request to use one,
+  the transaction happens to be. `tools/list` uses the non-auditing `mayEach`, which reads the bot's allowlist once for the whole listing and judges each tool by the same decision as a single `may` (P39-04), — offering a tool is not a request to use one,
   and a denial per ungranted tool per listing would drown the audit log — while `tools/call` uses `authorize`, which
   audits every denial as `kernel.capability.denied`. A mutation is offered at grant level (a listing has no arguments,
   so there is no path to judge) and authorized with the path its arguments name, so the broker's path guard refuses

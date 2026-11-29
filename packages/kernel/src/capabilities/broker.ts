@@ -68,6 +68,16 @@ export class CapabilityBroker {
   }
 
   /**
+   * `check` for a caller about to ask about many capabilities of one actor (a tool listing): a bot's allowlist is read once and every answer
+   * comes from that reading, through the same `decide`. Answer one listing with it and drop it; a call is judged by `authorize`, which reads
+   * the allowlist at that moment.
+   */
+  async checker(actor: Actor): Promise<(capability: string, context?: AuthorizeContext) => Promise<Decision>> {
+    const grants = actor.kind === 'bot' && this.grants.snapshot ? await this.grants.snapshot(actor.id) : this.grants;
+    return (capability, context = {}) => this.decide(actor, capability, context, false, grants);
+  }
+
+  /**
    * What `authorize` would answer for `actor` right now, with NO audit line and no effect: a replay of an earlier decision against today's grants (PLAN P7-07). The same
    * `decide` as `authorize` (the path guard, the destructive tag, person scopes, the allowlist), so a replay can never disagree with the door it replays. A mutation
    * with no path is judged as the real door would: refused.
@@ -76,7 +86,7 @@ export class CapabilityBroker {
     return this.decide(actor, capability, context);
   }
 
-  private async decide(actor: Actor, capability: string, context: AuthorizeContext, requirePath = true): Promise<Decision> {
+  private async decide(actor: Actor, capability: string, context: AuthorizeContext, requirePath = true, grants: GrantSource = this.grants): Promise<Decision> {
     const deny = (reason: string): Decision => ({ allowed: false, reason, needsApproval: false });
     const trigger = context.trigger ?? actor.trigger;
     const isPersonScope =
@@ -117,9 +127,9 @@ export class CapabilityBroker {
     }
 
     const grant =
-      (await this.grants.find(actor.id, capability)) ??
+      (await grants.find(actor.id, capability)) ??
       (isPersonScope && !capability.startsWith(PERSON_SCOPE_PREFIX)
-        ? await this.grants.find(actor.id, `${PERSON_SCOPE_PREFIX}*`)
+        ? await grants.find(actor.id, `${PERSON_SCOPE_PREFIX}*`)
         : undefined);
     // a capability every bot has (`approvals.ask`): no entry needed, though an entry of the bot's own (say, with `needsApproval`) still decides first
     if (!grant && registered?.default === true) return { allowed: true, reason: 'offered to every bot', needsApproval: false };

@@ -51,7 +51,7 @@ function fakeContext(options: {
   const tx = { actor: { kind: current, id: UUIDS.actor, workspaceId: UUIDS.workspace }, query: () => Promise.resolve({ rows: [] }) } as unknown as PluginTx;
   const runs = {
     catalog: () => options.tools,
-    may: (_run: BotRunHandle, name: string) => Promise.resolve(options.decisions?.[name] ?? DENIED),
+    mayEach: (_run: BotRunHandle, names: readonly string[]) => Promise.resolve(new Map(names.map((name) => [name, options.decisions?.[name] ?? DENIED]))),
     authorize: (_run: BotRunHandle, name: string, context: Record<string, unknown> = {}) => {
       authorized.push({ name, context });
       return Promise.resolve(options.decisions?.[name] ?? DENIED);
@@ -486,7 +486,7 @@ describe('gateway-mcp protocol', () => {
     const { ctx, warned } = fakeContext({ tools: [SEARCH_TOOL], decisions: { 'messages.search': ALLOWED } });
     const ended = () => Promise.reject(new RunEndedError(RUN.runId));
     (ctx.runs as unknown as Record<string, unknown>)['authorize'] = ended;
-    (ctx.runs as unknown as Record<string, unknown>)['may'] = ended;
+    (ctx.runs as unknown as Record<string, unknown>)['mayEach'] = ended;
 
     const call = await handleRpc(ctx, RUN, { jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'messages.search', arguments: {} } });
     expect(call.status).toBe(200);
@@ -500,7 +500,7 @@ describe('gateway-mcp protocol', () => {
     await expect(handleRpc(ctx, RUN, { jsonrpc: '2.0', id: 32, method: 'tools/list' })).rejects.toBeInstanceOf(HttpError);
 
     // anything else that goes wrong is still a fault
-    (ctx.runs as unknown as Record<string, unknown>)['may'] = () => Promise.reject(new Error('database went away'));
+    (ctx.runs as unknown as Record<string, unknown>)['mayEach'] = () => Promise.reject(new Error('database went away'));
     await expect(handleRpc(ctx, RUN, { jsonrpc: '2.0', id: 33, method: 'tools/list' })).rejects.toThrow('database went away');
   });
 
@@ -555,16 +555,16 @@ describe('gateway-mcp protocol', () => {
     expect(JSON.parse(result.content[0]!.text)).toMatchObject({ code: 'run_ended' });
   });
 
-  it('tools/list asks about each capability once and does not look the run up again for each', async () => {
+  it('tools/list asks about every capability in one question, and does not look the run up again', async () => {
     const { ctx } = fakeContext({ tools: [SEARCH_TOOL, WRITE_TOOL], decisions: { 'messages.search': ALLOWED, 'pages.write': ALLOWED } });
-    const options: unknown[] = [];
-    const inner = ctx.runs.may.bind(ctx.runs);
-    (ctx.runs as unknown as Record<string, unknown>)['may'] = (run: BotRunHandle, name: string, context?: unknown, opts?: unknown) => {
-      options.push(opts);
-      return inner(run, name, context as never);
+    const asked: unknown[] = [];
+    const inner = ctx.runs.mayEach.bind(ctx.runs);
+    (ctx.runs as unknown as Record<string, unknown>)['mayEach'] = (run: BotRunHandle, names: readonly string[], opts?: unknown) => {
+      asked.push({ names, opts });
+      return inner(run, names);
     };
     await handleRpc(ctx, RUN, { jsonrpc: '2.0', id: 34, method: 'tools/list' });
-    expect(options).toEqual([{ alreadyLive: true }, { alreadyLive: true }]);
+    expect(asked).toEqual([{ names: [SEARCH_TOOL.name, WRITE_TOOL.name], opts: { alreadyLive: true } }]);
   });
 
   it('transport faults are JSON-RPC errors', async () => {
