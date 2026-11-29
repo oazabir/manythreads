@@ -1,4 +1,4 @@
-/* Settings → Jobs (PLAN P39-03). Classes are prefixed `jh-`; shared classes (.box, .box-h, .fld, .btn, .d, .notice) are used, never redefined. Tokens only. */
+/* Settings → Jobs (PLAN P39-03). Classes are prefixed `jh-`; shared classes (.box, .box-h, .fld, .btn, .notice) are used, never redefined. Tokens only. */
 .jh-body .jh-days input {
   max-width: 120px;
 }
@@ -6,6 +6,11 @@
 .jh-body p {
   max-width: 60ch;
   margin: 0 0 10px;
+}
+
+.jh-note {
+  color: var(--mute);
+  font-size: var(--fs-small);
 }
 
 .jh-error {

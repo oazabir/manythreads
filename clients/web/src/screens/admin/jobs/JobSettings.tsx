@@ -70,7 +70,7 @@ function JobHistoryForm({ initial }: { initial: JobHistorySettings }) {
             }}
           />
         </div>
-        <p className="d" id="jh-hint">
+        <p className="jh-note" id="jh-hint">
           A timer job is one run of the platform’s own repeating work, such as a check made every minute. Finished ones older than this are removed
           every hour. Failed jobs and other kinds of jobs, such as a bot’s run, are not removed.
         </p>
@@ -78,9 +78,9 @@ function JobHistoryForm({ initial }: { initial: JobHistorySettings }) {
         {failure ? <p className="jh-error" role="alert">{failure}</p> : null}
         <div className="jh-actions">
           <button type="submit" className="btn primary" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save'}</button>
-          <span className="d" role="status">{saved ? 'Saved.' : ''}</span>
+          <span className="jh-note" role="status">{saved ? 'Saved.' : ''}</span>
         </div>
-        <p className="d" data-testid="job-history-last" data-vt-mask>{lastCleanupText(settings.lastCleanup)}</p>
+        <p className="jh-note" data-testid="job-history-last" data-vt-mask>{lastCleanupText(settings.lastCleanup)}</p>
       </form>
     </section>
   );
