@@ -25,6 +25,9 @@ export default defineConfig({
   // ONNX Runtime Web has two builds: one with its script and a 21 MB `.wasm` file folded into the bundle, one that expects them to be served.
   // We serve them ourselves (/models/ort/<revision>/, pinned and hash-checked by models.lock.json), so take the second: no second copy in the image.
   resolve: { conditions: [...defaultClientConditions, 'onnxruntime-web-use-extern-wasm'] },
+  // A script emitted as a file (the PDF worker) gets a `.js` name: not every web server knows `.mjs`, and a browser refuses a script sent as plain bytes. The new
+  // name also leaves behind the copy a browser may have kept for a year with the wrong type.
+  build: { rollupOptions: { output: { assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.mjs')) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]') } } },
   server: {
     port: 5173,
     strictPort: true,
