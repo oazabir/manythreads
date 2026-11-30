@@ -1101,6 +1101,14 @@ An idle site asked its database for work far more often than it had work: each o
 | P39-04 | **Bot tool listing checks permissions in one query:** the same decision as today for every tool, including wildcard grants and refusals; a tool call still reads the database each time; find why idle test bots ask for the tool list about 20 times a minute | Built 2026-11-29 (`ctx.runs.mayEach`, `CapabilityBroker.checker`). The cost on the test site was not those calls (mostly keepalive pings) but the Hermes pod check every 30 seconds, which works out each bot's tool list; one query per bot covers it. With a run open the list is still built twice, which now costs one query each |
 | P39-05 | **Calmer event polling:** the event queue is read every 5 seconds and at once when an event arrives | Built 2026-11-29 (`packages/kernel/src/outbox/index.ts` remembers a notification that arrives while it is busy) |
 
+### Phase 40 · Replies that read like a page (owner, 2026-11-30) — 1 built, 0 partly, 0 not built
+
+A bot's answer with sources was drawn inside a tinted, bordered card, and message text was small and tight.
+
+| ID | Task | Status |
+|---|---|---|
+| P40-01 | **No box round a reply, and document-like text:** a bot's answer sits on the page like any other message (sources, chips and actions under it); message and reply text in Chat, channels, threads and DMs is 16 px with 26 px lines, space between paragraphs, a clear heading scale, indented lists and a thin bar beside a quotation. Compact density keeps the smaller size. The person's own message in Chat keeps its bubble; the font stays the theme's | Built 2026-11-30 (`clients/web/src/styles/prose.css`) |
+
 ---
 
 # Phase 1 · Foundations

@@ -1,0 +1,69 @@
+/* P40-01: how a message or a bot's reply reads (channel, thread, DM, Chat): like a page of text, not a card. Room between blocks, a clear heading scale, indented
+ * lists, a thin bar beside a quotation. Every rule starts at a message's own text box, so the markdown of cards, pages and previews is unchanged. The size and
+ * line height of that box are set where the box is (channels.css `.txt`, chat.css); the numbers are tokens (tokens.css). Loaded after channels.css and chat.css. */
+
+:is(.txt, .ch-text, .ch-bubble) .md > :not(:first-child),
+:is(.txt, .ch-text, .ch-bubble) .md blockquote > :not(:first-child) {
+  margin-top: var(--prose-gap);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md .md-heading {
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="1"] {
+  font-size: 1.5em;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="2"] {
+  font-size: 1.25em;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="3"] {
+  font-size: 1.125em;
+}
+
+/* a heading belongs to what follows it: more room above than below */
+:is(.txt, .ch-text, .ch-bubble) .md > .md-heading:not(:first-child) {
+  margin-top: calc(var(--prose-gap) * 1.5);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md > .md-heading + * {
+  margin-top: calc(var(--prose-gap) / 2);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md strong {
+  font-weight: 600;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md :is(ul, ol):not(.md-tasks) {
+  padding-left: 1.625em;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md li:not(.md-task) + li {
+  margin-top: var(--prose-li-gap);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md li::marker {
+  color: var(--mute);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md blockquote {
+  padding: 0 0 0 var(--sp-4);
+  border-left: 2px solid var(--rule);
+  color: var(--ink);
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md code {
+  font-size: 0.875em;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md pre.md-code {
+  font-size: 0.875em;
+  line-height: 1.6;
+}
+
+:is(.txt, .ch-text, .ch-bubble) .md pre.md-code code {
+  font-size: inherit;
+}

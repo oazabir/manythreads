@@ -483,8 +483,8 @@
   border-radius: var(--radius-lg);
   background: var(--you-wash);
   color: var(--ink);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
+  font-size: var(--fs-prose);
+  line-height: var(--lh-prose);
   overflow-wrap: anywhere;
 }
 
@@ -511,6 +511,8 @@
 }
 
 .ch-text {
+  font-size: var(--fs-prose);
+  line-height: var(--lh-prose);
   overflow-wrap: anywhere;
 }
 

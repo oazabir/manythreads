@@ -5,7 +5,7 @@ import { addBot, answerStackEnv, answeringBrainMd, apiOn, openChat } from './sup
 
 /*
  * P21-07: a bot's reply reads as a message. The Bot tag beside the name and the bot badge on the avatar; an answer with no sources is plain text
- * (same data-testid="answer", no card); an answer with sources is a bordered card, its numbered citations stay in view and the lineage, reached
+ * (same data-testid="answer"); an answer with sources has no box either (P40-01), its numbered citations stay in view and the lineage, reached
  * and outside-scope parts sit under a "Sources (n)" line that is closed. Same stand-in Hermes as answer.spec.ts; desktop and mobile-web.
  */
 test.describe.configure({ mode: 'serial' });
@@ -38,7 +38,7 @@ const send = async (page: Page, text: string): Promise<void> => {
 /** The bot's message row that holds the answer. */
 const botRow = (page: Page) => page.getByTestId('message').filter({ has: page.getByTestId('answer') });
 
-test('a reply without sources is plain text with a Bot tag: no card, no Sources line', async ({ browser, playwright, isMobile }) => {
+test('a reply without sources is plain text with a Bot tag: no box, no Sources line', async ({ browser, playwright, isMobile }) => {
   const { page, close } = await openChat(browser, playwright, stack, 'priya', '/t/engineering/bots/helper/chat', isMobile);
   try {
     await send(page, 'ANSWER-TWICE please');
@@ -46,8 +46,6 @@ test('a reply without sources is plain text with a Bot tag: no card, no Sources 
     await expect(answer).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('answer-text')).toContainText('The one and only answer.');
     await expect(answer).toHaveAttribute('data-citations', '0');
-    await expect(answer).toHaveClass(/an-plain/);
-    await expect(answer).not.toHaveClass(/an-card/);
     // plain: no border and no wash
     expect(await answer.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('0px');
     await expect(page.getByTestId('answer-citation')).toHaveCount(0);
@@ -66,14 +64,13 @@ test('a reply without sources is plain text with a Bot tag: no card, no Sources 
   }
 });
 
-test('a reply with sources is a bordered card, the citations stay in view and the Sources line is closed until opened', async ({ browser, playwright, isMobile }) => {
+test('a reply with sources has no box either, the citations stay in view and the Sources line is closed until opened', async ({ browser, playwright, isMobile }) => {
   const { page, close } = await openChat(browser, playwright, stack, 'nadia', '/t/engineering/bots/helper/chat', isMobile);
   try {
     await send(page, `ANSWER-WITH-SOURCES ${devMessage}`);
     const answer = page.getByTestId('answer');
     await expect(answer).toBeVisible({ timeout: 60_000 });
-    await expect(answer).toHaveClass(/an-card/);
-    expect(await answer.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px');
+    expect(await answer.evaluate((el) => [getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor])).toEqual(['0px', 'rgba(0, 0, 0, 0)']);
     await expect(botRow(page).locator('.who .wh-mark.bot')).toHaveText('Bot');
 
     // numbered citations are visible without opening anything

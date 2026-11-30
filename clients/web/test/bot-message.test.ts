@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -6,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { Answer, answeredForLine, answeredForRaw, sourcesLabel } from '../src/channels/Answer';
 import { authorMark } from '../src/channels/authorMark';
 
-// P21-07: a bot's reply reads as a message. The pure parts: the Bot tag, the footer in words, the card only with sources, the closed Sources line and its count.
+// P21-07: a bot's reply reads as a message. The pure parts: the Bot tag, the footer in words, no box round the answer, the closed Sources line and its count.
 
 const uuid = (n: number): string => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const who = (over: Record<string, unknown> = {}) => ({ personId: uuid(1), name: 'Nadia', scope: 'scoped' as const, alias: null, botId: uuid(2), runId: uuid(3), ...over }) as never;
@@ -67,20 +69,23 @@ const payload = (over: Record<string, unknown> = {}) =>
 const cite = (n: number) => ({ kind: 'page', n, label: `pages/p${String(n)}.md`, scope: 'team', teamId: uuid(12), path: `pages/p${String(n)}.md` });
 const html = (p: AnswerPayloadView): string => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Answer, { payload: p, teamSlug: 'engineering' })));
 
-describe('card or plain text', () => {
+describe('no box round a reply (P40-01)', () => {
   it('is plain text with no citations, and still carries the answer test id', () => {
     const out = html(payload());
-    expect(out).toContain('data-testid="answer"');
-    expect(out).toContain('an-plain');
-    expect(out).not.toContain('an-card');
+    expect(out).toContain('<div class="an" data-testid="answer" data-citations="0"');
     expect(out).not.toContain('data-testid="answer-sources"');
   });
-  it('is a card as soon as there is one citation, with the citations listed outside the Sources line', () => {
+  it('stays plain text with a citation, with the citations listed outside the Sources line', () => {
     const out = html(payload({ citations: [cite(1)] }));
-    expect(out).toContain('an-card');
-    expect(out).not.toContain('an-plain');
+    expect(out).toContain('<div class="an" data-testid="answer" data-citations="1"');
     expect(out).toContain('data-testid="answer-citations"');
     expect(out.indexOf('data-testid="answer-citations"')).toBeLessThan(out.indexOf('<details') === -1 ? Infinity : out.indexOf('<details'));
+  });
+  it('the style sheet draws no border and no wash round the answer', () => {
+    const css = readFileSync(join(__dirname, '../src/styles/answer.css'), 'utf8');
+    const own = css.match(/^\.an[ ,{][^}]*}/gm) ?? [];
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.join('')).not.toMatch(/border|background|padding/);
   });
 });
 

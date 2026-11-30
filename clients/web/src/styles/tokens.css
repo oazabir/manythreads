@@ -280,6 +280,12 @@
   --fs-h2: 16px;
   --fs-body: 14.5px;
   --lh-body: 1.5;
+
+  /* P40-01: the text of a message and of a bot's reply, read like a document (channel, thread, DM, Chat); Compact density keeps the smaller body size */
+  --fs-prose: 16px;
+  --lh-prose: 26px;
+  --prose-gap: 1em; /* between two blocks of a reply: paragraphs, lists, quotations, code */
+  --prose-li-gap: 0.4em; /* between two items of a list */
   --fs-small: 13px;
   --fs-caption: 12px;
   --fs-tiny: 11px; /* count pills only */

@@ -347,7 +347,7 @@ export function Answer({ payload, teamSlug, teamSlugOf = NO_TEAMS, onChip, reade
   );
 
   return (
-    <div className={`an ${payload.citations.length > 0 ? 'an-card' : 'an-plain'}`} data-testid="answer" data-citations={payload.citations.length} data-landmark="answer">
+    <div className="an" data-testid="answer" data-citations={payload.citations.length} data-landmark="answer">
       <div className="an-text txt" data-testid="answer-text">
         {/* the Answer's own text (`meta.answer.body`, which the platform keeps equal to the message's body) */}
         <Markdown source={payload.body} teamSlug={teamSlug} marker={marker} cited={citedNumbers} />

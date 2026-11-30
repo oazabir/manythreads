@@ -258,10 +258,11 @@
 }
 
 .txt {
-  --lh: 21px;
+  --lh: var(--lh-prose);
 
-  color: var(--txt);
-  font-size: var(--fs-body);
+  color: var(--ink);
+  font-size: var(--fs-prose);
+  line-height: var(--lh);
 
   /* prose breaks a long word only when nothing else fits; code spans may break anywhere (P34-01) */
   overflow-wrap: break-word;
@@ -2301,7 +2302,10 @@
 
 :root[data-density="compact"] .msg .txt {
   --lh: 18px;
+  --prose-gap: 4px;
+  --prose-li-gap: 0px;
 
+  font-size: var(--fs-body);
   line-height: var(--lh);
 }
 
