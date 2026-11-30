@@ -39,6 +39,8 @@ async function signIn(browser: Browser): Promise<Page> {
   // No trace, no video: the password is typed into the form.
   const context = await browser.newContext({ baseURL: BASE, ignoreHTTPSErrors: true, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
+  // a press or a wait that cannot succeed must fail on its own, while there is still a page to clean up with
+  page.setDefaultTimeout(T.timeout);
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -73,7 +75,7 @@ async function cleanUp(page: Page): Promise<number> {
 }
 
 test('the file viewer on the live site', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const page = await signIn(browser);
   // what the browser itself complains about, with addresses cut to their path
   const say = (text: string): void => console.log(`[fv] browser: ${text.replaceAll(BASE, '').slice(0, 300)}`);
@@ -83,6 +85,9 @@ test('the file viewer on the live site', async ({ browser }) => {
   page.on('requestfailed', (r) => say(`failed ${r.url()} ${r.failure()?.errorText ?? ''}`));
   try {
     await page.goto('/files?path=Notes');
+    // what an earlier run left behind would be opened in place of this run's files
+    console.log(`[fv] removed ${await cleanUp(page)} leftover files`);
+    await page.reload();
     await expect(page.getByTestId('upload')).toBeEnabled(T);
     await page.getByTestId('upload-input').setInputFiles(FILES.map((f) => ({ name: PREFIX + f.name, mimeType: f.mimeType, buffer: f.buffer() })));
     try {
