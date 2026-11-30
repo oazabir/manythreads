@@ -6,6 +6,7 @@ import { ViewerMessage } from './common';
 import { frontmatterKeys, splitFrontmatter } from './frontmatter';
 import { mimeForPath } from './mime';
 import type { ContentSource } from './source';
+import { mayBeText, readIfText, readStart, type TextContent } from './textual';
 
 export type FileViewerProps = {
   /** Repo path of the file (or folder). */
@@ -30,7 +31,7 @@ export type FileViewerProps = {
   version?: string | number;
 };
 
-type Loaded = { def: ViewerDef | null; text?: string; bytes?: Uint8Array };
+type Loaded = { def: ViewerDef | null; text?: string; bytes?: Uint8Array; truncated?: TextContent['truncated'] };
 
 async function resolve(props: FileViewerProps, registry: ViewerRegistry): Promise<Loaded> {
   const subject: ViewerSubject = {
@@ -41,18 +42,27 @@ async function resolve(props: FileViewerProps, registry: ViewerRegistry): Promis
   };
   let def = registry.pick(subject) ?? null;
   const out: Loaded = { def };
-  const load = async (input: ViewerDef['input']) => {
-    if (input === 'text' && out.text === undefined) out.text = await props.source.text();
-    if (input === 'bytes' && out.bytes === undefined) out.bytes = await props.source.bytes();
+  const load = async (viewer: ViewerDef) => {
+    if (viewer.input === 'text' && out.text === undefined) {
+      // an editor needs the whole file (a save writes all of it); a viewer that only reads takes the start of a very large one
+      Object.assign(out, viewer.editable ? { text: await props.source.text() } : await readStart(props.source));
+    }
+    if (viewer.input === 'bytes' && out.bytes === undefined) out.bytes = await props.source.bytes();
   };
   // a page's frontmatter can change which viewer opens it (`google:` shows a link card), so read the text first when one cares
   if (def?.input === 'text' && registry.list().some((d) => d.match.frontmatter)) {
-    await load('text');
+    await load(def);
     const keys = frontmatterKeys(splitFrontmatter(out.text ?? '').frontmatter);
     def = registry.pick({ ...subject, frontmatterKeys: keys }) ?? def;
     out.def = def;
   }
-  if (def) await load(def.input);
+  // a file nothing claims that holds text is shown as text; a failed look leaves the download card
+  const code = registry.get('code');
+  if (def?.fallback && code && subject.kind === 'file' && mayBeText(subject.path, subject.mime ?? '')) {
+    const found = await readIfText(props.source).catch(() => null);
+    if (found) return { def: code, ...found };
+  }
+  if (def) await load(def);
   return out;
 }
 
@@ -96,7 +106,7 @@ export function FileViewer(props: FileViewerProps) {
 
   if (state.status === 'loading') return <div className="vw-loading" role="status" aria-busy="true">Loading…</div>;
   if (state.status === 'error') return <ViewerMessage title={state.message} tone="alert" />;
-  const { def, text, bytes } = state.loaded;
+  const { def, text, bytes, truncated } = state.loaded;
   if (!def) return <ViewerMessage title="No viewer for this file" />;
   const View = registry.component(def);
   const url = def.input === 'url' ? ((props.kind ?? 'file') === 'folder' ? (props.appUrl ?? repoAppPath(props.context.teamSlug, props.path)) : props.source.url) : undefined;
@@ -110,6 +120,7 @@ export function FileViewer(props: FileViewerProps) {
             mime={props.mime || mimeForPath(props.path)}
             {...(text !== undefined ? { text } : {})}
             {...(bytes !== undefined ? { bytes } : {})}
+            {...(truncated ? { truncated } : {})}
             {...(url ? { url } : {})}
             readOnly={props.readOnly === true || !props.onSave}
             {...(props.onSave ? { onSave: props.onSave } : {})}

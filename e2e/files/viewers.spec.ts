@@ -190,6 +190,7 @@ test('screenshots of each viewer (only when MANYTHREADS_SCREENS_DIR is set)', as
     else if (id === 'image') await expect.poll(() => t.locator('img').evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBeGreaterThan(0);
     else await expect(t.locator('[data-testid^="viewer-"]').first()).toBeVisible();
   };
+  await expect(tile(page, 'markdown')).toBeVisible();
   const ids = await page.locator('[data-testid^="dev-viewer-"]').evaluateAll((els) => els.map((e) => (e.getAttribute('data-testid') ?? '').slice('dev-viewer-'.length)));
   for (const id of ids) {
     await ready(id);

@@ -1109,14 +1109,14 @@ A bot's answer with sources was drawn inside a tinted, bordered card, and messag
 |---|---|---|
 | P40-01 | **No box round a reply, and document-like text:** a bot's answer sits on the page like any other message (sources, chips and actions under it); message and reply text in Chat, channels, threads and DMs is 16 px with 26 px lines, space between paragraphs, a clear heading scale, indented lists and a thin bar beside a quotation. Compact density keeps the smaller size. The person's own message in Chat keeps its bubble; the font stays the theme's | Built 2026-11-30 (`clients/web/src/styles/prose.css`) |
 
-### Phase 41 · A file viewer that shows the file (owner, 2026-11-30) — 1 built, 0 partly, 4 not built
+### Phase 41 · A file viewer that shows the file (owner, 2026-11-30) — 2 built, 0 partly, 3 not built
 
 A file on a message only downloaded, Office files showed a download card, the PDF viewer drew one page at a time, and many text files had no preview.
 
 | ID | Task | Status |
 |---|---|---|
 | P41-01 | **A file on a message opens in the viewer:** a plain press opens it in the right panel (Ctrl, Cmd or Shift press still downloads); the panel has Download and Expand; also in direct messages and chats with bots | Built 2026-11-30 (`clients/web/src/channels/MessageRow.tsx`, `kernel/panel/RightPanel.tsx`) |
-| P41-02 | **Text and code files:** many more types and files without an extension, line numbers, wrap and copy, a limit for very large files; an unknown file that holds text is shown as text | Not built |
+| P41-02 | **Text and code files:** many more types and files without an extension, line numbers, wrap and copy, a limit for very large files (the first 1 MB or 20,000 lines); an unknown file that holds text is shown as text | Built 2026-11-30 (`clients/web/src/viewers/CodeViewer.tsx`, `textual.ts`) |
 | P41-03 | **PDF:** pages in one scrolling column, text that can be selected, search, a page box, fit to width | Not built |
 | P41-04 | **Markdown:** the reading view checked against headings, tables, task lists, code, pictures and links, and fixed where it falls short | Not built |
 | P41-05 | **Office files preview** (P4-12 built): an optional converter container turns Word, Excel, PowerPoint and OpenDocument files into PDF for the viewer | Not built |

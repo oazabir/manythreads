@@ -22,6 +22,8 @@ export type ViewerProps = {
   text?: string;
   bytes?: Uint8Array;
   url?: string;
+  /** `text` is only the start of the file; `size` is the whole file's size in bytes when it is known. */
+  truncated?: { size: number | null };
   /** The person cannot write here (or the store is read-only): no editing controls. */
   readOnly: boolean;
   /** Persist new text; rejects with the reason (conflict, forbidden). Absent when the viewer cannot save. */

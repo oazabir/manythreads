@@ -1,11 +1,13 @@
 import { registerViewer } from '../kernel/viewers';
+import { LANGUAGE_BY_EXT } from './languages';
 
 /*
  * The built-in viewers (`provider.viewer` contributions of the files plugin). Every component is a dynamic import, so the main
  * bundle holds only this table; Tiptap, pdf.js, highlight.js and Mermaid load when a file of that kind is opened.
  */
 
-const CODE_EXT = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'json', 'yaml', 'yml', 'toml', 'ini', 'css', 'html', 'xml', 'py', 'go', 'rs', 'sh', 'bash', 'sql', 'diff', 'patch', 'txt', 'log'];
+/** Names that are text for certain. Any other file no viewer claims is looked at, and shown as text when it holds text (`textual.ts`). */
+const CODE_EXT = [...Object.keys(LANGUAGE_BY_EXT), 'txt', 'text', 'log', 'jsonl', 'ndjson', 'lock', 'conf', 'cfg', 'srt', 'vtt', 'ics', 'vcf', 'eml', 'rst', 'adoc', 'org'];
 const OFFICE_EXT = ['docx', 'xlsx', 'pptx', 'doc', 'xls', 'ppt', 'odt', 'ods', 'odp'];
 
 registerViewer({

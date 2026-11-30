@@ -712,16 +712,56 @@
   border-radius: var(--radius-sm);
   background: var(--code-bg);
   overflow: auto;
-  max-height: 520px;
+  max-height: max(320px, calc(100dvh - 260px));
+
+  --gutter: 2ch;
+}
+
+.code-pre[data-digits="3"] {
+  --gutter: 3ch;
+}
+
+.code-pre[data-digits="4"] {
+  --gutter: 4ch;
+}
+
+.code-pre[data-digits="5"] {
+  --gutter: 5ch;
+}
+
+/* one numbered line; the number is not part of what is selected or copied */
+.code-pre .cl {
+  display: block;
+  position: relative;
+  padding-left: calc(var(--gutter) + 1.5ch);
+  counter-increment: code-line;
+}
+
+.code-pre .cl::before {
+  content: counter(code-line);
+  position: absolute;
+  left: 0;
+  width: var(--gutter);
+  color: var(--mute);
+  text-align: right;
+  user-select: none;
 }
 
 .code-pre .hljs {
+  display: block;
+  padding: 0;
+  counter-reset: code-line;
   background: transparent;
   color: var(--code-ink);
   font-family: var(--mono);
   font-size: var(--fs-caption);
   line-height: 1.6;
   white-space: pre;
+}
+
+.vw.code[data-wrap] .code-pre .hljs {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .hljs-comment,
