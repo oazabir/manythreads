@@ -17,6 +17,9 @@ export const adminViewPerson = (key: string): string | null => (key.startsWith(A
  * panel's id follows the same rule, so a Personal file's versions open in the panel that already shows a repo file's commits.
  */
 const PERSONAL_PANEL = `${PERSONAL}/`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A panel entry `file:<id>` names an attachment by its file id, a file of the repo by its path. */
+export const isFileId = (id: string): boolean => UUID.test(id);
 export const personalPanelId = (path: string): string => `${PERSONAL_PANEL}${path}`;
 export function parsePanelId(id: string): { space: 'personal' | 'team'; path: string } {
   return id.startsWith(PERSONAL_PANEL) ? { space: 'personal', path: id.slice(PERSONAL_PANEL.length) } : { space: 'team', path: id };

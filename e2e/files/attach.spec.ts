@@ -46,7 +46,14 @@ test('a PDF and a PNG upload, an 80 MB file is refused in the box, and both down
     const pictures = sent.getByTestId('message-image');
     await expect(pictures).toHaveCount(1);
 
-    // the card downloads its file…
+    // a press on the card opens the file in the viewer beside the conversation (P41-01)…
+    await cards.filter({ hasText: 'report.pdf' }).click();
+    const preview = page.getByTestId('file-preview');
+    await expect(preview).toHaveAttribute('data-store', 'attachments', { timeout: 10_000 });
+    await expect(page.getByTestId('panel-expand')).toHaveAccessibleName('Expand file');
+    expect(new URL(page.url()).searchParams.get('panel') ?? '').toContain('file:');
+
+    // …and the card's link still downloads its file…
     const cardHref = (await cards.filter({ hasText: 'report.pdf' }).getAttribute('href')) ?? '';
     const cardRes = await page.request.get(cardHref);
     expect(cardRes.status(), 'report.pdf').toBe(200);

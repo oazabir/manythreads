@@ -25,6 +25,9 @@ export function RightPanel() {
   const top = panel.entries.at(-1);
   const def = top ? panelRegistry.get(top.type) : undefined;
   const isThread = top?.type === 'thread';
+  // a file is read in more room too: the same Expand button as a thread (a file never fills the window by itself)
+  const isFile = top?.type === 'file';
+  const expandable = isThread || isFile;
   // a narrower window clamps the kept width again; the panel closing, or showing something that is not a thread, ends the expanded view
   useEffect(() => {
     // Rendered at once, before the browser lays the frame out: a layout that waited a frame would squeeze the channel beside a 500 px panel to
@@ -34,8 +37,8 @@ export function RightPanel() {
     return () => window.removeEventListener('resize', on);
   }, []);
   useEffect(() => {
-    if (!top || !isThread) setExpanded(false);
-  }, [top, isThread]);
+    if (!top || !expandable) setExpanded(false);
+  }, [top, expandable]);
   // Esc first brings an expanded thread back to its width; only then does it close the panel
   useEscapeToClose(panel.open, expanded ? () => setExpanded(false) : panel.close);
 
@@ -44,7 +47,7 @@ export function RightPanel() {
   const max = maxPanelWidth(viewport, rail);
   const shown = clampPanelWidth(size.width, viewport, rail);
   // where the entry is drawn follows the window (never stored): a thread that no longer fits beside the channel fills the area, and goes back to the person's width when the window is wide again
-  const layout = threadLayout({ viewport, narrow, isThread, expanded, rail });
+  const layout = threadLayout({ viewport, narrow, isThread: isThread || (isFile && expanded), expanded, rail });
   const resizable = layout !== 'sheet';
   const fill = layout === 'fill';
   const auto = fill && !expanded;
@@ -131,8 +134,8 @@ export function RightPanel() {
             {/* one row of icon buttons on the right (P34-06): the entry's own (a thread's Follow and Open channel), then Expand and Close */}
             <div className="panel-tools" data-testid="panel-tools">
               <div className="panel-tools-own" ref={setTools} />
-              {resizable && isThread && !auto ? (
-                <button type="button" className="icon-btn panel-expand" aria-label={expanded ? 'Restore' : 'Expand thread'} aria-pressed={expanded} title={expanded ? 'Restore' : 'Expand thread'} data-testid="panel-expand" onClick={() => setExpanded((v) => !v)}>
+              {resizable && expandable && !auto ? (
+                <button type="button" className="icon-btn panel-expand" aria-label={expanded ? 'Restore' : isFile ? 'Expand file' : 'Expand thread'} aria-pressed={expanded} title={expanded ? 'Restore' : isFile ? 'Expand file' : 'Expand thread'} data-testid="panel-expand" onClick={() => setExpanded((v) => !v)}>
                   {expanded ? <RestoreIcon /> : <ExpandIcon />}
                 </button>
               ) : null}

@@ -15,6 +15,7 @@ import { useQuery } from '../app/useQuery';
 import { useSession } from '../app/session';
 import { PeopleContext, useLoadPeople } from '../channels/hooks';
 import { RightPanel, usePanel } from '../kernel/panel';
+import { PanelHostContext } from '../kernel/panel/host';
 import { useRealtime } from '../realtime';
 import { AccountMenu } from './AccountMenu';
 import { BottomBar } from './BottomBar';
@@ -118,6 +119,7 @@ export function Shell() {
   };
   return (
     <ShellContext.Provider value={value}>
+      <PanelHostContext.Provider value={true}>
       <PeopleContext.Provider value={people}>
       <HeaderTopicContext.Provider value={setTopic}>
       <HeaderTitleContext.Provider value={setTitleNode}>
@@ -194,6 +196,7 @@ export function Shell() {
       </HeaderTitleContext.Provider>
       </HeaderTopicContext.Provider>
       </PeopleContext.Provider>
+      </PanelHostContext.Provider>
     </ShellContext.Provider>
   );
 }

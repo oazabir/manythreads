@@ -29,16 +29,19 @@ export function describe(row: FileRow): string {
   return [friendlyPath(folder), row.by ? `updated by ${row.by.name}` : null, row.modifiedAt ? whenLabel(row.modifiedAt) : null].filter(Boolean).join(' · ');
 }
 
+/** A file sent in a direct message or a chat with a bot: it has no place in a team's Files. */
+const inDirectMessage = (row: FileRow): boolean => row.store === 'attachments' && row.path.startsWith('dms/');
+
 function Kv({ row, files }: { row: FileRow; files: TeamFiles }) {
   const channel = row.where?.replace(/^#\s*/, '') ?? null;
+  const direct = inDirectMessage(row);
   return (
     <dl className="fp-kv" data-testid="file-details">
-      <dt>Path</dt>
-      <dd data-testid="file-path" title={row.path}>{friendlyPath(row.path)}</dd>
+      {direct ? null : (<><dt>Path</dt><dd data-testid="file-path" title={row.path}>{friendlyPath(row.path)}</dd></>)}
       {row.by ? (<><dt>Posted by</dt><dd data-vt-mask>{row.by.name}</dd></>) : null}
       {channel ? (<><dt>In</dt><dd>{`# ${channel}`}</dd></>) : null}
       <dt>Visible to</dt>
-      <dd>{row.store === 'attachments' && channel ? `Everyone who can read # ${channel}` : files.space === 'personal' ? 'Only you' : `${files.teamName} team`}</dd>
+      <dd>{direct ? 'The people in that conversation' : row.store === 'attachments' && channel ? `Everyone who can read # ${channel}` : files.space === 'personal' ? 'Only you' : `${files.teamName} team`}</dd>
     </dl>
   );
 }
@@ -88,10 +91,12 @@ function PreviewBody({ files, row }: { files: TeamFiles; row: FileRow }) {
       <div className="fp-bar" data-testid="file-actions">
         {row.kind === 'file' ? <OpenMeeting path={row.path} personal={personal} teamSlug={files.slug} /> : null}
         {history && row.readOnlyReason !== 'admin_view' ? <button type="button" className="btn s" data-testid="open-history" onClick={() => panel.push({ type: 'history', id: historyId(row) })}>{personal ? 'Versions' : 'History'}</button> : null}
-        <button type="button" className="btn s" data-testid="open-in-files" onClick={() => void navigate(spaceHref(files.slug, history ? { folder, open: row.path } : { folder, panel: `file:${row.fileId ?? row.path}` }))}>Open in Files</button>
+        {inDirectMessage(row) ? null : <button type="button" className="btn s" data-testid="open-in-files" onClick={() => void navigate(spaceHref(files.slug, history ? { folder, open: row.path } : { folder, panel: `file:${row.fileId ?? row.path}` }))}>Open in Files</button>}
         {page && canEdit ? <button type="button" className="btn s" aria-pressed={editing} onClick={() => setEditing((e) => !e)}>{editing ? 'Done' : 'Edit'}</button> : null}
         {row.store === 'attachments' && row.where ? <Link className="btn s" to={`/t/${encodeURIComponent(files.slug)}/c/${encodeURIComponent(row.where.replace(/^#\s*/, ''))}`}>Open channel</Link> : null}
         <span className="fp-spacer" />
+        {/* the PDF viewer's own toolbar has Download */}
+        {row.contentUrl && row.kind === 'file' && !/\.pdf$/i.test(row.name) ? <a className="btn s" href={`${row.contentUrl}?download=1`} download={row.name} data-testid="file-download">Download</a> : null}
         <BookmarkToggle target={bookmark} className="icon-btn" label="Bookmark file" testId="file-bookmark" />
         <RowMenu row={row} files={files} start={actions.start} />
       </div>

@@ -1,7 +1,9 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ChannelMessage, FileSummary } from '@manythreads/shared';
 import { isApiError } from '../api/client';
 import { fileContentUrl } from '../api/endpoints';
+import { usePanelHost } from '../kernel/panel/host';
+import { usePanel } from '../kernel/panel/usePanel';
 import { Avatar } from '../components/ui';
 import { AuthorLine } from '../components/AuthorLine';
 import { MessageVia } from './MessageVia';
@@ -58,10 +60,29 @@ export const COPY_LINK_KEYS = isMac ? '⌘⇧C' : 'Ctrl+Shift+C';
 
 export const QUICK_EMOJI = ['👍', '✅', '🎉', '❤️', '👀', '🚀', '😄', '🙏'] as const;
 
+/** A file on a message. A press opens it in the viewer beside the conversation; with Ctrl, Cmd or Shift, or where there is no panel, the link downloads it. */
 export function AttachmentCard({ file }: { file: FileSummary }) {
+  return usePanelHost() ? <PreviewCard file={file} /> : <FileCard file={file} />;
+}
+
+function PreviewCard({ file }: { file: FileSummary }) {
+  const panel = usePanel();
+  return (
+    <FileCard
+      file={file}
+      onPress={(e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        panel.push({ type: 'file', id: file.id });
+      }}
+    />
+  );
+}
+
+function FileCard({ file, onPress }: { file: FileSummary; onPress?: (e: MouseEvent<HTMLAnchorElement>) => void }) {
   const kind = fileKind(file.name, file.mime);
   return (
-    <a className="att" href={fileContentUrl(file.id)} download={file.name} data-testid="attachment" data-landmark="attachment">
+    <a className="att" href={fileContentUrl(file.id)} download={file.name} data-testid="attachment" data-landmark="attachment" {...(onPress ? { onClick: onPress, title: `Open ${file.name}` } : {})}>
       <span className={`ic ${kind.tone}`}>{kind.label}</span>
       <span className="att-text">
         {file.name}

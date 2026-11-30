@@ -7,7 +7,7 @@ import { fetchBots } from '../bots/api';
 import { createBackend, type FilesBackend, type Perms } from './backend';
 import type { Actor } from './model';
 import { createPersonal, type PersonalOps } from './personalBackend';
-import { PERSONAL, adminViewKey, parsePanelId } from './spaces';
+import { PERSONAL, adminViewKey, parsePanelId, isFileId } from './spaces';
 
 /*
  * What the Files screen, the preview panel and the History panel share: a counter that moves after every change (they reload what they show),
@@ -157,5 +157,7 @@ export function usePanelFiles(entryId: string): { files: TeamFiles | null; id: s
   const spaces = useFileSpaces();
   const { team, teamSlug } = useShell();
   const parsed = parsePanelId(entryId);
-  return { files: parsed.space === 'personal' ? spaces.personal : spaces.get(team?.slug ?? teamSlug ?? ''), id: parsed.path };
+  const current = spaces.get(team?.slug ?? teamSlug ?? '');
+  // an attachment is found by its id alone, so it opens also where the address names no team
+  return { files: parsed.space === 'personal' ? spaces.personal : (current ?? (isFileId(parsed.path) ? (spaces.teams[0] ?? null) : null)), id: parsed.path };
 }

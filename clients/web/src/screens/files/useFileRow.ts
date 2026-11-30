@@ -3,9 +3,7 @@ import { isApiError } from '../../api/client';
 import type { FileRow } from './model';
 import { useFilesVersion, type TeamFiles } from './store';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** A panel entry `file:<id>` names an attachment by its file id, a file of the repo by its path. */
-export const isFileId = (id: string): boolean => UUID.test(id);
+import { isFileId } from './spaces';
 
 export type RowState = { status: 'loading' } | { status: 'ok'; row: FileRow } | { status: 'missing' } | { status: 'forbidden' } | { status: 'error'; message: string };
 
