@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
+import { fetchRoster } from '../../api/endpoints';
 import { useSession } from '../../app/session';
 import { useQuery } from '../../app/useQuery';
-import { usePeople } from '../../channels/hooks';
+import { usePeople, type People } from '../../channels/hooks';
 import { useShell } from '../../shell/context';
 import { fetchBots } from '../bots/api';
 import { createBackend, type FilesBackend, type Perms } from './backend';
@@ -64,25 +65,45 @@ function botsOf(slug: string) {
 
 type BotList = Array<{ actorId: string | null; name: string; avatar: string | null }>;
 
+type Member = Awaited<ReturnType<typeof fetchRoster>>['members'][number];
+const membersCache = new Map<string, { at: number; load: Promise<Member[]> }>();
+/** A team's people, asked once a minute like its bots: the screen's roster is only the team in the address, and Personal files have none. */
+function membersOf(slug: string): Promise<Member[]> {
+  const hit = membersCache.get(slug);
+  if (hit && Date.now() - hit.at < 60_000) return hit.load;
+  const load = fetchRoster(slug)
+    .then((r) => r.members)
+    .catch(() => []);
+  membersCache.set(slug, { at: Date.now(), load });
+  return load;
+}
+
 /**
- * Who an actor id is: a person of the roster, a bot of the given teams (with its picture), or "A bot" for an actor neither list knows. Personal files
- * can be written by a bot of any team the person is in (their memory, an inbox filing), so Personal asks for all of them; a team page asks for its own.
+ * Who an actor id is: a person of the screen's roster or of the given teams, a bot of those teams (with its picture), or "A bot" for an actor no list
+ * knows. Personal files can be written by a bot of any team the person is in (their memory, an inbox filing), so Personal asks for all of them.
  */
+export function actorNamer(people: Pick<People, 'byActor'>, members: readonly Member[], bots: BotList): (id: string | null) => Actor | null {
+  const byMember = new Map<string, Member>(members.map((m) => [m.actorId, m]));
+  const byBot = new Map(bots.filter((b) => b.actorId !== null).map((b) => [b.actorId as string, b]));
+  return (id) => {
+    if (id === null) return null;
+    const p = people.byActor(id);
+    if (p) return { id, name: p.name, kind: 'person', avatar: p.avatar ?? null, personId: p.personId };
+    const m = byMember.get(id);
+    if (m) return { id, name: m.displayName, kind: 'person', avatar: m.avatar ?? null, personId: m.personId };
+    const b = byBot.get(id);
+    return b ? { id, name: b.name, kind: 'bot', avatar: b.avatar } : { id, name: 'A bot', kind: 'bot' };
+  };
+}
+
 function useWho(teamSlugs: readonly string[]): (id: string | null) => Actor | null {
   const people = usePeople();
   const slugs = [...new Set(teamSlugs.filter((s) => s !== ''))];
   const bots = useQuery(`files-bots:${slugs.join(',')}`, () => Promise.all(slugs.map(botsOf)).then((all) => all.flatMap((r) => r.list) as BotList));
   const botList = bots.status === 'ok' ? bots.data : null;
-  return useMemo(() => {
-    const byActor = new Map((botList ?? []).filter((b) => b.actorId !== null).map((b) => [b.actorId as string, b]));
-    return (id: string | null): Actor | null => {
-      if (id === null) return null;
-      const p = people.byActor(id);
-      if (p) return { id, name: p.name, kind: 'person', avatar: p.avatar ?? null, personId: p.personId };
-      const b = byActor.get(id);
-      return b ? { id, name: b.name, kind: 'bot', avatar: b.avatar } : { id, name: 'A bot', kind: 'bot' };
-    };
-  }, [people, botList]);
+  const members = useQuery(`files-people:${slugs.join(',')}`, () => Promise.all(slugs.map(membersOf)).then((all) => all.flat()));
+  const memberList = members.status === 'ok' ? members.data : null;
+  return useMemo(() => actorNamer(people, memberList ?? [], botList ?? []), [people, botList, memberList]);
 }
 
 /** The team in the address (when there is one), then every team of the session: the teams whose bots may have written a file. */
