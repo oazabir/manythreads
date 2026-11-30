@@ -71,9 +71,9 @@ export function AttachmentCard({ file }: { file: FileSummary }) {
   );
 }
 
-/** How many lines a text may have before it is cut, how many lines the cut keeps (CSS `.txt.clamp`), and the line height in pixels (`--lh`). */
+/** How many lines a text may have before it is cut (the cut keeps four: CSS `.txt.clamp`), and the line height to assume when the browser gives none (`--lh-prose`). */
 const CLAMP_LINES = 6;
-const LINE_PX = 21;
+const LINE_PX = 26;
 
 /** Up to three small avatars of the people who replied, the newest first, in front of the reply count. */
 function ReplyAvatars({ authors, people }: { authors: readonly NonNullable<ChannelMessage['replyAuthors']>[number][]; people: People }) {
@@ -185,7 +185,8 @@ export const MessageRow = memo(function MessageRow({ message: m, teamSlug, peopl
   const plainText = !deleted && editing === null && !m.meta.answer && !m.meta.surfaceRef && !m.meta.todoRef && !m.meta.meeting && !m.poll;
   useLayoutEffect(() => {
     const el = txt.current;
-    if (el && plainText) setTall(el.scrollHeight > CLAMP_LINES * LINE_PX + 2);
+    // the line height of the text as drawn: it differs between the densities
+    if (el && plainText) setTall(el.scrollHeight > CLAMP_LINES * (parseFloat(getComputedStyle(el).lineHeight) || LINE_PX) + 2);
   }, [m.body, plainText]);
   // the thread pane draws every message whole (P34-01): it is where a long message is read
   const clamped = plainText && tall && !opened && !highlight && !expand && !inThread;

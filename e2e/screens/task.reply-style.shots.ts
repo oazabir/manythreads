@@ -6,7 +6,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
  * Bot and people replies on the live site (P40-01): no box round a reply, and the reply text style. Read only: it opens chats and threads that exist and posts nothing.
  * Credentials come from the environment only (OMAR_EMAIL / OMAR_PASSWORD; `source ~/manythreads.passwords.env`).
  * Run: pnpm -C e2e exec playwright test -c screens/task.config.ts task.reply-style.shots.ts --retries=0 --workers=1
- * Output: <MANYTHREADS_TASK_SHOTS_DIR>/rs-*.png
+ * Output: <MANYTHREADS_TASK_SHOTS_DIR>/rs-*.png. `RS_SCHEME=dark` asks the browser for the dark scheme.
  */
 const BASE = (process.env['MANYTHREADS_LIVE_URL'] ?? process.env['MANYTHREADS_URL'] ?? '').replace(/\/+$/, '');
 if (!BASE) throw new Error('set MANYTHREADS_URL to the address of the site to check');
@@ -19,7 +19,7 @@ async function signIn(browser: Browser, viewport: { width: number; height: numbe
   const password = process.env['OMAR_PASSWORD'] ?? '';
   if (!email || password.length < 8) throw new Error('OMAR_EMAIL / OMAR_PASSWORD are not set (source ~/manythreads.passwords.env)');
   // No trace, no video: the password is typed into the form.
-  const context = await browser.newContext({ baseURL: BASE, ignoreHTTPSErrors: true, viewport, reducedMotion: 'reduce', ...(mobile ? { hasTouch: true, isMobile: true } : {}) });
+  const context = await browser.newContext({ baseURL: BASE, ignoreHTTPSErrors: true, viewport, reducedMotion: 'reduce', colorScheme: process.env['RS_SCHEME'] === 'dark' ? 'dark' : 'light', ...(mobile ? { hasTouch: true, isMobile: true } : {}) });
   const page = await context.newPage();
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);

@@ -141,6 +141,17 @@ describe('a long text', () => {
     expect(host.querySelector('.replies')).not.toBeNull();
   });
 
+  it('is cut by the lines as drawn, not by a fixed number of pixels (P40-01)', async () => {
+    // 150 px: six lines of 26 px stay whole; the same height is more than six lines of 18 px (Compact) and is cut
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(150);
+    await draw(message(long, { id: uuid(703) as ChannelMessage['id'] }));
+    expect(host.querySelector('.txt')?.classList.contains('clamp')).toBe(false);
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => Object.assign(real(el, pseudo), { lineHeight: '18px' }));
+    await draw(message(`${long}\n\nAnd one more.`, { id: uuid(704) as ChannelMessage['id'] }));
+    expect(host.querySelector('.txt')?.classList.contains('clamp')).toBe(true);
+  });
+
   it('is drawn whole in the thread pane: no clamp and no Show more', async () => {
     await draw(message(long, { id: uuid(702) as ChannelMessage['id'] }), true);
     expect(host.querySelector('.txt')?.classList.contains('clamp')).toBe(false);
