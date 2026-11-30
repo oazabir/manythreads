@@ -110,11 +110,11 @@ describe('timeline helpers', () => {
   });
 
   it('estimate: a long text is capped at four lines plus the Show more line', () => {
-    const six = estimateItem({ kind: 'message', key: 'a', message: msg(1, { body: 'x'.repeat(88 * 6) }), continued: false });
-    const seven = estimateItem({ kind: 'message', key: 'b', message: msg(2, { body: 'x'.repeat(88 * 7) }), continued: false });
-    const huge = estimateItem({ kind: 'message', key: 'c', message: msg(3, { body: 'x'.repeat(88 * 400) }), continued: false });
-    expect(six).toBe(30 + 6 * 21);
-    expect(seven).toBe(30 + 4 * 21 + 26);
+    const six = estimateItem({ kind: 'message', key: 'a', message: msg(1, { body: 'x'.repeat(80 * 6) }), continued: false });
+    const seven = estimateItem({ kind: 'message', key: 'b', message: msg(2, { body: 'x'.repeat(80 * 7) }), continued: false });
+    const huge = estimateItem({ kind: 'message', key: 'c', message: msg(3, { body: 'x'.repeat(80 * 400) }), continued: false });
+    expect(six).toBe(30 + 6 * 26);
+    expect(seven).toBe(30 + 4 * 26 + 26);
     expect(huge).toBe(seven);
   });
 });
