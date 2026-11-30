@@ -35,6 +35,14 @@ describe('asking for the preview', () => {
     expect(fetched).toHaveBeenCalledTimes(3);
   });
 
+  it('reads every answer to its end, so no request is left open in the browser', async () => {
+    const sent = [new Response('{"state":"preparing"}', { status: 202 }), new Response('{"title":"gone"}', { status: 404 })];
+    const queue = [...sent];
+    vi.stubGlobal('fetch', vi.fn(async () => queue.shift()));
+    await ask();
+    expect(sent.map((r) => r.bodyUsed)).toEqual([true, true]);
+  });
+
   it('says there is none, or why there will be none', async () => {
     answers([404]);
     expect(await ask()).toEqual({ state: 'none' });

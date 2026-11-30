@@ -22,7 +22,10 @@ const fixture = (name: string): Buffer => readFileSync(join(FIXTURES, name));
 const FILES: ReadonlyArray<{ name: string; mimeType: string; buffer: () => Buffer; ready: string }> = [
   { name: 'notes.md', mimeType: 'text/markdown', buffer: () => fixture('page.md'), ready: '[data-testid="file-viewer"][data-viewer="markdown"]' },
   { name: 'sample.pdf', mimeType: 'application/pdf', buffer: () => fixture('sample.pdf'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
-  { name: 'report.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: () => fixture('report.docx'), ready: '[data-testid="file-viewer"][data-viewer="office"]' },
+  // Office files are shown as the PDF the converter makes of them (P41-05)
+  { name: 'report.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: () => fixture('report.docx'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
+  { name: 'signups.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: () => fixture('signups.xlsx'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
+  { name: 'release.pptx', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', buffer: () => fixture('release.pptx'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
   { name: 'sample.ts', mimeType: 'text/plain', buffer: () => fixture('sample.ts'), ready: '[data-testid="viewer-code"] .cl' },
   { name: 'LICENSE', mimeType: 'application/octet-stream', buffer: () => Buffer.from('Permission is hereby granted, free of charge, to any person obtaining a copy of this software.\n'.repeat(12)), ready: '[data-testid="viewer-code"] .cl' },
   { name: 'signups.csv', mimeType: 'text/csv', buffer: () => fixture('signups.csv'), ready: '[data-testid="file-viewer"][data-viewer="csv"]' },
@@ -44,7 +47,7 @@ async function signIn(browser: Browser): Promise<Page> {
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
-  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForLoadState('networkidle', { timeout: 10_000 }).catch(() => console.log(`[fv] ${name}: a request was still open after 10 s`));
   await page.evaluate(() => document.fonts.ready);
   mkdirSync(OUT, { recursive: true });
   await page.screenshot({ path: join(OUT, `${name}.png`), animations: 'disabled' });

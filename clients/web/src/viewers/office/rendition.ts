@@ -39,6 +39,8 @@ export async function fetchRendition(url: string, signal: AbortSignal, onPrepari
   for (let waited = 0; waited <= GIVE_UP_MS; waited += POLL_MS) {
     const res = await fetch(url, { credentials: 'same-origin', signal });
     if (res.status === 200) return { state: 'ready', pdf: new Uint8Array(await res.arrayBuffer()) };
+    // only the status matters from here on, but an answer nobody reads stays an open request in the browser
+    await res.arrayBuffer().catch(() => undefined);
     if (res.status === 202) {
       onPreparing();
       await wait(POLL_MS, signal);
