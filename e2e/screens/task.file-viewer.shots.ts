@@ -20,7 +20,8 @@ const ONLY = process.env['FV_ONLY'] ?? '';
 
 const fixture = (name: string): Buffer => readFileSync(join(FIXTURES, name));
 const FILES: ReadonlyArray<{ name: string; mimeType: string; buffer: () => Buffer; ready: string }> = [
-  { name: 'notes.md', mimeType: 'text/markdown', buffer: () => fixture('page.md'), ready: '[data-testid="file-viewer"][data-viewer="markdown"]' },
+  // the page links to a heading of its own and to a file beside it (P41-04)
+  { name: 'notes.md', mimeType: 'text/markdown', buffer: () => Buffer.concat([fixture('page.md'), Buffer.from(`\n## Next steps\n\nSee [the code](${PREFIX}sample.ts) and [the top](#week-37).\n`)]), ready: '[data-testid="file-viewer"][data-viewer="markdown"]' },
   { name: 'sample.pdf', mimeType: 'application/pdf', buffer: () => fixture('sample.pdf'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
   // Office files are shown as the PDF the converter makes of them (P41-05)
   { name: 'report.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: () => fixture('report.docx'), ready: '[data-testid="pdf-canvas"][data-rendered="1"]' },
@@ -100,6 +101,12 @@ test('the file viewer on the live site', async ({ browser }) => {
       await expect(panel.locator(f.ready).first()).toBeVisible(T);
       await shoot(page, `fv-${f.name.replace(/\W+/g, '-')}`);
       console.log(`[fv] ${f.name}: ${await panel.getByTestId('file-viewer').getAttribute('data-viewer')}`);
+      if (f.name === 'notes.md') {
+        await panel.getByRole('link', { name: 'the code' }).click();
+        await expect(page.getByTestId('file-preview').locator('[data-testid="viewer-code"] .cl').first()).toBeVisible(T);
+        await shoot(page, 'fv-markdown-link');
+        console.log('[fv] the link in notes.md opened the other file');
+      }
     }
   } finally {
     console.log(`[fv] removed ${await cleanUp(page)} test files`);

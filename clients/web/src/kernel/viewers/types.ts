@@ -31,6 +31,8 @@ export type ViewerProps = {
   /** The viewer changed the file by a route other than `onSave` (live editing): the host's idea of the file's version is out of date. */
   onFileChanged?: () => void;
   context: ViewerContext;
+  /** Open another file of the same space, named by its path (a link in a page). Absent where there is nowhere to open it. */
+  onOpenPath?: (path: string) => void;
   /** An Office file's PDF rendition when the optional worker made one. */
   renditionUrl?: string;
 };

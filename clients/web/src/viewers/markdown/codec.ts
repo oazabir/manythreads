@@ -22,17 +22,27 @@ export const isOwnImage = (src: unknown): boolean =>
   // eslint-disable-next-line no-control-regex
   typeof src === 'string' && src.length > 0 && src.length <= 2_048 && !/[\u0000-\u001f\u007f\s\\]/.test(src) && !/^[a-z][a-z0-9+.-]*:/i.test(src) && !src.startsWith('//');
 
-const OwnImage = Image.extend({
-  renderHTML({ HTMLAttributes }) {
-    if (isOwnImage(HTMLAttributes['src'])) return ['img', mergeAttributes(HTMLAttributes, { referrerpolicy: 'no-referrer' })];
-    return ['span', { class: 'md-image-blocked' }, `[image not shown: ${String(HTMLAttributes['alt'] ?? '').slice(0, 80) || 'outside address'}]`];
-  },
-});
+/** Where the picture written as `src` is fetched from, when that is not `src` itself (a picture beside the page); null to leave it. */
+export type ImageAddress = (src: string) => string | null;
+
+const ownImage = (address: ImageAddress | undefined) =>
+  Image.extend({
+    addAttributes() {
+      // a picture copied out of the editor carries the page's own words for it, not the address it was fetched from
+      return { ...this.parent?.(), src: { default: null, parseHTML: (el: HTMLElement) => el.getAttribute('data-md-src') ?? el.getAttribute('src') } };
+    },
+    renderHTML({ HTMLAttributes }) {
+      const src: unknown = HTMLAttributes['src'];
+      if (!isOwnImage(src)) return ['span', { class: 'md-image-blocked' }, `[image not shown: ${String(HTMLAttributes['alt'] ?? '').slice(0, 80) || 'outside address'}]`];
+      const from = address?.(src as string) ?? null;
+      return ['img', mergeAttributes(HTMLAttributes, { referrerpolicy: 'no-referrer' }, from === null ? {} : { src: from, 'data-md-src': src as string })];
+    },
+  });
 
 /** The content extensions (schema); the editor adds the Markdown extension and the slash menu on top. */
-export const contentExtensions = (): AnyExtension[] => [
+export const contentExtensions = (imageAddress?: ImageAddress): AnyExtension[] => [
   StarterKit.configure({ link: { openOnClick: false, autolink: false } }),
-  OwnImage.configure({ inline: true, allowBase64: false }),
+  ownImage(imageAddress).configure({ inline: true, allowBase64: false }),
   Table.configure({ resizable: false }),
   TableRow,
   TableHeader,

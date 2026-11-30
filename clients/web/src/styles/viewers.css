@@ -181,7 +181,10 @@
 
 .md-prose h1,
 .md-prose h2,
-.md-prose h3 {
+.md-prose h3,
+.md-prose h4,
+.md-prose h5,
+.md-prose h6 {
   margin: 1.1em 0 0.4em;
   color: var(--ink);
   line-height: 1.25;
@@ -196,8 +199,16 @@
   font-size: var(--fs-h2);
 }
 
-.md-prose h3 {
+.md-prose h3,
+.md-prose h4,
+.md-prose h5,
+.md-prose h6 {
   font-size: var(--fs-body);
+}
+
+.md-prose h5,
+.md-prose h6 {
+  color: var(--mute);
 }
 
 .md-prose p {
@@ -271,6 +282,7 @@
 
 .md-prose a {
   color: var(--human);
+  cursor: pointer;
 }
 
 .md-prose img {

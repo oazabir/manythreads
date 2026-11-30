@@ -1,21 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import { Markdown } from '@tiptap/markdown';
-import { tickInPage } from '@manythreads/shared';
+import { repoAppPath, tickInPage } from '@manythreads/shared';
 import type { ViewerProps } from '../../kernel/viewers';
 import { SaveFooter, ViewerBar, useSave } from '../common';
 import { bodyToDoc, contentExtensions, docToText } from './codec';
 import { LivePageEditor } from './LivePageEditor';
+import { findHeading, linkTarget } from './links';
 import { SlashCommand } from './slash';
 
 /** Pages above this size open as raw text: the parser is not built for books, and a rich editor would stall. */
 export const RICH_LIMIT = 200_000;
 
+const teamPicture = (teamSlug: string, src: string, page: string): string | null => {
+  if (src.startsWith('/')) return null;
+  const to = linkTarget(src, page);
+  // the route that serves a team's files by path, with the reader's own access
+  return to?.kind === 'file' && teamSlug !== '' ? repoAppPath(teamSlug, '', to.path).replace('/repo/app//', '/repo/app/') : null;
+};
+
 /**
  * Markdown page: Tiptap WYSIWYG with a `/` menu (table among them) and a Raw toggle. The text of the file stays the source
  * of truth: untouched pages keep their bytes, an edit re-serialises the body once, the frontmatter is never rewritten.
  */
-export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFileChanged, context }: ViewerProps) {
+export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFileChanged, onOpenPath, context }: ViewerProps) {
   const big = text.length > RICH_LIMIT;
   const initial = useMemo(() => (big ? null : bodyToDoc(text)), [text, big]);
   const frontmatter = initial?.frontmatter ?? '';
@@ -27,6 +35,8 @@ export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFi
   const programmatic = useRef(false);
   // A click on a checklist box (see `tickBox` below). The editor is made once, so it reads the current handler through this ref.
   const tickRef = useRef<((nth: number, checked: boolean, boxes: number, text: string) => boolean) | null>(null);
+  // A press on a link (see `follow` below), through a ref for the same reason.
+  const followRef = useRef<(href: string, page: Element) => void>(() => undefined);
   // What the editor's callbacks and the effect for a changed `text` read (the editor is made once, so its closures would otherwise keep the first values).
   const frontmatterRef = useRef(frontmatter);
   const stateRef = useRef({ current, saved, live });
@@ -34,7 +44,8 @@ export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFi
 
   const editor = useEditor(
     {
-      extensions: [...contentExtensions(), Markdown, SlashCommand],
+      // a team file's picture beside the page is read from the team's files; anywhere else it stays as written
+      extensions: [...contentExtensions(context.store === 'personal' ? undefined : (src) => teamPicture(context.teamSlug, src, path)), Markdown, SlashCommand],
       content: initial?.doc ?? '',
       editable: !readOnly,
       shouldRerenderOnTransaction: true,
@@ -42,6 +53,14 @@ export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFi
         attributes: { class: 'md-prose', 'aria-label': 'Page content', role: 'textbox', 'aria-multiline': 'true' },
         handleDOMEvents: {
           click: (view, event) => {
+            const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (link && view.dom.contains(link)) {
+              // never the browser's own way: it would read `notes.md` against the app's address
+              event.preventDefault();
+              // Alt, or words being selected: the person is working on the link's text
+              if (!event.altKey && view.state.selection.empty) followRef.current(link.getAttribute('href') ?? '', view.dom);
+              return true;
+            }
             const box = event.target;
             if (!(box instanceof HTMLInputElement) || box.type !== 'checkbox') return false;
             const item = box.closest('li[data-checked]');
@@ -55,6 +74,13 @@ export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFi
             event.preventDefault();
             return true;
           },
+          // the middle button opens a link in a new tab by itself: right for a web address only
+          auxclick: (view, event) => {
+            const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+            if (!link || !view.dom.contains(link) || /^(https?|mailto):/i.test(link.getAttribute('href') ?? '')) return false;
+            event.preventDefault();
+            return true;
+          },
         },
       },
       onUpdate: ({ editor: ed, transaction }) => {
@@ -65,6 +91,16 @@ export default function MarkdownViewer({ path, text = '', readOnly, onSave, onFi
     },
     [],
   );
+
+  const follow = (href: string, page: Element): void => {
+    const to = linkTarget(href, path, context.store !== 'personal');
+    if (to?.kind === 'web') window.open(to.href, '_blank', 'noopener,noreferrer');
+    else if (to?.kind === 'heading') findHeading(page.querySelectorAll('h1, h2, h3, h4, h5, h6'), to.slug)?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    else if (to?.kind === 'file') onOpenPath?.(to.path);
+  };
+  useEffect(() => {
+    followRef.current = follow;
+  });
 
   useEffect(() => {
     frontmatterRef.current = frontmatter;

@@ -140,6 +140,14 @@ The GC also keeps the blob of every earlier version of a Personal file (`app.fil
 check before it ships, or its blobs would be collected. `.tmp/*.part` files of crashed uploads (storage-local) are not blobs and are not listed; delete `.part` files older than a few
 minutes by hand or with a cron job.
 
+## Links and pictures in a Markdown page (`clients/web/src/viewers/markdown/links.ts`, PLAN P41-04)
+
+- A press on a link is the viewer's, never the browser's: a web or `mailto:` address opens in a new tab; `#words` scrolls to that heading (a repeat is `words-1`); another address is a file beside the page
+  (`../` allowed; in a team's files a name starting with `pages/`, `memory/`, `bots/`, `skills/`, `routines/`, `knowledge/`, `channels/` or `apps/` is read from the top) and opens in the right panel. `javascript:`,
+  `data:` and addresses that leave the space do nothing. In a page that can be edited, Alt with the press (or dragging over the words) works on the link's text instead.
+- A picture with a relative address in a **team** page is read from the team's files (`GET /api/teams/:slug/repo/app/<path>`, the reader's own access); the page's text is not changed. In Personal files such a
+  picture does not load (there is no address by path). Pictures from outside addresses are never loaded.
+
 ## Office previews (`src/rendition.ts`, PLAN P41-05)
 
 Optional: on when `MANYTHREADS_OFFICE_URL` names the converter (`deploy/images/office`; chart switch `office.enabled`, docs/deploy.md "Office previews"). Without it the
