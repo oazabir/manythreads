@@ -139,7 +139,7 @@ Done when: `docs/retro/phase-N.md` exists; every task merged with a reviewer PAS
 | 1 | 1 | Foundations | L | — | 12 of 13 built, 1 partly |
 | 2 | 2 | Identity, workspace and teams | M | 1 | 10 of 11 built, 1 partly |
 | 3 | 3 | Channels, threads and direct messages | XL | 2 | 16 of 16 built |
-| 4 | 4 | Files and the team repo | L | 3 | 12 of 13 built |
+| 4 | 4 | Files and the team repo | L | 3 | 13 of 13 built |
 | 5 | 5 | Bots, gateways, conversations and Brain | XXL | 4 | 27 of 28 built, 1 partly |
 | 6 | 6 | Tasks, boards, orchestration, rhythms and pages | XL | 5 | 10 of 15 built, 5 partly |
 | 7 | 14 | Messaging parity and moving in | XL | 6 | 22 of 25 built, 3 partly |
@@ -264,7 +264,7 @@ How to read it: **Built** = everything the row describes exists and is wired. **
 | 1 · Foundations | 12 | 1 | 0 | 0 |
 | 2 · Identity, workspace and teams | 10 | 1 | 0 | 0 |
 | 3 · Channels, threads and direct messages | 16 | 0 | 0 | 0 |
-| 4 · Files and the team repo | 12 | 0 | 1 | 0 |
+| 4 · Files and the team repo | 13 | 0 | 0 | 0 |
 | 5 · Bots, gateways, conversations and Brain | 27 | 1 | 0 | 0 |
 | 6 · Tasks, boards, orchestration, rhythms and pages | 10 | 5 | 0 | 0 |
 | 7 · Self-setup and the Workshop | 6 | 5 | 0 | 0 |
@@ -356,7 +356,7 @@ How to read it: **Built** = everything the row describes exists and is wired. **
 | P3-15 | Seed v3 (40 messages per channel, 12-reply thread, private channel … | Built | packages/test-utils/src/seed-content.ts (v3 content); shared/test/events/phase3-contracts.test.ts; shared/src/events |  |
 | P3-16 | Screens built with no prototype plate: search results panel … | Built | clients/web/src/search/SearchPanel.tsx; notifications/Bell.tsx; shell/DirectMessages.tsx; teams migration 0004_guest_channel_grants.sql |  |
 
-### Phase 4 · Files and the team repo — 12 built, 0 partly, 1 not built
+### Phase 4 · Files and the team repo — 13 built, 0 partly, 0 not built
 
 | ID | Task | State | Where it is | Gap |
 |---|---|---|---|---|
@@ -371,7 +371,7 @@ How to read it: **Built** = everything the row describes exists and is wired. **
 | P4-09 | provider.viewer registry; viewers: Markdown (Tiptap, slash commands … | Built | clients/web/src/viewers/builtins.ts + kernel/viewers/registry.ts (markdown Tiptap+slash+raw, csv, pdf, image/video/audio, code, mermaid, office … | Mermaid runs in a sandboxed iframe, not a worker (deliberate, documented) |
 | P4-10 | Embedded apps: index.html without index.md renders in … | Built | clients/web/src/viewers/app/AppViewer.tsx (sandbox allow-scripts, bridge); repo-git/src/app-routes.ts (server CSP/sandbox headers) … |  |
 | P4-11 | Files screen: tree, breadcrumb, list, preview panel, upload, new … | Built | clients/web/src/screens/files/{FilesScreen,Tree,FileList,FilePreview,dialogs,HistoryPanel}.tsx; route /t/:team/files in App.tsx; MEMORY_COPY in … | memory note now reads "OKF memory bundle" (P5-28) |
-| P4-12 | Optional: LibreOffice worker converting Office files to PDF … | Not built | - (no packages/plugins/files/office-worker; OfficeViewer.tsx only uses props.renditionUrl else download card) | no LibreOffice container/worker; docs/retro/phase-4.md lists it as deferred |
+| P4-12 | Optional: LibreOffice worker converting Office files to PDF … | Built | deploy/images/office/{Dockerfile,server.py}; packages/plugins/files/src/rendition.ts and `GET /api/files/:fileId/rendition`; clients/web/src/viewers/OfficeViewer.tsx; chart templates/office.yaml (P41-05) | off unless `office.enabled`; the image is built by deploy.sh, none is published |
 | P4-13 | storage-s3 behind the blob interface (MinIO in tests); writer … | Built | packages/plugins/storage-s3/src/s3-storage.ts + test (MinIO gated MANYTHREADS_TEST_S3=1); repo-api.test.ts concurrency … |  |
 
 ### Phase 5 · Bots, gateways, conversations and Brain — 27 built, 1 partly, 0 not built
@@ -1109,7 +1109,7 @@ A bot's answer with sources was drawn inside a tinted, bordered card, and messag
 |---|---|---|
 | P40-01 | **No box round a reply, and document-like text:** a bot's answer sits on the page like any other message (sources, chips and actions under it); message and reply text in Chat, channels, threads and DMs is 16 px with 26 px lines, space between paragraphs, a clear heading scale, indented lists and a thin bar beside a quotation. Compact density keeps the smaller size. The person's own message in Chat keeps its bubble; the font stays the theme's | Built 2026-11-30 (`clients/web/src/styles/prose.css`) |
 
-### Phase 41 · A file viewer that shows the file (owner, 2026-11-30) — 3 built, 0 partly, 2 not built
+### Phase 41 · A file viewer that shows the file (owner, 2026-11-30) — 4 built, 0 partly, 1 not built
 
 A file on a message only downloaded, Office files showed a download card, the PDF viewer drew one page at a time, and many text files had no preview.
 
@@ -1119,7 +1119,7 @@ A file on a message only downloaded, Office files showed a download card, the PD
 | P41-02 | **Text and code files:** many more types and files without an extension, line numbers, wrap and copy, a limit for very large files (the first 1 MB or 20,000 lines); an unknown file that holds text is shown as text | Built 2026-11-30 (`clients/web/src/viewers/CodeViewer.tsx`, `textual.ts`) |
 | P41-03 | **PDF:** pages in one scrolling column, text that can be selected, search, a page box, fit to width; character maps, standard fonts and scanned-picture decoders served from our own address | Built 2026-11-30 (`clients/web/src/viewers/PdfViewer.tsx`, `viewers/pdf/`, `vite.pdfjs.ts`) |
 | P41-04 | **Markdown:** the reading view checked against headings, tables, task lists, code, pictures and links, and fixed where it falls short | Not built |
-| P41-05 | **Office files preview** (P4-12 built): an optional converter container turns Word, Excel, PowerPoint and OpenDocument files into PDF for the viewer | Not built |
+| P41-05 | **Office files preview** (P4-12 built): an optional converter container turns Word, Excel, PowerPoint and OpenDocument files into PDF for the viewer; the pod has no secret, a read-only root and no way out; the same access rule as the file's bytes | Built 2026-11-30 (`deploy/images/office/`, `packages/plugins/files/src/rendition.ts`, `viewers/OfficeViewer.tsx`) |
 
 ---
 

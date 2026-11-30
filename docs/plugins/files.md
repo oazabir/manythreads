@@ -40,6 +40,7 @@ set, one array probe per statement) and **T** for team files; comment `rls: team
 | `GET /api/channels/:channelId/files?before=&limit=` | Newest first, cursor by uuid v7 (`before` is the id of the oldest file held), `limit` 1 to 200. |
 | `GET /api/files/:fileId` | Metadata (`FileMeta`: no `blobKey`). |
 | `GET /api/files/:fileId/content` | The bytes, streamed from the provider. `?download=1` forces `attachment`. |
+| `GET /api/files/:fileId/rendition` | An Office or OpenDocument file as a PDF, for the viewer ("Office previews" below): 200 the PDF, 202 `{state:'preparing'}`, 404 no preview here, 413 too large, 422 it could not be made. |
 | `DELETE /api/files/:fileId` | Removes the row, then the bytes; `files.file.deleted`. A second delete is 403 (the file is gone and so hidden). |
 
 Refusals: 400 (no body, interrupted upload, bad attachment), 401, 403, 409 (archived channel; more than 100 files of one name), 413 (`validation_failed` code, the envelope's code for it), 503 (no storage provider).
@@ -139,6 +140,17 @@ The GC also keeps the blob of every earlier version of a Personal file (`app.fil
 check before it ships, or its blobs would be collected. `.tmp/*.part` files of crashed uploads (storage-local) are not blobs and are not listed; delete `.part` files older than a few
 minutes by hand or with a cron job.
 
+## Office previews (`src/rendition.ts`, PLAN P41-05)
+
+Optional: on when `MANYTHREADS_OFFICE_URL` names the converter (`deploy/images/office`; chart switch `office.enabled`, docs/deploy.md "Office previews"). Without it the
+route answers 404 and the viewer offers the download.
+
+- **Types**, by the file's name: `doc docx odt rtf xls xlsx ods ppt pptx odp`. A source file over 50 MiB is not converted (413).
+- **Access** is the bytes' own rule: the row is read through row level security on **every** request, before anything is looked up or started; a person who lost the channel gets 403 even for a preview made a moment ago. Bots may ask like any reader.
+- **No request waits for a conversion** and no database connection is held while one runs: the first ask starts it and answers 202; the viewer asks again every 1.5 s.
+- **Where the PDFs live:** in the server process's memory, by the content's hash (at most 128 MiB together, 40 MiB each, the least recently asked dropped first). Nothing goes to the blob store, whose clean-up deletes every object no table names. A restart converts again; with several server pods each converts for itself.
+- A content that failed answers 422 and is not tried again for a minute. At most 3 conversions are in flight per server pod; further files wait. The answer carries an `ETag` of the content, so a browser that holds the PDF gets 304.
+
 ## The Files tree (`src/tree.ts`, PLAN P4-06)
 
 `GET /api/teams/:slug/files/tree?path=&limit=` (`GetFilesTreeResponse`: `{ path, folder, entries, truncated }`) is **one listing over two stores** with **one row shape** (`FilesTreeEntry`): `kind` (file | folder), `path`, `name`, `size`,
@@ -207,4 +219,4 @@ Rename and move, team files without a channel (the `files.team_id`-only rows hav
 
 `test/files-api.test.ts` (upload and download, 413 mid-stream and by `content-length`, ACL for Sameera, Lena (grant, read-only, revoke), a private channel, a DM, archived, traversal and
 control characters in names, delete, attachments on messages), `test/rls/files-rls.test.ts` (`pnpm test:rls`: visibility per persona equals the channel set, writes, triggers, checks),
-`test/mime.test.ts` (the type decision, including browser recordings), `test/bot-audio.test.ts` (a bot gets 403 for audio and still reads other files), `test/gc.test.ts` (hidden deleted-message files, the GC: grace, dry run, cascades, purge after 30 days, paging, the empty-database guard, the job through the worker and its log line), `test/events/files-events.test.ts` (`pnpm test:events`), `test/personal.test.ts` (Personal files through the API), `test/rls/personal-files-rls.test.ts` (who reads, writes and opens), `test/files-tree.test.ts` (the merged tree, rows, read-only reasons, ACL per folder), `e2e/api/files/attach-acl.spec.ts` (`pnpm e2e --project=api`, including a real 51 MB upload), `e2e/api/files/tree.spec.ts`.
+`test/mime.test.ts` (the type decision, including browser recordings), `test/rendition.test.ts` (Office previews against a stand-in converter: who may ask, one conversion per content, refusals, the memory limits), `test/bot-audio.test.ts` (a bot gets 403 for audio and still reads other files), `test/gc.test.ts` (hidden deleted-message files, the GC: grace, dry run, cascades, purge after 30 days, paging, the empty-database guard, the job through the worker and its log line), `test/events/files-events.test.ts` (`pnpm test:events`), `test/personal.test.ts` (Personal files through the API), `test/rls/personal-files-rls.test.ts` (who reads, writes and opens), `test/files-tree.test.ts` (the merged tree, rows, read-only reasons, ACL per folder), `e2e/api/files/attach-acl.spec.ts` (`pnpm e2e --project=api`, including a real 51 MB upload), `e2e/api/files/tree.spec.ts`.

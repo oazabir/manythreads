@@ -104,7 +104,7 @@ echo "deploying $(git rev-parse HEAD) as tag $TAG"
 # Pod images Docker already holds (built by an earlier deploy that stopped before its import) are kept: building them again costs 10 minutes and the disk
 # peak of a second build cache (2026-11-16, P26-18).
 KEEP_BUILT=()
-while read -r ref; do [ -n "$ref" ] && KEEP_BUILT+=(--keep-docker "$ref"); done < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^manythreads/(claude-pod|claude-pod-fake|workbench|hermes-pod|asr):' || true)
+while read -r ref; do [ -n "$ref" ] && KEEP_BUILT+=(--keep-docker "$ref"); done < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^manythreads/(claude-pod|claude-pod-fake|workbench|hermes-pod|asr|office):' || true)
 # ...and so are the pod images already imported into k3s for the tags this checkout builds (a --keep image not yet in use also stops the k3s prune from deleting it)
 for dir in agent-pod workbench hermes-pod; do
   repo=$( [ "$dir" = agent-pod ] && echo claude-pod || echo "$dir")
@@ -275,6 +275,26 @@ if [ "$(asr_value enabled)" = "true" ]; then
   ASR_ARGS=(--set "asr.image=manythreads/asr:$ASR_TAG")
 fi
 
+# The Office converter (values-live.yaml office, docs/deploy.md "Office previews"): LibreOffice behind a small server (deploy/images/office). Nothing happens unless
+# values-live.yaml turns `office.enabled` on. Tagged by the content of its build folder; the image is about 1.1 GB, so it stops when under 5 GB is free.
+OFFICE_ARGS=()
+OFFICE_TAG=""
+office_value() { sed -n '/^office:/,/^[^ #]/p' deploy/helm/manythreads/values-live.yaml | grep -E "^  $1:" | head -n 1 | sed -E "s/^  $1:[[:space:]]*//; s/[[:space:]]*#.*$//"; }
+if [ "$(office_value enabled)" = "true" ]; then
+  OFFICE_TAG=$(tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C deploy/images/office -cf - . | sha256sum | cut -c1-10)
+  if ! k3s ctr -n k8s.io images ls -q | grep -q "manythreads/office:$OFFICE_TAG\$"; then
+    FREE_GB=$(df -BG --output=avail / | tail -n 1 | tr -dc '0-9')
+    if [ "${FREE_GB:-0}" -lt 5 ]; then
+      echo "ERROR: only ${FREE_GB}G free on /; the Office converter image is not built (free some space first, see devbox.md)"
+      exit 1
+    fi
+    echo "--- build manythreads/office:$OFFICE_TAG"
+    docker build -t "manythreads/office:$OFFICE_TAG" deploy/images/office
+    IMAGES+=("manythreads/office:$OFFICE_TAG")
+  fi
+  OFFICE_ARGS=(--set "office.image=manythreads/office:$OFFICE_TAG")
+fi
+
 echo "--- import into k3s"
 # k3s keeps its own copy of every image, so once one is in k3s Docker's copy is only weight: on a 77 GB disk the duplicates of the
 # server, web and pod images pushed the node into disk pressure on 2026-10-27, which evicted the live database and the team pods
@@ -306,14 +326,14 @@ docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^manythreads/(ser
   docker rmi "$ref" >/dev/null 2>&1 || true
 done
 # pod images: keep the current content tags and whatever a pod still uses
-docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^manythreads/(hermes-pod|workbench|claude-pod|claude-pod-fake|asr):' || true; } | while read -r ref; do
-  case "$ref" in *":${HP_TAG:-none}"|*":${WB_TAG:-none}"|*":${CP_TAG:-none}"|*":${ASR_TAG:-none}") continue ;; esac
+docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^manythreads/(hermes-pod|workbench|claude-pod|claude-pod-fake|asr|office):' || true; } | while read -r ref; do
+  case "$ref" in *":${HP_TAG:-none}"|*":${WB_TAG:-none}"|*":${CP_TAG:-none}"|*":${ASR_TAG:-none}"|*":${OFFICE_TAG:-none}") continue ;; esac
   echo "$USED" | grep -qx "$ref" && continue
   docker rmi "$ref" >/dev/null 2>&1 || true
 done
-k3s ctr -n k8s.io images ls -q | { grep -E 'manythreads/(hermes-pod|workbench|claude-pod|claude-pod-fake|asr):' || true; } | while read -r ref; do
+k3s ctr -n k8s.io images ls -q | { grep -E 'manythreads/(hermes-pod|workbench|claude-pod|claude-pod-fake|asr|office):' || true; } | while read -r ref; do
   short=${ref#docker.io/}
-  case "$short" in *":${HP_TAG:-none}"|*":${WB_TAG:-none}"|*":${CP_TAG:-none}"|*":${ASR_TAG:-none}") continue ;; esac
+  case "$short" in *":${HP_TAG:-none}"|*":${WB_TAG:-none}"|*":${CP_TAG:-none}"|*":${ASR_TAG:-none}"|*":${OFFICE_TAG:-none}") continue ;; esac
   echo "$USED" | grep -qx "$short" && continue
   k3s ctr -n k8s.io images rm "$ref" || true
 done
@@ -458,7 +478,7 @@ if ! { helm repo update cnpg >/dev/null && helm upgrade --install cnpg cnpg/clou
 fi
 
 # The live install runs a real LiteLLM gateway and Hindsight memory engine (values-live.yaml); --demo overrides that with stand-ins.
-HELM_ARGS=(--set imageTag="$TAG" -f deploy/helm/manythreads/values-live.yaml "${PODS_ARGS[@]}" "${CP_ARGS[@]}" "${ASR_ARGS[@]}" "${TLS_ARGS[@]}")
+HELM_ARGS=(--set imageTag="$TAG" -f deploy/helm/manythreads/values-live.yaml "${PODS_ARGS[@]}" "${CP_ARGS[@]}" "${ASR_ARGS[@]}" "${OFFICE_ARGS[@]}" "${TLS_ARGS[@]}")
 [ "$DEMO" = true ] && HELM_ARGS+=(-f deploy/helm/manythreads/values-demo.yaml)
 echo "--- helm upgrade manythreads (imageTag=$TAG demo=$DEMO)"
 # `--wait` also waits for every claim to be Bound, and the backups claim (a WaitForFirstConsumer volume) is not until the first nightly job runs, so on a

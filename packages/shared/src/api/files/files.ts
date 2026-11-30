@@ -36,6 +36,15 @@ export const getFileRoute = { method: 'GET', path: '/api/files/:fileId' } as con
 /** The bytes (no JSON schema): `content-type` from the stored type, `attachment` unless a safe image, `x-content-type-options: nosniff`. */
 export const downloadFileRoute = { method: 'GET', path: '/api/files/:fileId/content' } as const;
 
+/**
+ * An Office or OpenDocument file as a PDF, for the viewer (P41-05); the same access rule as the bytes, asked on every request. 200 `application/pdf`;
+ * 202 `FileRenditionPending` while it is being made (ask again in a moment); 404 when this workspace makes no previews or not of this type; 413 the file is too
+ * large for a preview; 422 it could not be turned into one.
+ */
+export const fileRenditionRoute = { method: 'GET', path: '/api/files/:fileId/rendition' } as const;
+export const FileRenditionPending = z.object({ state: z.literal('preparing') });
+export type FileRenditionPending = z.infer<typeof FileRenditionPending>;
+
 /** The uploader or a lead of the channel's team; a file the caller cannot see (or that is already gone) is 403 like any hidden thing. */
 export const DeleteFileResponse = z.object({ deleted: z.boolean() });
 export type DeleteFileResponse = z.infer<typeof DeleteFileResponse>;

@@ -1,0 +1,9 @@
+This image contains software installed from Debian:
+
+  LibreOffice            MPL-2.0 (and the licences listed in /usr/share/doc of the packages)
+  Liberation fonts       SIL Open Font License 1.1
+  Carlito, Caladea       SIL Open Font License 1.1 / Apache-2.0
+  DejaVu fonts           Bitstream Vera licence and public domain changes
+  Noto fonts             SIL Open Font License 1.1
+
+server.py is part of manythreads.

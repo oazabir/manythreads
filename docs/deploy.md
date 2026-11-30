@@ -362,6 +362,22 @@ Voice messages are transcribed on this server: the workspace admin switch (Setti
   (<https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx>, same licence). The Silero VAD model (<https://github.com/snakers4/silero-vad>) is **MIT**. Debian's ffmpeg in the image is a **GPL** build, run only as a separate program. The full list is `deploy/images/asr/NOTICE`, which is also
   inside the image at `/app/NOTICE`.
 
+## Office previews (Word, Excel, PowerPoint, OpenDocument)
+Optional, **off by default**. On, the file viewer shows such a file as pages (PDF); off, it offers the download. The server part is in `docs/plugins/files.md` "Office previews".
+
+- **Image** (`deploy/images/office`): `python:3.12-slim` pinned by digest, Debian's LibreOffice without a window (Writer, Calc, Impress, Draw) and fonts: Liberation, Carlito and Caladea (the same widths as
+  Arial, Times, Calibri and Cambria, so lines break where they do in Office) and Noto for other scripts. About 1.1 GB on disk. `tools/devbox/deploy.sh` builds it, tags it by the content of the folder and
+  imports it into k3s when `office.enabled` is true in `values-live.yaml`; it stops when under 5 GB is free. No image is published with the releases: an install of its own builds it from this folder.
+  Check a built image on the devbox (not in CI): `OFFICE_IMAGE=<tag> bash deploy/images/office/test.sh`.
+- **The server** (`server.py`): `GET /health`, `POST /convert?ext=` with the file as the body, up to 52 MiB. One file is converted at a time and a few wait (503 beyond that); each has its own directory and
+  LibreOffice profile, removed afterwards; macros never run and links to other files are not followed; a conversion is killed after 90 seconds.
+- **What protects the cluster from a hostile document** (`templates/office.yaml`): no service account token, no secret, user 1000, no capability, a read-only root with a 512 MiB `/tmp`, a memory limit, and a
+  network policy that lets only the server call it and lets it open **no connection at all**.
+- **Chart:** `office.enabled`, `office.image`, `office.resources` (1 GiB memory limit). The server gets `MANYTHREADS_OFFICE_URL=http://manythreads-office:8000`.
+- **Dev compose:** `--profile office` (port 8001 on loopback).
+- **Check after deploy:** `kubectl rollout status deploy/manythreads-office`, then open a Word file in the viewer.
+- **Undo:** `office.enabled: false`.
+
 ## A second release on the same cluster
 A fresh install (`values-install.yaml`: its own database through the database operator, LiteLLM, Hindsight, the managed Hermes pods, backups, no demo seed) can run
 next to the live site on the same k3s cluster, in a namespace of its own. The live release is not touched by it, and the live chart's output does not change by one byte

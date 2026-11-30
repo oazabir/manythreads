@@ -354,6 +354,15 @@ asr:
   resources:
     requests: { cpu: "1", memory: 1792Mi }
     limits: { memory: 2560Mi }
+# Office previews (PLAN P41-05, docs/deploy.md "Office previews"): LibreOffice behind a small server that turns a Word, Excel, PowerPoint or OpenDocument file
+# into the PDF the file viewer shows. Off: such a file is offered as a download. The image is built from deploy/images/office (tools/devbox/deploy.sh does it);
+# it is about 1 GB. The pod has no secret, no service account, a read-only root and NO way out (its network policy allows no connection from it at all).
+office:
+  enabled: false
+  image: manythreads/office:1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: "2", memory: 1Gi }
 # Hermes runs on the host through a runner, never in the cluster: this switch only fails the render if turned on.
 hermes: { enabled: false }
 

@@ -19,6 +19,7 @@ import {
   UploadFileResponse,
   deleteFileRoute,
   downloadFileRoute,
+  fileRenditionRoute,
   getFileRoute,
   listChannelFilesRoute,
   uploadFileRoute,
@@ -27,6 +28,7 @@ import { conflict, forbidden, invalid, json, notFound, route, tooLarge } from '.
 import { decideMime, dispositionFor, servedMime } from './mime.ts';
 import { asciiFallback, decodeHeaderName, numberedName, sanitizeFileName } from './names.ts';
 import { FILE_COLUMNS, toFileMeta, type FileRow } from './rows.ts';
+import { createRenditions, OFFICE_EXTENSIONS, officeUrl, SOURCE_LIMIT } from './rendition.ts';
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
@@ -340,6 +342,43 @@ export function registerFileRoutes(ctx: PluginContext): void {
         throw err;
       }
       return fileContentResponse(file, stream, req.query['download'] === '1', req.headers['range']);
+    }),
+  });
+
+  const converter = officeUrl();
+  const renditions = converter ? createRenditions(converter, (err) => console.warn(`files: a preview could not be made: ${err instanceof Error ? err.message : 'error'}`)) : null;
+
+  // An Office file as a PDF (P41-05). Who may see it is decided exactly as for its bytes, on every request, BEFORE anything is looked up or started. The
+  // conversion itself runs outside this request (rendition.ts), so no database connection waits for it.
+  ctx.http.route({
+    ...fileRenditionRoute,
+    handler: route(async (req, tx) => {
+      const { fileId } = FilePathParams.parse(req.params);
+      const file = await requireFile(tx, fileId);
+      const ext = /\.([a-z0-9]+)$/i.exec(file.name)?.[1]?.toLowerCase() ?? '';
+      if (!renditions || !OFFICE_EXTENSIONS.has(ext)) throw notFound('There is no preview for this file');
+      const etag = `"${file.sha256}-pdf"`;
+      const headers = { 'cache-control': 'private, no-cache', 'x-content-type-options': 'nosniff', etag };
+      // the browser already holds the PDF of exactly this content
+      if (req.headers['if-none-match'] === etag) return { status: 304, body: '', headers };
+      if (Number(file.size) > SOURCE_LIMIT) throw tooLarge('This file is too large to preview');
+      const storage = storageOf(ctx);
+      const rendition = renditions.get(`${file.sha256}.${ext}`, ext, () => storage.get(file.blob_key));
+      if (rendition.state === 'failed') throw new HttpError(422, 'validation_failed', 'This file could not be turned into a preview');
+      if (rendition.state === 'preparing') return { status: 202, body: { state: 'preparing' }, headers: { 'cache-control': 'no-store' } };
+      const name = file.name.replace(/\.[a-z0-9]+$/i, '.pdf');
+      return {
+        status: 200,
+        body: Readable.from([rendition.pdf], { objectMode: false }),
+        headers: {
+          ...headers,
+          'content-type': 'application/pdf',
+          'content-length': String(rendition.pdf.length),
+          'content-disposition': `inline; filename="${asciiFallback(name)}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,
+          'content-security-policy': "default-src 'none'; sandbox",
+          'cross-origin-resource-policy': 'same-origin',
+        },
+      };
     }),
   });
 

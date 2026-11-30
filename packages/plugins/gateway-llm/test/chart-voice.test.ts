@@ -37,6 +37,21 @@ describe.skipIf(!haveHelm)('the chart: speech to text and voice rooms (P15-07)',
     expect(r.out).not.toContain('manythreads-media');
   });
 
+  it('office.enabled renders the converter with nothing to take and no way out, and tells the server where it is; off, no trace (P41-05)', () => {
+    expect(render([]).out).not.toMatch(/manythreads-office|MANYTHREADS_OFFICE_URL/);
+    const r = render([], ['--set', 'office.enabled=true', '--set', 'office.image=manythreads/office:abc']);
+    expect(r.code, r.out).toBe(0);
+    const dep = named(r.out, 'Deployment', 'manythreads-office')!;
+    for (const line of ['image: manythreads/office:abc', 'automountServiceAccountToken: false', 'runAsNonRoot: true', 'readOnlyRootFilesystem: true', 'drop: [ALL]', 'path: /health']) expect(dep).toContain(line);
+    expect(dep).not.toMatch(/secretKeyRef|hostNetwork/);
+    expect(named(r.out, 'Service', 'manythreads-office')).toContain('port: 8000');
+    const policy = named(r.out, 'NetworkPolicy', 'manythreads-office')!;
+    expect(policy).toContain('policyTypes: [Ingress, Egress]');
+    expect(policy).toContain('egress: []');
+    expect(policy).toContain('app.kubernetes.io/component: server');
+    expect(r.out).toContain('{ name: MANYTHREADS_OFFICE_URL, value: "http://manythreads-office:8000" }');
+  });
+
   it('the live values turn both on: signalling on /livekit through a stripPrefix Middleware, NAT address, and the asr workload', () => {
     const r = render(['values-live.yaml']);
     expect(r.code, r.out).toBe(0);

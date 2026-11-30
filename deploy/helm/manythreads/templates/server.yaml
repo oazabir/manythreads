@@ -123,6 +123,10 @@ spec:
             - name: MANYTHREADS_HINDSIGHT_API_KEY
               valueFrom: { secretKeyRef: { name: manythreads-llm-secrets, key: hindsight-api-key } }
             {{- end }}
+            {{- /* Office previews: with office.enabled the server asks the in-cluster converter; off, such a file is offered as a download (docs/deploy.md). */}}
+            {{- if and .Values.office.enabled (not (hasKey .Values.server.env "MANYTHREADS_OFFICE_URL")) }}
+            - { name: MANYTHREADS_OFFICE_URL, value: "http://manythreads-office:8000" }
+            {{- end }}
             {{- /* Voice rooms: with media.enabled the server talks to the in-cluster LiveKit; off, the server answers "not set up" (docs/plugins/media-livekit.md). */}}
             {{- if .Values.media.enabled }}
             - { name: MANYTHREADS_LIVEKIT_URL, value: {{ include "manythreads.mediaPublicUrl" . | quote }} }

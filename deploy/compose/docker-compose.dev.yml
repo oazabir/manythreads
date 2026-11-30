@@ -165,6 +165,26 @@ services:
       timeout: 5s
       retries: 12
 
+  # Optional (profile `office`): the converter that lets the file viewer show Word, Excel, PowerPoint and OpenDocument files (docs/deploy.md "Office previews").
+  # `docker compose -f deploy/compose/docker-compose.dev.yml --profile office up -d --build office`, then run the server with MANYTHREADS_OFFICE_URL=http://localhost:8001
+  # (the `app` profile's server reads the same variable: http://office:8000). Tests do not need it (a stand-in answers). Port on loopback only; no key, so never publish it.
+  office:
+    profiles: ["office"]
+    build:
+      context: ../images/office
+    image: manythreads/office:dev
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
   # Optional (profile `app`): the server image against the dev Postgres, with the same environment the Helm chart sets
   # (KMS key, public URL, proxy trust, mail through mailpit). `docker compose -f deploy/compose/docker-compose.dev.yml
   # --profile app up -d --build server`; `pnpm db:up` does not start it. Set MANYTHREADS_KMS_KEY first (see dev.env.example).
@@ -194,6 +214,7 @@ services:
       MANYTHREADS_LITELLM_MASTER_KEY: ${MANYTHREADS_LITELLM_MASTER_KEY:-}
       # Empty unless the `memory` profile is up (then http://hindsight:8888): the memory tools answer "not configured" without it.
       MANYTHREADS_HINDSIGHT_URL: ${MANYTHREADS_HINDSIGHT_URL:-}
+      MANYTHREADS_OFFICE_URL: ${MANYTHREADS_OFFICE_URL:-}
       MANYTHREADS_HINDSIGHT_API_KEY: ${MANYTHREADS_HINDSIGHT_API_KEY:-}
     # The server is the one gateway: it shares `memory` with the engine (and nothing else does).
     networks: [default, memory]

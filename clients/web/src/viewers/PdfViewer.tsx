@@ -26,7 +26,7 @@ const NONE: readonly Match[] = [];
  * `[< 3/12 >] [- 100% +] [search] [download]`. 100% fits a page to the width of the viewer. The document is read from `url` with the session
  * cookie (same origin); nothing here leaves the page.
  */
-export default function PdfViewer({ path, url, downloadUrl }: ViewerProps & { downloadUrl?: string | undefined }) {
+export default function PdfViewer({ path, url, data, downloadUrl }: ViewerProps & { data?: Uint8Array | undefined; downloadUrl?: string | undefined }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -45,15 +45,15 @@ export default function PdfViewer({ path, url, downloadUrl }: ViewerProps & { do
   const wantedHit = useRef(false);
 
   useEffect(() => {
-    if (!url) {
+    if (!url && !data) {
       setError('This PDF has no address to load from.');
       return;
     }
     let alive = true;
     texts.current = [];
     const task = getDocument({
-      url,
-      withCredentials: true,
+      // bytes already here are copied: pdf.js hands its buffer to the worker, and these are read again when the viewer starts over
+      ...(data ? { data: data.slice() } : { url: url ?? '', withCredentials: true }),
       ...(ASSETS ? { cMapUrl: `${ASSETS}cmaps/`, cMapPacked: true, standardFontDataUrl: `${ASSETS}standard_fonts/`, wasmUrl: `${ASSETS}wasm/` } : {}),
     });
     task.promise.then(
@@ -70,7 +70,7 @@ export default function PdfViewer({ path, url, downloadUrl }: ViewerProps & { do
       alive = false;
       void task.destroy();
     };
-  }, [url]);
+  }, [url, data]);
 
   // measure the holder: 100% means "fit the width"
   useEffect(() => {
