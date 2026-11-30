@@ -61,7 +61,7 @@ describe('reading only the start over HTTP', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('asks for a range and reads the size from the answer', async () => {
-    const fetch = vi.fn(() => Promise.resolve(new Response(bytes('hello'), { status: 206, headers: { 'content-range': 'bytes 0-4/50' } })));
+    const fetch = vi.fn(() => Promise.resolve(new Response('hello', { status: 206, headers: { 'content-range': 'bytes 0-4/50' } })));
     vi.stubGlobal('fetch', fetch);
     const head = await httpSource('/api/files/1/content').head?.(5);
     expect(fetch).toHaveBeenCalledWith('/api/files/1/content', expect.objectContaining({ headers: { Range: 'bytes=0-4' } }));
@@ -69,7 +69,7 @@ describe('reading only the start over HTTP', () => {
   });
 
   it('stops by itself when the server sends the whole file', async () => {
-    vi.stubGlobal('fetch', () => Promise.resolve(new Response(bytes('hello world'), { status: 200 })));
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('hello world', { status: 200 })));
     const head = await httpSource('/x').head?.(5);
     expect(new TextDecoder().decode(head?.bytes)).toBe('hello');
     expect(head?.truncated).toBe(true);

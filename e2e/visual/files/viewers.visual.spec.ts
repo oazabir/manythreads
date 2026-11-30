@@ -43,7 +43,7 @@ test('the PDF viewer matches its baseline (W)', async ({ browser }) => {
     await page.goto('/t/engineering/files?path=channels/dev&panel=file:' + (await fileId(page, 'handbook.pdf')));
     const panel = page.locator('[data-landmark="right-panel"]');
     await expect(panel.getByTestId('pdf-canvas')).toHaveAttribute('data-rendered', '1');
-    await mask(page, '[data-testid="pdf-canvas"]');
+    await mask(page, '.pdf-canvas');
     await expectWireframe(page, 'viewer-pdf', ORDER);
   } finally {
     await close();

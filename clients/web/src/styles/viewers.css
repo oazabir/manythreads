@@ -585,22 +585,143 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pdf-zoom {
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
 .pdf-gap {
   width: 8px;
 }
 
+.pdf-field {
+  width: 7ch;
+  padding: 3px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+}
+
+.pdf-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pdf-search .pdf-field {
+  width: 18ch;
+}
+
+.pdf-count {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
+}
+
 .pdf-holder {
   overflow: auto;
-  max-height: 560px;
-  padding: 1px;
+  max-height: max(360px, calc(100dvh - 240px));
+  padding: 8px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--shell);
+  scrollbar-gutter: stable;
+}
+
+.pdf-sheet {
+  position: relative;
+  margin: 0 auto 8px;
+  background: var(--plate);
+
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+
+.pdf-sheet:last-child {
+  margin-bottom: 0;
 }
 
 .pdf-canvas {
   display: block;
-  background: var(--plate);
+  width: 100%;
+  height: 100%;
+}
+
+/* the text over the picture: invisible, placed by pdf.js letter run by letter run, so it can be selected, copied and searched */
+.pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-text span,
+.pdf-text br {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.pdf-text > :not(.markedContent),
+.pdf-text .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- the size of the letters drawn in the picture, not type of the app */
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-text .markedContent {
+  display: contents;
+}
+
+.pdf-text ::selection {
+  background: color-mix(in srgb, var(--human) 35%, transparent);
+  color: transparent;
+}
+
+.pdf-text > span span.pdf-hit,
+.pdf-text .markedContent span span.pdf-hit {
+  position: static;
+  transform: none;
+  border-radius: var(--radius-xs);
+
+  /* stylelint-disable-next-line declaration-property-value-allowed-list -- keeps the size of the run it is part of */
+  font-size: inherit;
+  background: color-mix(in srgb, var(--warn) 35%, transparent);
+}
+
+.pdf-text > span span.pdf-hit.on,
+.pdf-text .markedContent span span.pdf-hit.on {
+  background: color-mix(in srgb, var(--warn) 70%, transparent);
+}
+
+.pdf-text[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.pdf-text[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.pdf-text[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
 }
 
 /* ---- images, video, audio ---- */

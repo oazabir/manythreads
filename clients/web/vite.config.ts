@@ -1,6 +1,7 @@
 import { defaultClientConditions, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { devFixtures } from './vite.dev-fixtures';
+import { pdfjsAssets } from './vite.pdfjs';
 
 // The API the dev and preview servers proxy to (same-origin cookies); browser e2e points it at its own test server.
 const api = process.env['MANYTHREADS_API_ORIGIN'] ?? 'http://localhost:3000';
@@ -15,7 +16,7 @@ const proxy = {
 };
 
 export default defineConfig({
-  plugins: [react(), devFixtures()],
+  plugins: [react(), devFixtures(), pdfjsAssets()],
   // The speech worker (src/speech/worker.ts) is a module worker and loads the model library with import(), so it needs the `es` format (the
   // default `iife` cannot split code). The library is left out of dev pre-bundling: it picks its ONNX Runtime files by address at run time.
   worker: { format: 'es' },

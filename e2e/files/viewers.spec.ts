@@ -56,6 +56,21 @@ test('every viewer mounts on its fixture and nothing logs an error', async ({ pa
   await expect(pdf.getByTestId('pdf-page')).toHaveText('1/3');
   await expect(pdf.getByRole('link', { name: 'Download' })).toHaveAttribute('href', /sample\.pdf$/);
 
+  // the pages scroll in one column: the last one is reached by scrolling, and the toolbar follows (P41-03)
+  await expect(pdf.locator('.pdf-sheet')).toHaveCount(3);
+  await pdf.locator('.pdf-holder').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(pdf.getByTestId('pdf-page')).not.toHaveText('1/3');
+
+  // a word of the text is found, marked on its page and brought into view; the text is there to select
+  const word = ((await pdf.locator('.pdf-text > span').first().textContent()) ?? '').trim().split(/\s+/)[0] ?? '';
+  expect(word.length, 'the sample has text').toBeGreaterThan(0);
+  await pdf.getByRole('searchbox', { name: 'Search in this PDF' }).fill(word);
+  await expect(pdf.getByTestId('pdf-count')).toContainText(/^1 of |^\d+ of /);
+  await expect(pdf.locator('.pdf-hit.on')).toBeInViewport();
+  await pdf.getByRole('searchbox', { name: 'Search in this PDF' }).fill('no-such-words-here');
+  await expect(pdf.getByTestId('pdf-count')).toHaveText('No matches');
+  await expect(pdf.locator('.pdf-hit')).toHaveCount(0);
+
   // image: loaded (it has a size)
   const img = tile(page, 'image').locator('img.media-img');
   await expect(img).toBeVisible();
