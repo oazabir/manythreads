@@ -2024,11 +2024,6 @@
 }
 
 /* a long source chip is not cut at the panel's edge: it keeps two lines and then ends with an ellipsis */
-.thread .an-cite {
-  align-items: flex-start;
-  border-radius: var(--radius-lg);
-}
-
 .thread .an-cite-label {
   display: -webkit-box;
   -webkit-box-orient: vertical;

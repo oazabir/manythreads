@@ -905,6 +905,18 @@
     min-height: 44px;
   }
 
+  /* the answer's own actions are drawn shorter; the ::after keeps 44 px to press */
+  .ch .an-acts .btn {
+    position: relative;
+    min-height: 32px;
+  }
+
+  .ch .an-acts .btn::after {
+    position: absolute;
+    inset: -6px 0;
+    content: '';
+  }
+
   .ch .ch-row-more {
     display: inline-grid;
   }

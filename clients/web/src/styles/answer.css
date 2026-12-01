@@ -74,9 +74,9 @@
   align-items: flex-start;
   gap: 6px;
   max-width: 100%;
-  padding: 3px 9px 3px 4px;
+  padding: 4px 8px 4px 4px;
   border: 1px solid var(--rule);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm); /* a small corner: a title of several lines runs into a round one */
   background: var(--surface);
   color: var(--txt);
   font-size: var(--fs-caption);
