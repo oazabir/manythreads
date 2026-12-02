@@ -1101,13 +1101,14 @@ An idle site asked its database for work far more often than it had work: each o
 | P39-04 | **Bot tool listing checks permissions in one query:** the same decision as today for every tool, including wildcard grants and refusals; a tool call still reads the database each time; find why idle test bots ask for the tool list about 20 times a minute | Built 2026-11-29 (`ctx.runs.mayEach`, `CapabilityBroker.checker`). The cost on the test site was not those calls (mostly keepalive pings) but the Hermes pod check every 30 seconds, which works out each bot's tool list; one query per bot covers it. With a run open the list is still built twice, which now costs one query each |
 | P39-05 | **Calmer event polling:** the event queue is read every 5 seconds and at once when an event arrives | Built 2026-11-29 (`packages/kernel/src/outbox/index.ts` remembers a notification that arrives while it is busy) |
 
-### Phase 40 · Replies that read like a page (owner, 2026-11-30) — 1 built, 0 partly, 0 not built
+### Phase 40 · Replies that read like a page (owner, 2026-11-30) — 2 built, 0 partly, 0 not built
 
 A bot's answer with sources was drawn inside a tinted, bordered card, and message text was small and tight.
 
 | ID | Task | Status |
 |---|---|---|
 | P40-01 | **No box round a reply, and document-like text:** a bot's answer sits on the page like any other message (sources, chips and actions under it); message and reply text in Chat, channels, threads and DMs is 16 px with 26 px lines, space between paragraphs, a clear heading scale, indented lists and a thin bar beside a quotation. Compact density keeps the smaller size. The person's own message in Chat keeps its bubble; the font stays the theme's | Built 2026-11-30 (`clients/web/src/styles/prose.css`) |
+| P40-02 | **Source chips with a small corner and shorter action buttons:** a source chip under an answer has a 6 px corner (a round one cropped a title of several lines); "Share to channel" and "Save as page" are 32 px tall on a phone with the 44 px press area kept | Built 2026-12-01 (`clients/web/src/styles/{answer,chat,channels}.css`) |
 
 ### Phase 41 · A file viewer that shows the file (owner, 2026-11-30) — 5 built, 0 partly, 0 not built
 
@@ -1120,6 +1121,24 @@ A file on a message only downloaded, Office files showed a download card, the PD
 | P41-03 | **PDF:** pages in one scrolling column, text that can be selected, search, a page box, fit to width; character maps, standard fonts and scanned-picture decoders served from our own address | Built 2026-11-30 (`clients/web/src/viewers/PdfViewer.tsx`, `viewers/pdf/`, `vite.pdfjs.ts`) |
 | P41-04 | **Markdown:** the reading view checked against headings, tables, task lists, code, pictures and links, and fixed where it falls short: a press on a link opens a web page, scrolls to a heading or opens the other file; a picture beside a team page loads; small headings are styled | Built 2026-11-30 (`clients/web/src/viewers/markdown/links.ts`, `MarkdownViewer.tsx`, `codec.ts`) |
 | P41-05 | **Office files preview** (P4-12 built): an optional converter container turns Word, Excel, PowerPoint and OpenDocument files into PDF for the viewer; the pod has no secret, a read-only root and no way out; the same access rule as the file's bytes | Built 2026-11-30 (`deploy/images/office/`, `packages/plugins/files/src/rendition.ts`, `viewers/OfficeViewer.tsx`) |
+
+
+### Phase 42 · The next ten for daily use (owner, 2026-12-01: "proceed building these") — 0 built, 0 partly, 10 not built
+
+From `docs/plans/usability-next-ten.md` (written 2026-11-30, ranked by what a daily user gains for the work). Choices made when the owner said proceed: browser and email alerts for approvals follow each person's own notification settings and are on to begin with; the sidebar number counts what you can decide; the thread header, the sidebar "More" row and the sidebar contract change as proposed; a question waits up to 3 minutes for a bot that is getting ready.
+
+| ID | Task | Status |
+|---|---|---|
+| P42-01 | **Tell me when a bot waits for my answer:** a notification kind for an approval, made for the people who may decide it (never the asker); under the bell, as a browser alert and in the email digest, each switchable; opens the thread at the question; read once anyone decides; the sidebar number counts what you can decide | Not built |
+| P42-02 | **"Try again" where a bot failed:** one press starts a new run with the same bot, thread and triggering message (confirm first when the failed run had done steps); on the run card and on a failure message; a double press starts one run; the old failure stays, marked "Tried again" | Not built |
+| P42-03 | **A thread panel you can read:** the title and channel get the room first, Follow and Close stay, Autoplay voice and the less used tools move into one More menu (also in the direct message header); at most two floating controls and none over the text | Not built |
+| P42-04 | **Approvals that show what you are approving:** a second line on each row (the command, page, file or recipient, channel and asker); roles read as people; a sentence for every tool that can need approval; the internal name only under Details | Not built |
+| P42-05 | **No raw code or spilling text in messages:** links and inline code drawn in to-do items; a message id in a bot's message becomes a link ("a message you cannot open" without access); source labels stay inside their border at 390 px | Not built |
+| P42-06 | **Show whether a bot can answer, and hold the first question:** a state per bot (Ready, Getting ready, Needs an admin with the reason, Off) on the bot list, bot page, Chat picker and mention list; a question to a bot that is getting ready waits up to 3 minutes and then runs, or fails with the reason | Not built |
+| P42-07 | **Team memory that answers, or fails gracefully:** recall time and timeouts measured and shown on the Health page, then fixed from the numbers; when recall still fails the bot is told to search messages and files and the run card says team memory was not available | Not built |
+| P42-08 | **People and bots within reach in the sidebar:** Org chart, Jobs and Deliveries under a "More" row each person can open and pin out of; Drafts only when there is a draft; the open section stays visible; the sidebar contract in conventions.md updated | Not built |
+| P42-09 | **More phone screen for content:** one header row in a thread and in Brain chat (back, title, More); no Shortcuts link on touch screens; Threads with tabs on one row, search behind an icon and no grid switch; why an admin sees "You can read this thread but not reply" found and said | Not built |
+| P42-10 | **Boards you can scan:** column names wrap only between words and Add column is fully in view; a bar with search by title and Everyone / Mine / No owner kept in the address; Done shows the newest 10 with Show older | Not built |
 
 ---
 
