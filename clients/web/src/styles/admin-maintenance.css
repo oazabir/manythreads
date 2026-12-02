@@ -1,0 +1,80 @@
+/* Settings → Maintenance (PLAN P43-01). Classes are prefixed `mt-`; shared classes (.box, .box-h, .fld, .btn, .check, .notice) are used, never redefined. Tokens only. */
+.mt-body p {
+  max-width: 64ch;
+  margin: 0 0 10px;
+}
+
+.mt-note {
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.mt-error {
+  color: var(--alert-ink);
+  font-size: var(--fs-small);
+}
+
+.mt-sub {
+  margin: 16px 0 8px;
+  font-size: var(--fs-body);
+}
+
+.mt-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: 10px 0;
+}
+
+.mt-when select,
+.mt-days input {
+  max-width: 160px;
+}
+
+.mt-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.mt-task {
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+}
+
+.mt-task p {
+  margin: 4px 0 8px;
+}
+
+.mt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.mt-table {
+  width: 100%;
+  max-width: 520px;
+  margin-bottom: 12px;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+
+.mt-table th,
+.mt-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.mt-table thead th {
+  color: var(--faint);
+  font-weight: 600;
+}

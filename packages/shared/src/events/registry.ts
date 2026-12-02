@@ -45,6 +45,8 @@ import { ConversationsTurnRegeneratedEvent } from './conversations.turn.regenera
 import { RetentionSweepCompletedEvent } from './retention.sweep.completed.ts';
 import { RetentionSettingsChangedEvent } from './retention.settings.changed.ts';
 import { RetentionJobHistoryChangedEvent } from './retention.job_history.changed.ts';
+import { MaintenanceRunCompletedEvent } from './maintenance.run.completed.ts';
+import { MaintenanceSettingsChangedEvent } from './maintenance.settings.changed.ts';
 import { LinkPreviewSettingsUpdatedEvent } from './linkpreview.settings.updated.ts';
 import { ImportPersonClaimedEvent } from './import.person.claimed.ts';
 import { ImportRunAnalysedEvent } from './import.run.analysed.ts';
@@ -291,6 +293,8 @@ export const eventRegistry = {
   'retention.sweep.completed': { 1: RetentionSweepCompletedEvent },
   'retention.settings.changed': { 1: RetentionSettingsChangedEvent },
   'retention.job_history.changed': { 1: RetentionJobHistoryChangedEvent },
+  'maintenance.run.completed': { 1: MaintenanceRunCompletedEvent },
+  'maintenance.settings.changed': { 1: MaintenanceSettingsChangedEvent },
   'linkpreview.settings.updated': { 1: LinkPreviewSettingsUpdatedEvent },
   'import.run.uploaded': { 1: ImportRunUploadedEvent },
   'import.run.analysed': { 1: ImportRunAnalysedEvent },

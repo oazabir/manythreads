@@ -89,6 +89,8 @@ export * from './answer.answer.shared.ts';
 export * from './retention.sweep.completed.ts';
 export * from './retention.settings.changed.ts';
 export * from './retention.job_history.changed.ts';
+export * from './maintenance.run.completed.ts';
+export * from './maintenance.settings.changed.ts';
 export * from './linkpreview.settings.updated.ts';
 export * from './import.run.uploaded.ts';
 export * from './import.run.analysed.ts';

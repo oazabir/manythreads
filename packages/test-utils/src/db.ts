@@ -180,6 +180,12 @@ export const retentionMigrationSource: MigrationSource = {
   dir: fileURLToPath(new URL('../../plugins/retention/migrations/', import.meta.url)),
 };
 
+/** Migrations of the maintenance plugin (`maintenance_settings`, the statistics door, indexes and vacuum settings of the queue tables); no other plugin is needed. */
+export const maintenanceMigrationSource: MigrationSource = {
+  namespace: 'maintenance',
+  dir: fileURLToPath(new URL('../../plugins/maintenance/migrations/', import.meta.url)),
+};
+
 /**
  * Migrations of the conversations plugin (`app.conversations_open`, `app.conversations`); pass it in `sources` after `channelsMigrationSource` and
  * `botsMigrationSource` (it reads the bots table and the bot's runs, and makes a channel of the channels plugin).

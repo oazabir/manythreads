@@ -790,6 +790,16 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     const o = e['keepDays'] && typeof e['keepDays'] === 'object' ? (e['keepDays'] as Fields) : {};
     return { action: 'retention.job_history_changed', who: actor(e['changedBy']), target: of('retention', null), reason: `Finished timer jobs kept ${num(o['from'])} to ${num(o['to'])} days` };
   },
+  'maintenance.settings.changed': (e) => {
+    const changes = Array.isArray(e['changes']) ? (e['changes'] as Fields[]) : [];
+    const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+    return {
+      action: 'maintenance.settings_changed',
+      who: actor(e['changedBy']),
+      target: of('maintenance', null),
+      reason: changes.map((c) => `${text(c['setting'])}: ${text(c['from'])} to ${text(c['to'])}`).join('; '),
+    };
+  },
   'linkpreview.settings.updated': (e) => {
     const flag = (v: unknown): boolean | null => (v && typeof v === 'object' && typeof (v as Fields)['to'] === 'boolean' ? ((v as Fields)['to'] as boolean) : null);
     const count = (v: unknown): number => (v && typeof v === 'object' ? num((v as Fields)['to']) : 0);
@@ -1101,6 +1111,16 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     target: of('retention', uuid(e['sweepId'])),
     reason: e['dryRun'] === true ? 'Preview only, nothing deleted' : 'Old logs deleted',
   }),
+  'maintenance.run.completed': (e) => {
+    const tasks = Array.isArray(e['tasks']) ? (e['tasks'] as Fields[]) : [];
+    const total = tasks.filter((t) => t['id'] !== 'statistics').reduce((sum, t) => sum + num(t['count']), 0);
+    return {
+      action: 'maintenance.run_completed',
+      who: 'system',
+      target: of('maintenance', uuid(e['runId'])),
+      reason: e['dryRun'] === true ? `Preview only, nothing removed (${plural(total, 'row')} would go)` : `${plural(total, 'old bookkeeping row')} removed`,
+    };
+  },
   'audit.export.created': (e) => ({
     action: 'audit.exported',
     who: actor(e['exportedBy']),

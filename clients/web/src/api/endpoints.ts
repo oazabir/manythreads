@@ -1,8 +1,21 @@
 import {
   JobHistorySettingsResponse,
+  MaintenanceSettingsResponse,
+  PreviewRetentionResponse,
+  RetentionSettingsResponse,
+  RunMaintenanceRequest,
+  RunMaintenanceResponse,
   SetJobHistorySettingsRequest,
+  SetMaintenanceSettingsRequest,
+  SetRetentionSettingsRequest,
   getJobHistorySettingsRoute,
+  getMaintenanceSettingsRoute,
+  getRetentionSettingsRoute,
+  previewRetentionRoute,
+  runMaintenanceRoute,
   setJobHistorySettingsRoute,
+  setMaintenanceSettingsRoute,
+  setRetentionSettingsRoute,
 } from '@manythreads/shared';
 import {
   ListSavedBookmarksQuery,
@@ -619,6 +632,16 @@ export const fetchMemoryRecallStats = () => call(getMemoryRecallStatsRoute, { re
 export const fetchJobHistorySettings = () => call(getJobHistorySettingsRoute, { response: JobHistorySettingsResponse });
 export const saveJobHistorySettings = (body: SetJobHistorySettingsRequest) =>
   call(setJobHistorySettingsRoute, { request: SetJobHistorySettingsRequest, response: JobHistorySettingsResponse }, body);
+/** Settings → Maintenance (P43-01): the weekly housekeeping, its tasks, "run now" and "preview". */
+export const fetchMaintenanceSettings = () => call(getMaintenanceSettingsRoute, { response: MaintenanceSettingsResponse });
+export const saveMaintenanceSettings = (body: SetMaintenanceSettingsRequest) =>
+  call(setMaintenanceSettingsRoute, { request: SetMaintenanceSettingsRequest, response: MaintenanceSettingsResponse }, body);
+export const runMaintenance = (body: RunMaintenanceRequest) => call(runMaintenanceRoute, { request: RunMaintenanceRequest, response: RunMaintenanceResponse }, body);
+/** How long run logs and memory notes are kept, and the dry run that shows what a window would remove (the routes of P5-14). */
+export const fetchRetentionSettings = () => call(getRetentionSettingsRoute, { response: RetentionSettingsResponse });
+export const saveRetentionSettings = (body: SetRetentionSettingsRequest) =>
+  call(setRetentionSettingsRoute, { request: SetRetentionSettingsRequest, response: RetentionSettingsResponse }, body);
+export const previewRetention = () => call(previewRetentionRoute, { response: PreviewRetentionResponse });
 
 // ---- audit console (workspace admins) ---------------------------------------------------------------------
 export const fetchAudit = (query: Partial<ListAuditQuery>) => call(listAuditRoute, { request: ListAuditQuery, response: ListAuditResponse }, ListAuditQuery.parse(query));

@@ -15,7 +15,7 @@ Package: `packages/plugins/retention`. Manifest: `extends: ['event.emit', 'job.r
 | Never pruned | Why |
 |---|---|
 | `events` (and everything an auditor export reads from it), `outbox` | the audit trail. The system role has no UPDATE or DELETE on `events`, and no code here names it. The sweep's own result is an event. Delivery state (`outbox`) is the kernel's: no retention policy yet (open) |
-| `jobs` that failed (`dead`) and finished jobs of queues that have no timer | looked into, or read after they finish (a bot's run, a mail claim). Finished **timer** jobs are removed: see "Job history" |
+| `jobs` that failed (`dead`) and finished jobs of queues that have no timer | looked into, or read after they finish (a bot's run, a mail claim). Finished **timer** jobs are removed: see "Job history"; the rest only after the days chosen in the weekly [maintenance](./maintenance.md) (30 by default) |
 | `approvals` and `approval_decisions` | who decided what is an action record (SPEC §15); the Approvals inbox's history. Not pruned by default and not configurable here (a workspace that wants it later gets a third window, and a memo for the feed — see below) |
 | `llm_spend` | the money ledger is append-only for every role |
 | `memory_retain_log` lines `withheld` | SPEC §15's "what was withheld" record: one per source and reason, bounded by the feed's volume |
@@ -83,7 +83,7 @@ The system role has no DELETE on the append-only retain log and gains none: `app
 
 ## Not here (open)
 
-* `app.outbox`, `app.outbox_processed` and `app.events` have no policy: events never (the audit trail); the outbox is the kernel's delivery state and grows without bound. So do the finished jobs of queues that have no timer.
+* `app.events` has no policy: never (the audit trail). Delivered `app.outbox` rows and their `app.outbox_processed` marks, and finished or failed jobs of queues that have no timer, are removed once a week by the [maintenance](./maintenance.md) plugin (after 14 and 30 days unless an admin changes it).
 * Decided approvals are not pruned (see above); a window for them needs the memo to carry what `resolveApproval` reads.
 * Revoked pairing tokens, expired sessions: identity's and bots' own housekeeping.
-* The Workspace → Retention screen (the routes are ready).
+* ~~The Workspace → Retention screen~~ — built (P43-01): the two windows, a preview and the last results are the second box of **Settings → Workspace → Maintenance**.
