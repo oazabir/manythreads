@@ -397,7 +397,7 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
       const bots: PickItem[] = people.bots
         .filter((b) => q === '' || b.slug.toLowerCase().startsWith(q) || b.name.toLowerCase().includes(q))
         .slice(0, 4)
-        .map((b) => ({ key: `bot:${b.slug}`, label: b.name, hint: `@${b.slug}`, insert: `@${b.slug} `, from: trigger.start, to: caret, bot: true as const, section: 'Bots', face: { name: b.name, kind: 'agent' as const, avatar: b.avatar } }));
+        .map((b) => ({ key: `bot:${b.slug}`, label: b.name, hint: b.state ? `@${b.slug} · ${b.state}` : `@${b.slug}`, insert: `@${b.slug} `, from: trigger.start, to: caret, bot: true as const, section: 'Bots', face: { name: b.name, kind: 'agent' as const, avatar: b.avatar } }));
       // role groups after the people and bots: a person's own handle always wins, so a group is offered only when its word is not one of theirs
       const shown = new Set([...persons, ...bots, ...everyone].map((p) => p.insert.trim().toLowerCase()));
       const roles: PickItem[] = matchGroups(groups, q)

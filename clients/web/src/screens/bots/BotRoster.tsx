@@ -1,7 +1,7 @@
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { Link } from 'react-router';
-import type { BotSummary, HermesConnection } from '@manythreads/shared';
+import type { BotSummary, HermesConnection, TeamBotRunner } from '@manythreads/shared';
 import { QueryView } from '../../components/states';
 import { Avatar } from '../../components/ui';
 import { useSession } from '../../app/session';
@@ -9,7 +9,7 @@ import { BotWorkingIcon, GearIcon } from '../../shell/icons';
 import { useNarrow } from '../../shell/useNarrow';
 import { useQuery } from '../../app/useQuery';
 import { fetchProposals } from '../proposals/api';
-import { botAvailability, useAgentConnections } from './availability';
+import { botAvailability, useAgentConnections, useTeamRunners } from './availability';
 import { useBots } from './store';
 import { botSettingsPath } from './botPaths';
 import { MoreMenu } from './MoreMenu';
@@ -35,8 +35,8 @@ const placeOf = (bot: BotSummary): string => {
 };
 
 /** The state dot of the prototype, from `botAvailability`: green only when the bot's agent passed its last check; "active" with an open ring when the page cannot tell. */
-function State({ bot, connections }: { bot: BotSummary; connections: ReadonlyArray<HermesConnection> | null }) {
-  const a = botAvailability(bot, connections);
+function State({ bot, connections, runners }: { bot: BotSummary; connections: ReadonlyArray<HermesConnection> | null; runners: ReadonlyArray<TeamBotRunner> | null }) {
+  const a = botAvailability(bot, connections, runners);
   return (
     <span className={`b-state ${a.tone}`} title={a.hint} data-testid="bot-state" data-state={a.tone}>
       <span className={`dot ${a.tone}`} aria-hidden="true" />{a.label}
@@ -47,7 +47,7 @@ function State({ bot, connections }: { bot: BotSummary; connections: ReadonlyArr
 /** The quiet words of a bot with no 1:1 chat: visible text, and the same reason in `title` for a longer read. */
 const NO_TALK = 'This bot has no one-to-one chat; it works when something triggers it.';
 
-function Row({ bot, slug, connections }: { bot: BotSummary; slug: string; connections: ReadonlyArray<HermesConnection> | null }) {
+function Row({ bot, slug, connections, runners }: { bot: BotSummary; slug: string; connections: ReadonlyArray<HermesConnection> | null; runners: ReadonlyArray<TeamBotRunner> | null }) {
   const place = placeOf(bot);
   // a bot with no conversation trigger has no 1:1 chat: the Talk button is not drawn at all (the API refuses it too)
   const canTalk = bot.status === 'active' && bot.conversational;
@@ -67,7 +67,7 @@ function Row({ bot, slug, connections }: { bot: BotSummary; slug: string; connec
           {bot.visibility === 'workspace' ? <span className="b-tag" title="Every team in the workspace can use this bot" data-testid="bot-chip-scope">Shared with the workspace</span> : null}
         </div>
       </div>
-      <div className="b-statecell"><State bot={bot} connections={connections} /></div>
+      <div className="b-statecell"><State bot={bot} connections={connections} runners={runners} /></div>
       <div className="b-act">
         {canTalk ? (
           <Link className="btn primary s" to={`/t/${slug}/bots/${bot.slug}/chat`} data-testid="bot-talk">Talk</Link>
@@ -119,6 +119,7 @@ function HeaderLinks({ slug }: { slug: string }) {
 export function BotRoster() {
   const { slug, q } = useBots();
   const connections = useAgentConnections();
+  const runners = useTeamRunners();
   // a guest has no team to set a bot up for: no way in for them
   const guest = useSession().role === 'guest';
   const count = q.status === 'ok' ? q.data.bots : null;
@@ -162,7 +163,7 @@ export function BotRoster() {
                     <span>State</span>
                     <span />
                   </div>
-                  {bots.map((b) => <Row key={b.id} bot={b} slug={slug} connections={connections} />)}
+                  {bots.map((b) => <Row key={b.id} bot={b} slug={slug} connections={connections} runners={runners} />)}
                 </div>
               )}
             </>

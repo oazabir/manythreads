@@ -2,7 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import type { NavContribution } from '@manythreads/shared';
 import { useQuery } from '../app/useQuery';
 import { fetchBots } from '../screens/bots/api';
-import { botAvailability, useAgentConnections } from '../screens/bots/availability';
+import { botAvailability, useAgentConnections, useTeamRunners } from '../screens/bots/availability';
 import { useSession } from '../app/session';
 import { FoldButton } from './FoldButton';
 import { navHref } from './nav';
@@ -24,6 +24,7 @@ export function BotsSection({ item, slug }: { item: NavContribution; slug: strin
   const path = useLocation().pathname;
   const q = useQuery(`sidebar-bots:${slug}`, () => fetchBots(slug));
   const connections = useAgentConnections();
+  const runners = useTeamRunners();
   const bots = q.status === 'ok' ? q.data.bots : [];
   const [folded, toggleFolded] = useFold(session.person.id, slug, 'bots', bots.length > BOTS_FOLD_AT);
   const href = navHref(item, slug);
@@ -43,7 +44,7 @@ export function BotsSection({ item, slug }: { item: NavContribution; slug: strin
       {bots.length > 0 ? (
         <div className="bot-list" data-slot="bots">
           {bots.filter((b) => !folded || isBotPath(path, slug, b.slug)).map((b) => {
-            const a = botAvailability(b, connections);
+            const a = botAvailability(b, connections, runners);
             return (
               <NavLink
                 key={b.id}

@@ -425,6 +425,52 @@ describe('a runner that refuses the run (P19-03)', () => {
   });
 });
 
+describe('a runner that is only getting ready holds the run (P42-06)', () => {
+  const LINE = 'This bot runs on Main Hermes, which is not ready: it is still starting.';
+  const starting = (): GatewayRefused => new GatewayRefused(LINE, { runner: 'main', reason: 'not_ready', wait: true });
+
+  it('waits for the runner and then answers, with no failure on the way', async () => {
+    gw.setScript(() => [{ type: 'finish', output: 'hello' }]);
+    let asked = 0;
+    const handle = await runOnGateway(
+      options({
+        holdMs: 5000,
+        holdPollMs: 10,
+        resolve: async () => {
+          asked += 1;
+          if (asked < 4) throw starting();
+          return { baseUrl: gw.url, apiKey: KEY, kind: 'managed', agent: 'hermes' };
+        },
+      }),
+      input(),
+      scope,
+      { connection: 'main' },
+    );
+    expect(asked).toBe(4);
+    expect(resultOf(await collect(handle.events))).toMatchObject({ ok: true });
+  });
+
+  it('fails after the time limit with the runner\'s sentence and says it did not get ready', async () => {
+    const handle = await runOnGateway(options({ holdMs: 60, holdPollMs: 10, resolve: async () => { throw starting(); } }), input(), scope, { connection: 'main' });
+    const result = resultOf(await collect(handle.events));
+    expect(result).toMatchObject({ ok: false, failure: 'runner_refused', refusal: { runner: 'main', reason: 'not_ready' } });
+    expect((result as { error?: string }).error).toContain('did not get ready');
+    expect(gw.calls).toEqual([]);
+  });
+
+  it('does not wait for a refusal that is not about getting ready', async () => {
+    let asked = 0;
+    const handle = await runOnGateway(
+      options({ holdMs: 5000, holdPollMs: 10, resolve: async () => { asked += 1; throw new GatewayRefused('switched off', { runner: 'main', reason: 'disabled' }); } }),
+      input(),
+      scope,
+      { connection: 'main' },
+    );
+    expect(resultOf(await collect(handle.events))).toMatchObject({ ok: false, failure: 'runner_refused' });
+    expect(asked).toBe(1);
+  });
+});
+
 describe('sseFrames', () => {
   it('reads data lines across chunk boundaries and skips comments and junk', async () => {
     const enc = new TextEncoder();

@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } f
 import { channelStore, type Snapshot } from './store';
 import type { Timeline } from './timeline';
 import { fetchRoster } from '../api/endpoints';
-import { fetchBots } from '../screens/bots/api';
+import { fetchBots, fetchTeamRunners } from '../screens/bots/api';
+import { botAvailability, stateNote } from '../screens/bots/availability';
 import { useQuery } from '../app/useQuery';
 import { useSession } from '../app/session';
 import { personHandles, type RosterMember } from '@manythreads/shared';
@@ -17,7 +18,7 @@ export function useUnread(): Snapshot {
 
 export type Person = { personId: string; actorId: string; name: string; email: string; role: RosterMember['role']; /** `preset:<id>`, `photo:<hash>` or null (initials). */ avatar: string | null };
 /** A bot of the team that a person can address with `@slug` (switched on, with a `mention` or `conversation` trigger): what the @ picker offers beside the people. */
-export type MentionableBot = { slug: string; name: string; avatar: string | null };
+export type MentionableBot = { slug: string; name: string; avatar: string | null; /** "getting ready", "needs an admin", "off": said beside the bot in the @ picker when it cannot answer now (P42-06); absent when it can or this is not known. */ state?: string };
 export type People = {
   loaded: boolean;
   /** The roster of this team has answered (or failed): until then `me` is unknown, not absent. False without a team (a guest has no roster). */
@@ -60,9 +61,11 @@ export function useLoadPeople(teamSlug: string | null): People {
     teamSlug ? fetchRoster(teamSlug).then((r) => ({ slug: teamSlug, members: r.members })) : Promise.resolve({ slug: null, members: [] }),
   );
   // the team's bots, for their pictures and the @ picker; a roster that cannot be read (a guest) simply leaves the initials
-  const botsQ = useQuery<{ slug: string | null; bots: { slug: string; name: string; actorId: string | null; avatar: string | null; mentionable: boolean }[] }>(`people-bots:${teamSlug ?? ''}`, () =>
+  const botsQ = useQuery<{ slug: string | null; bots: { slug: string; name: string; actorId: string | null; avatar: string | null; mentionable: boolean; state: string | null }[] }>(`people-bots:${teamSlug ?? ''}`, () =>
     teamSlug
-      ? fetchBots(teamSlug).then((r) => ({ slug: teamSlug, bots: r.bots.map((b) => ({ slug: b.slug, name: b.name, actorId: b.actorId ?? null, avatar: b.avatar, mentionable: b.status === 'active' && b.mentionable })) })).catch(() => ({ slug: teamSlug, bots: [] }))
+      ? Promise.all([fetchBots(teamSlug), fetchTeamRunners(teamSlug).then((r) => r.items, () => null)])
+          .then(([r, runners]) => ({ slug: teamSlug, bots: r.bots.map((b) => ({ slug: b.slug, name: b.name, actorId: b.actorId ?? null, avatar: b.avatar, mentionable: b.status === 'active' && b.mentionable, state: stateNote(botAvailability(b, null, runners)) })) }))
+          .catch(() => ({ slug: teamSlug, bots: [] }))
       : Promise.resolve({ slug: null, bots: [] }),
   );
   const botList = botsQ.status === 'ok' && botsQ.data.slug === teamSlug ? botsQ.data.bots : undefined;
@@ -78,7 +81,7 @@ export function useLoadPeople(teamSlug: string | null): People {
     const byPerson = new Map(list.map((p) => [p.personId, p]));
     const me = byPerson.get(session.person.id);
     const admin = session.role === 'owner' || session.role === 'admin';
-    return { loaded: members !== undefined, settled, list, bots: (botList ?? []).filter((b) => b.mentionable).map((b) => ({ slug: b.slug, name: b.name, avatar: b.avatar })), botActors: (botList ?? []).flatMap((b) => (b.actorId !== null ? [{ actorId: b.actorId, slug: b.slug, name: b.name }] : [])), byActor: (id) => byActor.get(id), byPerson: (id) => byPerson.get(id), botAvatar: (id) => botByActor.get(id), botName: (id) => botNameByActor.get(id), botAvatarBySlug: (s) => botBySlug.get(s), isBotHandle: (h) => botBySlug.has(h.toLowerCase()), me, canModerate: admin || me?.role === 'lead' };
+    return { loaded: members !== undefined, settled, list, bots: (botList ?? []).filter((b) => b.mentionable).map((b) => ({ slug: b.slug, name: b.name, avatar: b.avatar, ...(b.state !== null ? { state: b.state } : {}) })), botActors: (botList ?? []).flatMap((b) => (b.actorId !== null ? [{ actorId: b.actorId, slug: b.slug, name: b.name }] : [])), byActor: (id) => byActor.get(id), byPerson: (id) => byPerson.get(id), botAvatar: (id) => botByActor.get(id), botName: (id) => botNameByActor.get(id), botAvatarBySlug: (s) => botBySlug.get(s), isBotHandle: (h) => botBySlug.has(h.toLowerCase()), me, canModerate: admin || me?.role === 'lead' };
   }, [members, botList, settled, session.person.id, session.person.avatar, session.role]);
   useEffect(() => {
     channelStore.setSelf(value.me?.actorId ?? null);

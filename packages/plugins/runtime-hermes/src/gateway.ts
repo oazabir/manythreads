@@ -51,7 +51,7 @@ export interface GatewayTarget {
 export class GatewayRefused extends Error {
   constructor(
     message: string,
-    readonly refusal?: { runner: string; reason: string },
+    readonly refusal?: { runner: string; reason: string; wait?: true },
   ) {
     super(message);
     this.name = 'GatewayRefused';
@@ -109,6 +109,9 @@ export interface GatewayRuntimeOptions {
   /** Test knobs: the pause unit of the 429 backoff (default 1000 ms) and how long one request may take (default 30 s). */
   retryUnitMs?: number;
   requestTimeoutMs?: number;
+  /** How long a run waits for a runner that is only getting ready (default 3 minutes, P42-06), and how often it looks again (default 5 s). */
+  holdMs?: number;
+  holdPollMs?: number;
 }
 
 export interface GatewayPlacement {
@@ -193,9 +196,27 @@ export async function runOnGateway(
   const retryUnitMs = options.retryUnitMs ?? 1000;
 
   let target: GatewayTarget | null;
-  try {
-    target = await options.resolve({ teamId: input.bot.teamId, botId: input.bot.id, botSlug: input.bot.slug, connection: placement.connection });
-  } catch (err) {
+  // A runner that is only getting ready (starting, being moved, waiting for its machine) holds the run instead of failing it: the run card says "Getting ready" and the run goes on when the runner is
+  // ready. After the time limit it fails with the reason and the time it waited (P42-06).
+  const holdMs = options.holdMs ?? 180_000;
+  const holdPollMs = options.holdPollMs ?? 5000;
+  const heldSince = Date.now();
+  for (;;) {
+    try {
+      target = await options.resolve({ teamId: input.bot.teamId, botId: input.bot.id, botSlug: input.bot.slug, connection: placement.connection });
+      break;
+    } catch (err) {
+      if (err instanceof GatewayRefused && err.refusal?.wait === true) {
+        if (Date.now() - heldSince < holdMs) {
+          await new Promise((r) => setTimeout(r, holdPollMs));
+          continue;
+        }
+        return runnerRefusedRun(`${err.message} It did not get ready in ${holdMs >= 120_000 ? `${Math.round(holdMs / 60_000)} minutes` : holdMs >= 60_000 ? 'a minute' : 'time'}.`, err.refusal);
+      }
+      return refuseStart(err);
+    }
+  }
+  function refuseStart(err: unknown): BotRuntimeHandle {
     // A runner that refuses the bot (switched off, not shared with the team) says why in one plain sentence; nothing else is let through.
     if (err instanceof GatewayRefused) return err.refusal ? runnerRefusedRun(err.message, err.refusal) : refusedRun(err.message);
     scope.log(`runtime-hermes: run ${runId}: the connection "${placement.connection}" could not be read: ${err instanceof Error ? err.message : String(err)}`);

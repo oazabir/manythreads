@@ -15,7 +15,7 @@ export const DEFAULT_PROFILE_RULE = '{bot}';
 /** The bridge's profile of a bot in a shared Claude or Codex pod: `<team>--<bot>`. `{team}` is filled in by runtime-hermes. */
 export const CLAUDE_PROFILE_RULE = '{team}--{bot}';
 
-const refuse = (reason: Extract<RunnerResolution, { ok: false }>['reason'], message: string): RunnerResolution => ({ ok: false, reason, message });
+const refuse = (reason: Extract<RunnerResolution, { ok: false }>['reason'], message: string, wait = false): RunnerResolution => ({ ok: false, reason, message, ...(wait ? { wait: true as const } : {}) });
 
 /** The name as a sentence may carry it: only what the name rule allows, so a hostile BOT.md cannot put text into a message by way of it. */
 const shown = (name: string): string => (BotRunnerName.safeParse(name).success ? `"${name}"` : 'that name');
@@ -85,7 +85,7 @@ export async function resolveRunner(ctx: PluginContext, query: { teamId: string;
     const unready = perTeam && (status === 'waiting_for_sign_in' || status === 'needs_sign_in') ? undefined : UNREADY_STATES[status];
     if (unready !== undefined) {
       const until = status === 'paused' && runner.paused_until !== null ? ` until ${runner.paused_until.toISOString().slice(11, 16)} UTC` : '';
-      return refuse('not_ready', `This bot runs on ${runner.label}, which is not ready: it is ${unready}${until}.`);
+      return refuse('not_ready', `This bot runs on ${runner.label}, which is not ready: it is ${unready}${until}.`, status === 'starting' || status === 'moving' || status === 'waiting_for_node');
     }
     const base = { runner: runner.name, label: runner.label, status, profileRule: runner.profile_rule ?? DEFAULT_PROFILE_RULE, modelAlias: null } as const;
 

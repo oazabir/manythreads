@@ -96,7 +96,7 @@ async function targetOfRunner(ctx: PluginContext, teamId: string, runner: string
   if (!answer.ok) {
     // A name that is no connection of the team may still be a runner: a runner the team may not use is then the same as a name that is nothing at all.
     if (options.unlistedIsAbsent && (answer.reason === 'unknown' || answer.reason === 'not_available_to_team')) return null;
-    throw new GatewayRefused(answer.message, { runner, reason: answer.reason });
+    throw new GatewayRefused(answer.message, { runner, reason: answer.reason, ...(answer.wait ? { wait: true as const } : {}) });
   }
   const { target } = answer;
   // The runner took the team and the state, but there is nothing to call (no address or key, or the bot's own access to the pod was turned off by a person). For a bot placed on the runner

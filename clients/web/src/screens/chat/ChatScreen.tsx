@@ -16,6 +16,7 @@ import { useCrumbTail } from '../../shell/topic';
 import { useNewRequest, whenThere } from '../../shell/useNewRequest';
 import { useNarrow } from '../../shell/useNarrow';
 import { fetchBots } from '../bots/api';
+import { botAvailability, stateNote, useTeamRunners } from '../bots/availability';
 import { openConversation } from '../conversations/api';
 import { chatShortcuts } from './shortcuts';
 import { optionFor, pickedAlias } from './models';
@@ -72,6 +73,7 @@ export function ChatScreen() {
 
   // ---- the bot ----------------------------------------------------------------------------------------------------------------
   const bots = useQuery(`chat-bots:${team}`, () => fetchBots(team));
+  const runners = useTeamRunners();
   const talkable = useMemo(() => (bots.status === 'ok' ? bots.data.bots.filter((b) => b.conversational && b.status === 'active') : []), [bots]);
   const named = params.get('bot');
   const botSlug = named ?? (talkable.some((b) => b.slug === DEFAULT_BOT) ? DEFAULT_BOT : (talkable[0]?.slug ?? DEFAULT_BOT));
@@ -477,7 +479,10 @@ export function ChatScreen() {
         testId="chat-bot"
         ariaLabel="Bot"
         label={<><Avatar name={botName} kind="agent" avatar={known?.avatar ?? people.botAvatarBySlug(botSlug) ?? null} /> <span>{botName}</span></>}
-        items={talkable.map((b) => ({ key: b.slug, label: b.name, hint: b.role, selected: b.slug === botSlug }))}
+        items={talkable.map((b) => {
+          const note = stateNote(botAvailability(b, null, runners));
+          return { key: b.slug, label: b.name, hint: note !== null ? `${note} · ${b.role}` : b.role, selected: b.slug === botSlug };
+        })}
         onPick={(slug) => go({ bot: slug })}
       />
     ) : (

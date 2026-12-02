@@ -48,6 +48,8 @@ export type RunnerRefusal = {
   ok: false;
   reason: 'unknown' | 'disabled' | 'not_available_to_team' | 'not_runnable' | 'not_set_up' | 'not_ready';
   message: string;
+  /** Set when the runner is only getting ready (starting, being moved, waiting for its machine): a run may wait for it instead of failing at once (P42-06). */
+  wait?: true;
 };
 
 export type RunnerResolution = { ok: true; target: RunnerTarget } | RunnerRefusal;

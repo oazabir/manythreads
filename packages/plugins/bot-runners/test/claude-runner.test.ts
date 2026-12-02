@@ -90,6 +90,8 @@ describe('resolveRunner for a Claude Code runner', () => {
       const answer = await resolve(name);
       expect(answer.ok, name).toBe(false);
       if (!answer.ok) expect(answer.message, name).toMatch(text);
+      // only a runner that is getting ready may be waited for (P42-06); a sign-in or a switch is for a person to fix
+      if (!answer.ok) expect(answer.wait === true, name).toBe(name === 'c-starting');
     }
   });
 
