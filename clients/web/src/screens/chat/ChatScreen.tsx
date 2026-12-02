@@ -19,6 +19,7 @@ import { fetchBots } from '../bots/api';
 import { botAvailability, stateNote, useTeamRunners } from '../bots/availability';
 import { openConversation } from '../conversations/api';
 import { chatShortcuts } from './shortcuts';
+import { useCoarsePointer } from '../../shell/useCoarsePointer';
 import { optionFor, pickedAlias } from './models';
 import { deleteChat, fetchChatModels, fetchChatState, listChats, patchChat, restoreChat, sendChat, stopRun } from './api';
 import { ChatColumn } from './ChatColumn';
@@ -342,6 +343,8 @@ export function ChatScreen() {
 
   // ---- keyboard ---------------------------------------------------------------------------------------------------------------------------
   const [help, setHelp] = useState(false);
+  // a phone has no keyboard to list shortcuts for (P42-09)
+  const coarse = useCoarsePointer();
   const newChat = useCallback((): void => {
     go({ c: null });
     setRailOpen(false);
@@ -536,7 +539,7 @@ export function ChatScreen() {
               {narrow ? <button type="button" className="icon-btn ch-rail-toggle" aria-label="Show your chats" aria-expanded={railOpen} onClick={() => setRailOpen(true)} data-testid="chat-rail-toggle"><RailIcon /></button> : null}
               {botPicker}
               {modelMenu}
-              <button type="button" className="link-btn ch-help" onClick={() => setHelp(true)} data-testid="chat-shortcuts">Shortcuts</button>
+              {coarse ? null : <button type="button" className="link-btn ch-help" onClick={() => setHelp(true)} data-testid="chat-shortcuts">Shortcuts</button>}
             </div>
           }
         />

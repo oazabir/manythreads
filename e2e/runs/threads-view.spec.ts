@@ -217,8 +217,13 @@ test('read in every look, light and dark, at 1440 and 390 px', async ({ browser,
           const opened = await openOn(browser, playwright, world.stack, 'nadia', '/t/engineering/threads', small ? { viewport: PHONE, mobile: true } : {});
           const page = opened.page;
           try {
-            await expect(page.getByTestId('threads-layout-list')).toBeVisible({ timeout: 60_000 });
-            await page.getByTestId(`threads-layout-${mode}`).click();
+            // a phone has the list only: its filter row has no layout switch (P42-09), so the grid is looked at on the wide screen
+            if (small && mode === 'grid') continue;
+            if (small) await expect(page.getByTestId('threads-layout-list')).toBeHidden({ timeout: 60_000 });
+            else {
+              await expect(page.getByTestId('threads-layout-list')).toBeVisible({ timeout: 60_000 });
+              await page.getByTestId(`threads-layout-${mode}`).click();
+            }
             await expect(rowOrCard(page, mode, rootA)).toBeVisible({ timeout: 60_000 });
             expect(await noSidewaysScroll(page), `${palette} ${theme} ${mode} ${small ? '390' : '1440'}: nothing scrolls sideways`).toBe(true);
             await page.screenshot({ path: join(SHOTS, `threads-${mode}.${palette}.${theme}.${small ? '390' : '1440'}.png`) });

@@ -2110,6 +2110,10 @@
   margin-left: auto;
 }
 
+.thread-back {
+  flex: none;
+}
+
 /* ---- Threads inbox ---- */
 .inbox {
   display: grid;
@@ -2311,6 +2315,28 @@
   margin-left: auto;
   min-width: 0;
   max-width: 100%;
+}
+
+/* a phone: the list and the thread are two screens, and the thread's header is one row: back, title, tools. The place ("Thread in #general") is in the title's tooltip and the thread's own line below. */
+.inr[data-stacked="true"] .thread-head {
+  flex-wrap: nowrap;
+  min-height: 48px;
+  padding-right: 8px;
+  padding-left: 6px;
+}
+
+.inr[data-stacked="true"] .thread-head .topic {
+  display: none;
+}
+
+.inr[data-stacked="true"] .thread-head .thread-tools {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.inr[data-stacked="true"] .thread-head .thread-title {
+  flex: 1 1 0;
+  font-size: var(--fs-body);
 }
 
 .back-to-list {

@@ -1,11 +1,14 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useMatch, useSearchParams } from 'react-router';
-import { fetchChannel, fetchLinks, followThread, unfollowThread } from '../api/endpoints';
+import type { GetChannelResponse } from '@manythreads/shared';
+import { fetchChannel, fetchLinks, followThread, joinChannel, unfollowThread } from '../api/endpoints';
+import { readOnlyReason } from './readOnly';
 import { useQuery } from '../app/useQuery';
 import { recordRecentThread, titleLine } from '../app/recentThreads';
 import { useSession } from '../app/session';
 import { channelPath } from '../shell/nav';
+import { BackIcon } from '../shell/icons';
 import { findChannel, useChannelFeed } from '../shell/channelFeed';
 import { useShell } from '../shell/context';
 import { usePanel, type PanelEntry } from '../kernel/panel';
@@ -74,7 +77,7 @@ function Linked({ rootId }: { rootId: string }) {
  * A thread: the root message, whether the person follows it, the replies and a composer. In the right panel (beside the channel) and
  * in the main area of the Threads inbox. Opened from a link it needs no channel in view: the threads API says where the thread lives.
  */
-export function ThreadBody({ rootId, variant, channelId: channelHint = null, awaiting = null, replyBlocked = null, answerTools, jumpParam = REPLY_PARAM }: {
+export function ThreadBody({ rootId, variant, channelId: channelHint = null, awaiting = null, replyBlocked = null, answerTools, jumpParam = REPLY_PARAM, onBack }: {
   rootId: string;
   variant: 'panel' | 'main';
   /** The channel the thread lives in, when the caller knows it and the URL does not say (a bot conversation has no `/c/:channel`). */
@@ -87,6 +90,8 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
   answerTools?: AnswerTools;
   /** The address parameter naming a message of the thread to scroll to and highlight (`?reply=<id>`; a chat with a bot names it `?message=`). */
   jumpParam?: string;
+  /** On a phone the list and the thread are two screens: the way back to the list, drawn as the first button of the thread's one header row (P42-09). */
+  onBack?: () => void;
 }) {
   const { team, teamSlug, guest } = useShell();
   const panel = usePanel();
@@ -456,7 +461,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     {/* the to-do, the run and the question a bot waits on, always in sight above the composer (P29-12) */}
     <ReviewLine rootId={rootId} revision={runState.runs.map((r) => `${r.runId}:${r.state}`).join(',')} />
     <ThreadDock rootId={rootId} railOpen={kind === 'main' && railOpen} slug={slug ?? null} people={people} runs={runState.runs} todo={todoState.todo} approvals={approvals.items} reloadApprovals={approvals.reload} />
-    {info.status === 'ok' && !canReply ?<p className="read-only">You can read this thread but not reply.</p> : null}
+    {info.status === 'ok' && info.data !== null && !canReply ? <ReadOnlyNote info={info.data} onJoined={info.reload} /> : null}
     {canReply && replyBlocked !== null ? (
       <p className="read-only" data-testid="reply-blocked">{replyBlocked}</p>
     ) : canReply ? (
@@ -493,6 +498,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     <div className={`thread ${variant}`} data-testid="thread-view" data-root-id={rootId}>
       {variant === 'main' ? (
         <div className="chead thread-head">
+          {onBack ? <button type="button" className="icon-btn thread-back" aria-label="Back to Threads" title="Back to Threads" onClick={onBack} data-testid="thread-back"><BackIcon /></button> : null}
           <h3 className="thread-title">{threadState?.title ?? (root.meta.meeting ? <CallThreadTitle meetingId={root.meta.meeting.meetingId} starterName={people.byActor(root.authorId)?.name ?? root.author?.displayName ?? 'Someone'} startedAt={root.createdAt} /> : root.bodyPlain.slice(0, 80))}</h3>
           {channelName || tl.channel?.kind === 'dm' ? <span className="topic" data-testid="thread-place">{channelName ? `Thread in #${channelName}` : 'Thread in a direct message'}</span> : null}
           <div className="right chead-tools thread-tools" data-testid="thread-tools">{tools}</div>
@@ -532,4 +538,26 @@ const isThreadHidden = (status: number | undefined): boolean => status === 403 |
 function CallThreadTitle({ meetingId, starterName, startedAt }: { meetingId: string; starterName: string; startedAt: string }) {
   const entry = useCallCard(meetingId);
   return <>{entry?.status === 'ok' ? entry.card.title : startLine(starterName, startedAt)}</>;
+}
+
+/** The line that says why a thread cannot be answered, with the way in when joining the channel is it (P42-09). */
+function ReadOnlyNote({ info, onJoined }: { info: GetChannelResponse; onJoined: () => void }) {
+  const why = readOnlyReason(info);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const join = (): void => {
+    setBusy(true);
+    setProblem(null);
+    joinChannel(info.channel.id).then(
+      () => { setBusy(false); onJoined(); },
+      (e: unknown) => { setBusy(false); setProblem(e instanceof Error ? e.message : 'Could not join. Try again.'); },
+    );
+  };
+  return (
+    <p className="read-only" data-testid="read-only-note">
+      <span>{why.text}</span>
+      {why.canJoin ? <button type="button" className="btn s" disabled={busy} onClick={join} data-testid="read-only-join">{busy ? 'Joining…' : `Join #${info.channel.name.replace(/^#/, '')}`}</button> : null}
+      {problem !== null ? <span role="alert">{problem}</span> : null}
+    </p>
+  );
 }

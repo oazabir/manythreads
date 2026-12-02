@@ -330,3 +330,42 @@ test('the bot page header at 390: the name, its description, then one row of act
     await (context as BrowserContext).close();
   }
 });
+
+test('P42-09 at 390 px: Threads has one filter row and the first thread near the top, a thread has one header row, Brain chat has no Shortcuts link', async ({ browser, playwright, isMobile }) => {
+  test.skip(isMobile, 'opens its own 390 px browser');
+  const { page, context } = await openOn(browser, playwright, stack, 'omar', '/t/engineering/threads', { viewport: PHONE, mobile: true });
+  try {
+    // Threads: the box is behind a search button, the layout switch is gone, and the first thread starts within 190 px of the top
+    const filter = page.getByTestId('threads-filter');
+    await expect(filter).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('threads-filter-input')).toBeHidden();
+    await expect(page.getByTestId('threads-layout-list')).toBeHidden();
+    const row = page.locator('[data-testid="thread-row"]').first();
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    expect((await row.boundingBox())!.y, 'the first thread starts within 190 px of the top').toBeLessThanOrEqual(190);
+    expect(await noSidewaysScroll(page)).toBe(true);
+    // the search button opens the box, and a filter that holds text keeps it open
+    await page.getByTestId('threads-filter-open').click();
+    await expect(page.getByTestId('threads-filter-input')).toBeVisible();
+
+    // a thread: back, title and tools are one row
+    await page.getByTestId('threads-filter-open').click();
+    await row.click();
+    const head = page.locator('.thread-head');
+    await expect(head).toBeVisible();
+    const [back, title, tools] = await Promise.all([page.getByTestId('thread-back').boundingBox(), page.locator('.thread-title').boundingBox(), page.getByTestId('thread-tools').boundingBox()]);
+    expect(Math.abs(back!.y - title!.y), 'back and title share a row').toBeLessThan(24);
+    expect(Math.abs(tools!.y - title!.y), 'the tools share it too').toBeLessThan(24);
+    await expect(page.locator('.back-to-list')).toHaveCount(0);
+    expect(await noSidewaysScroll(page)).toBe(true);
+    await page.getByTestId('thread-back').click();
+    await expect(page.getByTestId('threads-filter')).toBeVisible();
+
+    // Brain chat: no keyboard, no Shortcuts link
+    await page.goto('/t/engineering/bots/brain/chat');
+    await expect(page.getByTestId('chat-main')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('chat-shortcuts')).toHaveCount(0);
+  } finally {
+    await (context as BrowserContext).close();
+  }
+});

@@ -14,7 +14,7 @@ import { channelStore, threadKey } from '../channels/store';
 import { useShell } from '../shell/context';
 import { useNarrow } from '../shell/useNarrow';
 import { HeaderIcons } from '../shell/HeaderIcons';
-import { BackIcon, ReplyIcon } from '../shell/icons';
+import { ReplyIcon } from '../shell/icons';
 import { WelcomeCard } from '../welcome/WelcomeCard';
 import { PageHeader } from '../components/PageHeader';
 import { ThreadCard } from './ThreadCard';
@@ -97,7 +97,8 @@ export function ThreadsInbox() {
     },
     [meId, setParams],
   );
-  const grid = layout === 'grid' && tab !== 'later';
+  // the grid is for a wide screen: a phone has no switch for it and always shows the list (P42-09)
+  const grid = layout === 'grid' && tab !== 'later' && !narrow;
   const stacked = narrow || grid;
   // "People only" (owner, 2026-11-19): the threads with no bot in them, kept in `?who=people`; the server narrows every read of the list (pages and the filter's)
   const peopleOnly = params.get('who') === 'people' && tab !== 'later';
@@ -485,17 +486,11 @@ export function ThreadsInbox() {
         </div>
       ) : null}
       {showMain ? (
-        <div className="inr" data-landmark="thread-view">
-          {stacked ? (
-            <button type="button" className="btn s back-to-list" onClick={() => open(null)}>
-              <BackIcon />
-              <span>Threads</span>
-            </button>
-          ) : null}
+        <div className="inr" data-landmark="thread-view" data-stacked={stacked ? 'true' : undefined}>
           {narrow ? null : <div className="inr-bell"><HeaderIcons /></div>}
           {emptyBand}
           {selected ? (
-            <ThreadBody key={selected} rootId={selected} variant="main" />
+            <ThreadBody key={selected} rootId={selected} variant="main" {...(stacked ? { onBack: () => open(null) } : {})} />
           ) : items.length > 0 ? (
             <div className="inr-empty">
               <p className="view-empty-title">Pick a thread</p>

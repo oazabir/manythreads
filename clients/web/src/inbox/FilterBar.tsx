@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { CloseIcon, GridIcon, ListIcon, SearchIcon } from '../shell/icons';
 import type { ThreadsLayout } from './viewMode';
 
@@ -36,6 +36,12 @@ export function FilterBar({
   onLayout: (layout: ThreadsLayout) => void;
 }) {
   const id = useId();
+  // a phone: the box is behind a search button so the filters and the first thread are in reach (P42-09); open while it holds text
+  const [searching, setSearching] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (searching) input.current?.focus();
+  }, [searching]);
   const onKey = (e: KeyboardEvent<HTMLInputElement>): void => {
     if (e.key === 'Escape' && value !== '') {
       e.preventDefault();
@@ -44,12 +50,16 @@ export function FilterBar({
     }
   };
   return (
-    <div className="inf" role="search" data-testid="threads-filter">
+    <div className="inf" role="search" data-testid="threads-filter" data-search={searching || value !== '' ? 'open' : 'closed'}>
+      <button type="button" className="inf-find" aria-label="Search threads" aria-expanded={searching || value !== ''} title="Search threads" data-testid="threads-filter-open" onClick={() => setSearching((s) => !s)}>
+        <SearchIcon size={14} />
+      </button>
       <div className="inf-field">
         <SearchIcon size={14} />
         <label htmlFor={id} className="sr-only">Filter threads</label>
         <input
           id={id}
+          ref={input}
           className="inf-input"
           type="search"
           value={value}

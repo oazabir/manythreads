@@ -608,14 +608,53 @@
   list-style: none;
 }
 
-/* a phone (P34-05, finding 22): the box takes its own line, so its placeholder is whole, and the two filters and the layout switch share the next one */
+/* a phone (P34-05, finding 22; P42-09): the filters are one row that scrolls sideways, the box is behind a search button and takes its own line while it is open, and the layout switch is gone
+   (the grid is for a wide screen) */
+.inf-find {
+  display: none;
+}
+
 @media (width <= 480px) {
   .inf {
+    flex-wrap: nowrap;
+    padding-block: 3px;
     padding-inline: 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .inf[data-search="open"] {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .inf-find {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--mute);
+    cursor: pointer;
+  }
+
+  .inf[data-search="open"] .inf-find {
+    border-color: var(--human-border);
+    color: var(--ink);
   }
 
   .inf-field {
-    flex-basis: 100%;
+    display: none;
+  }
+
+  .inf[data-search="open"] .inf-field {
+    display: block;
+    flex-basis: calc(100% - 52px);
   }
 
   .inf-input,
@@ -627,6 +666,10 @@
   .inf-clear {
     width: 44px;
     height: 44px;
+  }
+
+  .inf[data-search="closed"] .inf-order {
+    flex: none;
   }
 }
 
@@ -739,9 +782,8 @@
 }
 
 @media (width <= 480px) {
-  .inf-lay {
-    min-width: 44px;
-    min-height: 44px;
+  .inf-layout {
+    display: none;
   }
 
   .thg-grid {
