@@ -36,6 +36,8 @@ export interface RunTarget {
   askerActorId: string | null;
   /** A run in a person's private conversation. */
   conversation: boolean;
+  /** The message that started the run, when one did: what "Try again" answers again (P42-02). */
+  messageId?: string | null;
 }
 
 export interface RecorderOptions {
@@ -251,10 +253,10 @@ export class RunRecorder {
           const actor = await tx.query<{ id: string }>("SELECT id FROM app.actors WHERE kind = 'bot' AND ref_id = $1::uuid LIMIT 1", [t.botId]);
           this.botActorId = actor.rows[0]?.id ?? null;
           await tx.query(
-            `INSERT INTO app.run_view (run_id, workspace_id, team_id, channel_id, thread_root_id, bot_id, bot_actor_id, bot_name, asker_id, conversation, state, started_at)
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8, $9::uuid, $10, 'starting', now())
+            `INSERT INTO app.run_view (run_id, workspace_id, team_id, channel_id, thread_root_id, bot_id, bot_actor_id, bot_name, asker_id, conversation, message_id, state, started_at)
+             VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7::uuid, $8, $9::uuid, $10, $11::uuid, 'starting', now())
              ON CONFLICT (run_id) DO NOTHING`,
-            [t.runId, t.workspaceId, t.teamId, t.channelId, t.threadRootId, t.botId, this.botActorId, clip(t.botName, 200), t.askerActorId, t.conversation],
+            [t.runId, t.workspaceId, t.teamId, t.channelId, t.threadRootId, t.botId, this.botActorId, clip(t.botName, 200), t.askerActorId, t.conversation, t.messageId ?? null],
           );
         });
         this.started = true;

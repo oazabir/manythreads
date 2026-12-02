@@ -181,6 +181,7 @@ export * from './codex_pod.credentials.replaced.ts';
 export * from './codex_pod.credentials.removed.ts';
 export * from './codex_pod.runner.paused.ts';
 export * from './bot_runner.run.refused.ts';
+export * from './bot_runner.run.retried.ts';
 export * from './bot_runner.run.unmetered.ts';
 export * from './bots.pairing.rotated.ts';
 export * from './bots.personal_consent.changed.ts';

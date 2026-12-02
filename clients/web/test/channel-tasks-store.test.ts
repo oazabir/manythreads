@@ -37,6 +37,8 @@ const head = (over: Partial<RunHead> = {}): RunHead => ({
   stopReason: null,
   cost: null,
   canStop: true,
+  canRetry: false,
+  retriedAt: null,
   ...over,
 });
 

@@ -2,11 +2,13 @@ import {
   ActiveChannelRunsResponse,
   ListThreadRunsResponse,
   RunActivityResponse,
+  RunRetryResponse,
   RunStopResponse,
   ThreadUnwatchResponse,
   ThreadWatchResponse,
   activeChannelRunsRoute,
   listThreadRunsRoute,
+  retryRunRoute,
   runActivityRoute,
   stopRunRoute,
   unwatchThreadRoute,
@@ -28,3 +30,5 @@ export const unwatchThread = (rootId: string, leaseId: string) => call(unwatchTh
 export const fetchActiveRuns = (channelId: string) => call(activeChannelRunsRoute, { response: ActiveChannelRunsResponse }, undefined, { channelId });
 /** Stop the run: the asker, the person who started the thread, a lead of the team, an admin. */
 export const stopThreadRun = (runId: string) => call(stopRunRoute, { response: RunStopResponse }, undefined, { runId });
+/** "Try again" on a failed run (P42-02): a new run for the same message. `confirm` once the person was told the failed run had done steps. */
+export const retryThreadRun = (runId: string, confirm: boolean) => call(retryRunRoute, { response: RunRetryResponse }, { confirm }, { runId });

@@ -473,3 +473,73 @@ describe('Stop for a thread run (P25-08)', () => {
     expect(bodies.join('\n')).toContain('Stopped by Omar');
   });
 });
+
+describe('Try again on a failed run (P42-02)', () => {
+  const runsOf = (rootId: string) =>
+    w.system(async (tx) => (await tx.query<{ id: string; status: string }>(`SELECT r.id, r.status FROM app.bot_runs r JOIN app.run_view v ON v.run_id = r.id WHERE r.bot_id = $1 AND v.thread_root_id = $2 ORDER BY r.started_at`, [botId, rootId])).rows);
+  const headOf = async (who: typeof nadia, rootId: string, runId: string) => ListThreadRunsResponse.parse((await w.call(who, 'GET', `/api/threads/${rootId}/runs`)).body).runs.find((r) => r.runId === runId)!;
+
+  it('a failed run its asker may try again says so, the others do not; the press asks once more when the run had done steps, then starts one run and marks the old one', async () => {
+    gw.setScript(() => work({ type: 'fail', error: 'the model said no' }));
+    const rootId = await post(nadia, '@act-bot look around and fail');
+    const failed = await closedRunOf(rootId);
+    expect(failed.status).toBe('failed');
+    await until(async () => ((await viewOf(failed.id))?.state === 'failed' ? true : null), 10_000, 'the failed view');
+    expect(await headOf(nadia, rootId, failed.id)).toMatchObject({ state: 'failed', canRetry: true, retriedAt: null });
+    // somebody else who reads the thread sees the failure and no button
+    expect(await headOf(rafi, rootId, failed.id)).toMatchObject({ canRetry: false });
+    expect((await w.call(rafi, 'POST', `/api/runs/${failed.id}/retry`, {})).status).toBe(404);
+
+    // it did a step: nothing starts until the person says yes
+    gw.setScript(() => work({ type: 'finish', output: 'It worked this time.' }));
+    const ask = await w.call(nadia, 'POST', `/api/runs/${failed.id}/retry`, {});
+    expect(ask.status, JSON.stringify(ask.body)).toBe(200);
+    expect(ask.body).toEqual({ started: false, needsConfirm: true, steps: 1 });
+    expect(await runsOf(rootId)).toHaveLength(1);
+
+    const go = await w.call(nadia, 'POST', `/api/runs/${failed.id}/retry`, { confirm: true });
+    expect(go.status, JSON.stringify(go.body)).toBe(202);
+    expect(go.body).toEqual({ started: true, needsConfirm: false, steps: 1 });
+    const second = await until(async () => {
+      const all = await runsOf(rootId);
+      return all.length === 2 && all[1]!.status === 'done' ? all[1]! : null;
+    }, 40_000, 'the second run to finish');
+    expect(second.id).not.toBe(failed.id);
+
+    // the old failure stays, marked; a second press is refused; the new run points at the same message
+    expect(await headOf(nadia, rootId, failed.id)).toMatchObject({ state: 'failed', canRetry: false });
+    expect((await headOf(nadia, rootId, failed.id)).retriedAt).not.toBeNull();
+    expect((await w.call(nadia, 'POST', `/api/runs/${failed.id}/retry`, { confirm: true })).status).toBe(404);
+    expect((await viewOf(second.id)).message_id).toBe((await viewOf(failed.id)).message_id);
+    expect(await runsOf(rootId)).toHaveLength(2);
+    expect((await replyBodies(rootId)).join('\n')).toContain('It worked this time.');
+  });
+
+  it('a run that is not failed, or is somebody else\'s, or answers nothing, cannot be tried again', async () => {
+    gw.setScript(() => work({ type: 'finish', output: 'Fine.' }));
+    const rootId = await post(nadia, '@act-bot all good');
+    const done = await closedRunOf(rootId);
+    await until(async () => ((await viewOf(done.id))?.state === 'done' ? true : null), 10_000, 'the done view');
+    expect((await w.call(nadia, 'POST', `/api/runs/${done.id}/retry`, { confirm: true })).status).toBe(404);
+    expect((await w.call(nadia, 'POST', `/api/runs/00000000-0000-7000-8000-000000000999/retry`, {})).status).toBe(404);
+    expect((await w.call(nadia, 'POST', `/api/runs/${done.id}/retry`, { confirm: 'yes' })).status).toBe(400);
+  });
+
+  it('is refused while the same bot is still working in that thread', async () => {
+    gw.setScript(() => work({ type: 'fail', error: 'again no' }));
+    const rootId = await post(nadia, '@act-bot fail first');
+    const failed = await closedRunOf(rootId);
+    await until(async () => ((await viewOf(failed.id))?.state === 'failed' ? true : null), 10_000, 'the failed view');
+    // a second question in the same thread keeps the bot busy
+    gw.setScript(() => work({ type: 'hang', ms: 60_000 }));
+    const reply = await w.call(nadia, 'POST', `/api/channels/${channelId}/messages`, { channelId, body: '@act-bot and another thing', threadRootId: rootId });
+    expect(reply.status, JSON.stringify(reply.body)).toBe(201);
+    const busy = await until(async () => (await runsOf(rootId)).find((r) => r.id !== failed.id && r.status === 'running') ?? null, 30_000, 'the second run to start');
+    const res = await w.call(nadia, 'POST', `/api/runs/${failed.id}/retry`, { confirm: true });
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    // nothing was marked, so it can still be tried once the bot is free
+    expect((await headOf(nadia, rootId, failed.id)).retriedAt).toBeNull();
+    expect((await w.call(nadia, 'POST', `/api/runs/${busy.id}/stop`, {})).status).toBe(200);
+    await until(async () => ((await runsOf(rootId)).find((r) => r.id === busy.id)?.status !== 'running' ? true : null), 40_000, 'the busy run to end');
+  });
+});

@@ -111,6 +111,10 @@ export const RunHead = RunProgress.extend({
   cost: RunCost.nullable(),
   /** May the person who asks press Stop: the asker, the person who started the thread, a lead of the team, a workspace admin. */
   canStop: z.boolean(),
+  /** A failed run in a thread that its asker may try again (P42-02): it started from a message, nobody has tried it again, and the caller is the person who asked. */
+  canRetry: z.boolean().default(false),
+  /** When someone pressed "Try again" on it; the old failure stays, marked. */
+  retriedAt: IsoDateTime.nullable().default(null),
 });
 export type RunHead = z.infer<typeof RunHead>;
 

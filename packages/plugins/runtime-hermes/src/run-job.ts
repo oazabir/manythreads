@@ -965,6 +965,7 @@ export function registerRunJob(ctx: PluginContext, options: { concurrency?: numb
           botName: bot.name,
           askerActorId: payload.askerActorId,
           conversation,
+          messageId: payload.messageId ?? null,
         }, job.log);
         await recorder.start();
 

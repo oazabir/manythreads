@@ -132,6 +132,7 @@ import { CodexPodCredentialsReplacedEvent } from './codex_pod.credentials.replac
 import { CodexPodCredentialsRemovedEvent } from './codex_pod.credentials.removed.ts';
 import { CodexPodRunnerPausedEvent } from './codex_pod.runner.paused.ts';
 import { BotRunnerRunRefusedEvent } from './bot_runner.run.refused.ts';
+import { BotRunnerRunRetriedEvent } from './bot_runner.run.retried.ts';
 import { BotRunnerRunUnmeteredEvent } from './bot_runner.run.unmetered.ts';
 import { BotsPairingRotatedEvent } from './bots.pairing.rotated.ts';
 import { BotsPersonalConsentChangedEvent } from './bots.personal_consent.changed.ts';
@@ -431,6 +432,7 @@ export const eventRegistry = {
   'codex_pod.credentials.removed': { 1: CodexPodCredentialsRemovedEvent },
   'codex_pod.runner.paused': { 1: CodexPodRunnerPausedEvent },
   'bot_runner.run.refused': { 1: BotRunnerRunRefusedEvent },
+  'bot_runner.run.retried': { 1: BotRunnerRunRetriedEvent },
   'bot_runner.run.unmetered': { 1: BotRunnerRunUnmeteredEvent },
   'bots.pairing.rotated': { 1: BotsPairingRotatedEvent },
   'bots.personal_consent.changed': { 1: BotsPersonalConsentChangedEvent },

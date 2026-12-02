@@ -55,6 +55,8 @@ export interface ThreadRunsDeps {
   watch(rootId: string, leaseId: string): Promise<unknown>;
   unwatch(rootId: string, leaseId: string): Promise<unknown>;
   stop(runId: string): Promise<{ stopped: boolean }>;
+  /** "Try again" on a failed run (P42-02); a store without it cannot retry. */
+  retry?(runId: string, confirm: boolean): Promise<{ started: boolean; needsConfirm: boolean; steps: number }>;
   /** The runs going in a channel's threads (optional: a store without it keeps only what the pushes told it). */
   activeRuns?(channelId: string): Promise<ActiveChannelRunsResponse>;
   /** This tab's lease id (default: a random UUID). */
@@ -478,6 +480,27 @@ export class ThreadRunsStore {
     })();
     this.reading.set(runId, job);
     return job;
+  }
+
+  // ---- Try again ------------------------------------------------------------------------------------------------------------------
+
+  /** The runs a "Try again" is on its way for: a second press while the first is asked finds it here and does nothing. */
+  private readonly retrying = new Set<string>();
+
+  /**
+   * Starts a new run for a failed one. `needsConfirm` (with `steps`) says nothing was started because the failed run had done steps: the caller asks the person and calls again with
+   * `confirm`. The thread's runs are read again either way, so the old card is marked "Tried again" and the new run appears.
+   */
+  async retry(rootId: string, runId: string, confirm: boolean): Promise<{ started: boolean; needsConfirm: boolean; steps: number }> {
+    if (!this.deps.retry || this.retrying.has(runId)) return { started: false, needsConfirm: false, steps: 0 };
+    this.retrying.add(runId);
+    try {
+      const res = await this.deps.retry(runId, confirm);
+      if (res.started) void this.load(rootId);
+      return res;
+    } finally {
+      this.retrying.delete(runId);
+    }
   }
 
   // ---- Stop -----------------------------------------------------------------------------------------------------------------------

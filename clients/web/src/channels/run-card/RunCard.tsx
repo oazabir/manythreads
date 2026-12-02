@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Approval, RunHead } from '@manythreads/shared';
+import { isApiError } from '../../api/client';
 import { useQuery } from '../../app/useQuery';
 import { Avatar } from '../../components/ui';
 import { threadRunsStore } from '../../runs/store';
@@ -7,7 +8,7 @@ import { useRunAnswer, useRunLines } from '../../runs/useThreadRuns';
 import { ApprovalCard } from '../../screens/approvals/ApprovalCard';
 import { fetchThreadApprovals } from '../../screens/approvals/api';
 import { useApprovalsChanged } from '../../screens/approvals/live';
-import { CaretIcon, CheckIcon, MoreIcon, StepDoneIcon, StepFailedIcon, StepStoppedIcon, StopIcon } from '../../shell/icons';
+import { CaretIcon, CheckIcon, MoreIcon, RegenerateIcon, StepDoneIcon, StepFailedIcon, StepStoppedIcon, StopIcon } from '../../shell/icons';
 import { useDismiss } from '../../shell/useDismiss';
 import { useClock, useSteady } from './hooks';
 import { buildRows } from './steps';
@@ -265,6 +266,50 @@ export function RunCard({ head, rootId, slug, people, hidePlan = false, hideStop
   );
 }
 
+/**
+ * "Try again" under a run that failed (P42-02): one press starts a new run for the same message, in the same thread. A run that had done steps may have changed something, so the first
+ * press asks once more in words ("It had already done 3 steps ..."). The old failure stays above, marked "Tried again". Only the person who asked sees the button (`canRetry`).
+ */
+function RunRetry({ head }: { head: RunHead }) {
+  const [asking, setAsking] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const rootId = head.threadRootId;
+  if (head.retriedAt !== null) return <p className="rcTried" data-testid="run-tried-again">Tried again</p>;
+  if (!head.canRetry || rootId === null) return null;
+  const go = async (confirm: boolean): Promise<void> => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const res = await threadRunsStore.retry(rootId, head.runId, confirm);
+      if (res.needsConfirm) setAsking(res.steps);
+      else setAsking(null);
+    } catch (e) {
+      setProblem(isApiError(e) && e.status === 409 ? 'The bot is still working on this thread. Try again once it has finished.' : 'Could not start it again. Try again.');
+      setAsking(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rcRetryRow" data-testid="run-retry-row">
+      {asking === null ? (
+        <button type="button" className="btn s rcTry" aria-disabled={busy} onClick={() => void go(false)} data-testid="run-retry">
+          <RegenerateIcon /> <span>Try again</span>
+        </button>
+      ) : (
+        <>
+          <p className="rcAsk" role="alert" data-testid="run-retry-confirm">It had already done {asking} {asking === 1 ? 'step' : 'steps'} and may have changed something. Run it again?</p>
+          <button type="button" className="btn s primary" aria-disabled={busy} onClick={() => void go(true)} data-testid="run-retry-yes">Run it again</button>
+          <button type="button" className="btn s" onClick={() => setAsking(null)} data-testid="run-retry-no">Cancel</button>
+        </>
+      )}
+      {problem !== null ? <p className="rcError" role="alert">{problem}</p> : null}
+    </div>
+  );
+}
+
 /** The icon of how a run ended: status is never colour alone. */
 function EndIcon({ tone }: { tone: EndLine['tone'] }) {
   return <span className="rcEndIc" aria-hidden="true">{tone === 'failed' ? <StepFailedIcon /> : tone === 'stopped' ? <StepStoppedIcon /> : <StepDoneIcon />}</span>;
@@ -300,6 +345,7 @@ export function RunEnd({ head, noticeShown = false }: { head: RunHead; noticeSho
         <p className="rcEndLine rcEndPlain"><EndIcon tone={line.tone} /><span className="rcEndText">{text}</span></p>
       )}
       {line.tone === 'failed' && !noticeShown ? <p className="rcWho" data-testid="run-who">{FAILURE_FALLBACK}</p> : null}
+      {line.tone === 'failed' ? <RunRetry head={head} /> : null}
       {isOpen ? <RunDetails head={head} plan={false} steps trace={view === 'trace'} /> : null}
     </div>
   );

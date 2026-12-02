@@ -172,16 +172,18 @@ async function answersStandup(tx: PluginTx, channelId: string, messageId: string
 }
 
 /** Decide, then enqueue one run per bot that the message fires, for a message that was just posted or whose transcript just ended. */
-async function routeMessage(
+export async function routeMessage(
   ctx: PluginContext,
   tx: PluginTx,
   event: { workspaceId: string; messageId: string; state?: string },
   via: 'posted' | 'transcribed',
   eventId?: string,
+  /** Set when a person pressed "Try again" on a failed run (P42-02): only that bot is woken, under a job key of its own. */
+  retry?: { botId: string; key: string },
 ): Promise<void> {
   const message = await loadMessage(tx, event.messageId);
   if (!message) return;
-  if (via === 'posted' && message.voice_state !== null) {
+  if (via === 'posted' && message.voice_state !== null && retry === undefined) {
     if (message.voice_state === 'pending') return; // the words are on their way: the transcribed event routes it
     if (message.voice_state !== 'device' && (await transcriptAnnounced(tx, event.workspaceId, message.id))) return;
   }
@@ -229,8 +231,8 @@ async function routeMessage(
   const bots = (
     await tx.query<BotRow>(
       `SELECT id, slug, runtime, triggers FROM app.bots
-        WHERE (team_id = $1 OR scope = 'workspace') AND status = 'active' AND ($2::uuid IS NULL OR id = $2::uuid) ORDER BY slug`,
-      [message.channel_team, conversation ? message.channel_bot_id : null],
+        WHERE (team_id = $1 OR scope = 'workspace') AND status = 'active' AND ($2::uuid IS NULL OR id = $2::uuid) AND ($3::uuid IS NULL OR id = $3::uuid) ORDER BY slug`,
+      [message.channel_team, conversation ? message.channel_bot_id : null, retry?.botId ?? null],
     )
   ).rows;
   const project = await projectOfChannel(tx, message.channel_id);
@@ -260,7 +262,7 @@ async function routeMessage(
       ...(rehearsal && trigger === 'conversation' ? { rehearsal: true as const } : {}),
       ...(modelAlias !== null && trigger === 'conversation' ? { modelAlias } : {}),
     };
-    await ctx.jobs.enqueue(tx, RUN_QUEUE, payload, { dedupeKey: `runtime-hermes:${bot.id}:${message.id}` });
+    await ctx.jobs.enqueue(tx, RUN_QUEUE, payload, { dedupeKey: retry ? `runtime-hermes:retry:${bot.id}:${message.id}:${retry.key}` : `runtime-hermes:${bot.id}:${message.id}` });
   }
 }
 

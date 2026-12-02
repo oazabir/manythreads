@@ -28,6 +28,8 @@ const head = (over: Partial<Record<keyof RunHead, unknown>> = {}): RunHead =>
     stopReason: null,
     cost: null,
     canStop: true,
+    canRetry: false,
+    retriedAt: null,
     state: 'working',
     now: null,
     counts: counts(),

@@ -205,6 +205,25 @@ test('a run that fails says so in plain words, and says who can fix it', async (
     await expect(nadia.page.getByText(notices[0]!.body.slice(0, 40), { exact: false }).first()).toBeVisible();
     await expect(end.getByTestId('run-who')).toHaveCount(0);
     await shoot(browser, playwright, nadia.page, nadia.rootId, 'failed');
+    // Try again (P42-02): the asker has the button under the failure; it did two steps, so the first press asks once more, then one new run answers the same message
+    await expect(end.getByTestId('run-retry')).toBeVisible();
+    world.script([{ do: 'text', text: 'Second time lucky.' }]);
+    await end.getByTestId('run-retry').click();
+    await expect(end.getByTestId('run-retry-confirm')).toContainText('It had already done 2 steps');
+    await shoot(browser, playwright, nadia.page, nadia.rootId, 'failed-confirm');
+    await end.getByTestId('run-retry-yes').click();
+    await expect(end.getByTestId('run-tried-again')).toHaveText('Tried again');
+    await expect(end.getByTestId('run-retry')).toHaveCount(0);
+    await expect(nadia.page.getByText('Second time lucky.').first()).toBeVisible({ timeout: 60_000 });
+    expect(await world.stack.sql<{ n: string }>(`SELECT count(*)::text AS n FROM app.bot_runs r JOIN app.run_view v ON v.run_id = r.id WHERE v.thread_root_id = $1`, [nadia.rootId])).toEqual([{ n: '2' }]);
+    // Rafi reads the same thread and has no button on the failure
+    const rafi = await openOn(browser, playwright, world.stack, 'rafi', threadPath(nadia.rootId));
+    try {
+      await expect(rafi.page.getByTestId('run-end').first()).toBeVisible({ timeout: 30_000 });
+      await expect(rafi.page.getByTestId('run-retry')).toHaveCount(0);
+    } finally {
+      await rafi.context.close();
+    }
   } finally {
     await nadia.close();
   }

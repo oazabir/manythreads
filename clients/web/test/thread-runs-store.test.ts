@@ -33,6 +33,8 @@ const head = (over: Partial<RunHead> = {}): RunHead => ({
   stopReason: null,
   cost: null,
   canStop: true,
+  canRetry: false,
+  retriedAt: null,
   ...over,
 });
 
@@ -552,3 +554,59 @@ describe('Stop', () => {
     expect(store.stateOf(ROOT).runs[0]!.state).toBe('done');
   });
 });
+
+describe('Try again on a failed run (P42-02)', () => {
+  const failed = (over: Partial<RunHead> = {}): RunHead => head({ state: 'failed', endedAt: '2026-11-14T10:01:00.000Z', canStop: false, canRetry: true, ...over });
+
+  it('asks the server, then reads the thread again so the old card is marked and the new run appears', async () => {
+    const { store, deps, state } = setup([failed()]);
+    const retry = vi.fn(async () => {
+      state.runs = [failed({ canRetry: false, retriedAt: '2026-11-14T10:02:00.000Z' })];
+      return { started: true, needsConfirm: false, steps: 0 };
+    });
+    (deps as ThreadRunsDeps).retry = retry;
+    store.open(ROOT);
+    await flush();
+    const res = await store.retry(ROOT, RUN, false);
+    await flush();
+    expect(res).toEqual({ started: true, needsConfirm: false, steps: 0 });
+    expect(retry).toHaveBeenCalledWith(RUN, false);
+    expect(store.stateOf(ROOT).runs[0]).toMatchObject({ canRetry: false, retriedAt: '2026-11-14T10:02:00.000Z' });
+  });
+
+  it('hands back the question when the failed run had done steps, and starts nothing', async () => {
+    const { store, deps } = setup([failed()]);
+    const retry = vi.fn(async (_run: string, confirm: boolean) => ({ started: confirm, needsConfirm: !confirm, steps: 3 }));
+    (deps as ThreadRunsDeps).retry = retry;
+    store.open(ROOT);
+    await flush();
+    expect(await store.retry(ROOT, RUN, false)).toEqual({ started: false, needsConfirm: true, steps: 3 });
+    expect(await store.retry(ROOT, RUN, true)).toEqual({ started: true, needsConfirm: false, steps: 3 });
+  });
+
+  it('starts one run for a double press', async () => {
+    const { store, deps } = setup([failed()]);
+    let release: () => void = () => undefined;
+    const retry = vi.fn(() => new Promise<{ started: boolean; needsConfirm: boolean; steps: number }>((resolve) => { release = () => resolve({ started: true, needsConfirm: false, steps: 0 }); }));
+    (deps as ThreadRunsDeps).retry = retry;
+    store.open(ROOT);
+    await flush();
+    const first = store.retry(ROOT, RUN, false);
+    const second = await store.retry(ROOT, RUN, false);
+    release();
+    await first;
+    expect(second).toEqual({ started: false, needsConfirm: false, steps: 0 });
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the press be made again after the server refused it', async () => {
+    const { store, deps } = setup([failed()]);
+    const retry = vi.fn().mockRejectedValueOnce(new Error('busy')).mockResolvedValueOnce({ started: true, needsConfirm: false, steps: 0 });
+    (deps as ThreadRunsDeps).retry = retry;
+    store.open(ROOT);
+    await flush();
+    await expect(store.retry(ROOT, RUN, false)).rejects.toThrow('busy');
+    expect((await store.retry(ROOT, RUN, false)).started).toBe(true);
+  });
+});
+

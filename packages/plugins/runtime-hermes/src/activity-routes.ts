@@ -67,10 +67,14 @@ type ViewRow = {
   started_at: Date;
   ended_at: Date | null;
   stopped_by_name: string | null;
+  retried_at: Date | null;
+  /** Is the caller the person who asked, in a channel, and did the run start from a message (P42-02)? Whether the run failed is read from `state`. */
+  may_retry: boolean;
 };
 
 const VIEW_COLUMNS = `run_id, channel_id, thread_root_id, bot_id, bot_actor_id, bot_name, asker_id, conversation, state, now_step, counts, helpers, plan, plan_version, last_seq,
-  stop_reason, cost, started_at, ended_at, stopped_by_name`;
+  stop_reason, cost, started_at, ended_at, stopped_by_name, retried_at,
+  (asker_id IS NOT NULL AND asker_id = app.actor() AND NOT conversation AND message_id IS NOT NULL) AS may_retry`;
 
 const ZERO_COUNTS: RunCounts = { steps: 0, failed: 0, commands: 0, filesChanged: 0, added: 0, removed: 0, helpers: 0, thinkingSeconds: 0, omitted: 0 };
 const ENDED: readonly RunViewState[] = ['done', 'failed', 'stopped'];
@@ -99,6 +103,8 @@ export function runHeadOf(row: ViewRow, canStop: boolean): RunHead {
     stopReason: row.stop_reason,
     cost: row.cost,
     canStop: canStop && !ENDED.includes(row.state),
+    canRetry: row.may_retry === true && row.state === 'failed' && row.retried_at === null,
+    retriedAt: row.retried_at === null || row.retried_at === undefined ? null : row.retried_at.toISOString(),
   });
 }
 

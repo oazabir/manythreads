@@ -724,3 +724,14 @@ A bot placed on a `claude_cli` runner is sent to the pod's bridge as an external
 bridge's terminal frame says the account refused (`plan_limit` or `needs_sign_in`), `gateway.ts` ends the run as `runner_refused` with one plain line for the
 person and tells `run-job.ts`, which records the usage and pauses the runner through the `bot.runners` provider. A busy runner answers 429 in words that say
 the shared Claude runner is busy.
+
+## Try again on a failed run (P42-02, migration `0010`)
+
+A run that failed in a thread leaves its failure notice ("I couldn't answer: ...") and, under it, the run's folded line ("Failed · 2 steps"). The asker no longer retypes the request: the line has **Try again**.
+
+- **What is kept.** `run_view.message_id` is the message that started the run (the recorder writes it from the job's `messageId`); `run_view.retried_at` is set once somebody pressed Try again. A run with no message (a schedule, a card, a mail) has nothing to answer again and no button.
+- **Who sees it.** `RunHead.canRetry` is true for the person who asked, in a channel (a run in a person's own conversation has Chat's own Try again), when the run is `failed`, has a message, and `retried_at` is null. Everyone else reads the thread with no button; the failed run's head carries `retriedAt` for all of them, so the old line says "Tried again".
+- **The route.** `POST /api/runs/:runId/retry` with `{ confirm?: boolean }`. It asks `app.run_retry_request` (a definer: it checks the caller, the state, that the channel is readable and the message still exists, that no other run of the same bot is working in that thread, and marks `retried_at`). A run that did steps may have changed something: the first press answers `200 { started: false, needsConfirm: true, steps }` and changes nothing; the second, with `confirm: true`, starts. A run that is not the caller's, did not fail, was tried already or has no message is a 404; a bot still working in that thread is a 409. A double press starts one run (the mark is made under a row lock; the web store ignores a press while one is on its way).
+- **The run.** The route announces `bot_runner.run.retried` (ids only: bot, person, channel, run, message). `src/retry.ts` consumes it in the outbox's system transaction and routes the same message again for that one bot (`routeMessage` with `retry`): same prompt, trigger, thread and asker as the first run, under the job key `runtime-hermes:retry:<bot>:<message>:<failed run>` so the first run's key does not swallow it. The new run appears in the thread like any other; the failed one stays.
+- **Tests.** `test/run-activity-world.test.ts` (the route end to end: who may, the confirmation, one new run, the mark, a busy bot), `test/retry-router.test.ts` (the router, canned), `e2e/runs/run-card.spec.ts` (the button, the question, Tried again, the other reader).
+

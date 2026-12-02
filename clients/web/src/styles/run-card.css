@@ -667,3 +667,33 @@
     min-height: 32px;
   }
 }
+
+/* "Try again" under a failed run (P42-02): a short button, and the question when the run had done steps; once pressed, the old failure says so quietly */
+.rcRetryRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.rcRetryRow .rcTry {
+  min-height: 28px;
+}
+
+.rcRetryRow .btn[aria-disabled="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.rcAsk {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--fs-caption);
+}
+
+.rcTried {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--fs-caption);
+}
