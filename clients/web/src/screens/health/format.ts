@@ -71,3 +71,16 @@ export function replicaText(r: { standbys: number; lagSeconds: number | null }):
   const copies = r.standbys === 1 ? '1 standby' : `${r.standbys} standbys`;
   return r.lagSeconds === null ? `${copies}, the lag cannot be read` : `${formatSeconds(r.lagSeconds)} behind the main database (${copies})`;
 }
+
+/** A time in milliseconds as a person reads it: "820 ms", "4.2 s". */
+export function formatMs(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${Math.round(ms / 100) / 10} s`;
+}
+
+/** The Team memory row of the Numbers box: how many recalls, how many gave up, how long the others took; empty text when nothing has been asked yet. */
+export function recallText(r: { total: number; ok: number; timedOut: number; failed: number; p50Ms: number | null; p95Ms: number | null; slowestMs: number | null; limitMs: number }): string {
+  if (r.total === 0) return 'No recall has been asked since the server started.';
+  const gave = r.timedOut + r.failed;
+  const took = r.p50Ms === null || r.p95Ms === null ? '' : `; the ones that answered took ${formatMs(r.p50Ms)} in the middle and ${formatMs(r.p95Ms)} for the slowest 5 %`;
+  return `${r.total} recalls, ${gave === 0 ? 'none gave up' : `${r.timedOut} timed out (limit ${formatMs(r.limitMs)}), ${r.failed} failed`}${took}`;
+}

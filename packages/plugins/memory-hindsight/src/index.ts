@@ -1,6 +1,8 @@
-import { definePlugin } from '@manythreads/sdk';
+import { definePlugin, forbidden, json, route } from '@manythreads/sdk';
+import { MemoryRecallStatsResponse, getMemoryRecallStatsRoute } from '@manythreads/shared';
 import { hindsightFromEnv, type HindsightClient } from './hindsight.ts';
 import { createMemoryProvider } from './provider.ts';
+import { recallStats } from './stats.ts';
 import { registerMemoryTools } from './tools.ts';
 
 export { createHindsightClient, hindsightFromEnv, HindsightError } from './hindsight.ts';
@@ -44,5 +46,16 @@ export default definePlugin({
     const provider = createMemoryProvider({ client });
     ctx.providers.register('memory', provider);
     registerMemoryTools(ctx, provider);
+    // How the recalls have gone, for the Health page: workspace owners and admins only (P42-07).
+    ctx.http.route({
+      ...getMemoryRecallStatsRoute,
+      schema: { response: MemoryRecallStatsResponse },
+      handler: route(async (_req, tx) => {
+        const role = (await tx.query<{ role: string | null }>('SELECT app.workspace_role() AS role')).rows[0]?.role;
+        if (role !== 'owner' && role !== 'admin') throw forbidden('Only workspace admins can see how team memory is doing.');
+        const limit = Number(process.env['MANYTHREADS_HINDSIGHT_RECALL_TIMEOUT_MS']);
+        return json(MemoryRecallStatsResponse.parse({ enabled: client().enabled, ...recallStats.view(), limitMs: Number.isFinite(limit) && limit >= 2000 && limit <= 120_000 ? Math.round(limit) : 15_000 }));
+      }),
+    });
   },
 });

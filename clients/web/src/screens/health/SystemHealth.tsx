@@ -1,7 +1,7 @@
-import { fetchOpsHealth } from '../../api/endpoints';
+import { fetchMemoryRecallStats, fetchOpsHealth } from '../../api/endpoints';
 import { useQuery } from '../../app/useQuery';
 import { QueryView } from '../../components/states';
-import { checkStatus, formatBytes, formatCheckValue, formatLimit, formatSeconds, healthSummary, replicaText, sortChecks, volumeTitle } from './format';
+import { checkStatus, formatBytes, formatCheckValue, formatLimit, formatSeconds, healthSummary, recallText, replicaText, sortChecks, volumeTitle } from './format';
 import { PageHeader } from '../../components/PageHeader';
 
 /**
@@ -11,6 +11,8 @@ import { PageHeader } from '../../components/PageHeader';
  */
 export function SystemHealth() {
   const q = useQuery('ops-health', fetchOpsHealth);
+  // team memory's recalls (P42-07): a server that has no memory engine, or an older one, simply leaves the row out
+  const recall = useQuery('ops-memory-recall', () => fetchMemoryRecallStats().catch(() => null));
   return (
     <div className="health-page" data-landmark="health">
       <PageHeader title="System health" />
@@ -55,6 +57,7 @@ export function SystemHealth() {
                 {s.budgets ? <Row k="Model budgets" v={`${s.budgets.limits} with a dollar cap, ${s.budgets.nearLimit} at 80 % or more, ${s.budgets.exhausted} used up`} /> : null}
                 {s.database ? <Row k="Database connections" v={`${s.database.connectionsUsed} of ${s.database.connectionsMax}`} /> : null}
                 {s.replication ? <Row k="Replica lag" v={replicaText(s.replication)} /> : null}
+                {recall.status === 'ok' && recall.data !== null && recall.data.enabled ? <Row k="Team memory recalls" v={recallText(recall.data)} /> : null}
                 <Row k="Server memory" v={`${formatBytes(s.process.residentBytes)} in use`} />
                 <Row k="Event loop delay" v={`${Math.round(s.process.eventLoopLagP99Seconds * 1000)} ms (99th percentile)`} />
                 <Row k="Server running for" v={formatSeconds(s.process.uptimeSeconds)} />

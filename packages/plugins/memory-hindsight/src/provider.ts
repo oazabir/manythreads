@@ -14,6 +14,7 @@ import {
 import type { z } from 'zod';
 import { HindsightError, type HindsightClient } from './hindsight.ts';
 import { DocumentIds, RecallRequest, RetainItems, refuseBankFields } from './schemas.ts';
+import { isTimeout, recallStats } from './stats.ts';
 
 // The `provider.memory` contract (SPEC section 12.1, PLAN P5-12). This file is where "a bot cannot choose its bank" is made true:
 //
@@ -86,11 +87,17 @@ function derivedDocumentId(stamp: Stamp, item: MemoryRetainItem): string {
   return stamp.runId ? `run:${stamp.runId}:${digest}` : `platform:${digest}`;
 }
 
+/**
+ * What a bot is told when the team's memory does not answer (P42-07): one plain instruction, so it neither retries a slow engine nor gives up. The run card and the person
+ * learn the same from the bot's own reply.
+ */
+export const MEMORY_DOWN = 'Team memory was not available (the memory engine did not answer). Do not try it again in this run. Look in the team\'s messages (messages.search) and files (files.search) instead, and tell the person that team memory was not available.';
+
 function unavailable(err: unknown): MemoryError {
   if (err instanceof MemoryError) return err;
   if (err instanceof HindsightError) {
     if (err.status === 0 && /no Hindsight URL/.test(err.message)) return new MemoryError('not_configured', 'No memory engine is configured in this deployment.');
-    return new MemoryError('unavailable', `The memory engine did not answer: ${err.message}`, err.status > 0 ? err.status : null);
+    return new MemoryError('unavailable', `${MEMORY_DOWN} (${err.message})`, err.status > 0 ? err.status : null);
   }
   return new MemoryError('unavailable', err instanceof Error ? err.message : 'The memory engine failed.');
 }
@@ -120,7 +127,16 @@ function makeBank(client: HindsightClient, id: string, stamp: Stamp, options: { 
     async recall(request: MemoryRecallRequest): Promise<MemoryRecallResult> {
       const input = parse(RecallRequest, request);
       return guard(async () => {
-        const facts = await client.recall(id, { query: input.query, ...(input.tags ? { tags: input.tags } : {}) });
+        // every recall is counted (how long it took, and whether it timed out): the Health page shows the numbers (P42-07)
+        const began = Date.now();
+        let facts;
+        try {
+          facts = await client.recall(id, { query: input.query, ...(input.tags ? { tags: input.tags } : {}) });
+        } catch (err) {
+          recallStats.record(Date.now() - began, err instanceof HindsightError && err.status === 0 && isTimeout(err.message) ? 'timeout' : 'error');
+          throw err;
+        }
+        recallStats.record(Date.now() - began, 'ok');
         const hits: MemoryHit[] = facts.slice(0, input.limit ?? 10).map((f) => ({
           id: f.id,
           text: f.text,

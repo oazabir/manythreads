@@ -76,5 +76,26 @@ export const OpsHealthResponse = z.object({
 });
 export type OpsHealthResponse = z.infer<typeof OpsHealthResponse>;
 
+/**
+ * How the team memory's recalls have gone since the server started (P42-07), for the Health page: how many, how many timed out or failed, and how long the ones that answered took.
+ * Numbers only; no query, bank or text. `enabled` is false where no memory engine is configured.
+ */
+export const MemoryRecallStatsResponse = z.object({
+  enabled: z.boolean(),
+  since: IsoDateTime,
+  total: z.number().int().nonnegative(),
+  ok: z.number().int().nonnegative(),
+  timedOut: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  p50Ms: z.number().int().nonnegative().nullable(),
+  p95Ms: z.number().int().nonnegative().nullable(),
+  slowestMs: z.number().int().nonnegative().nullable(),
+  lastFailureAt: IsoDateTime.nullable(),
+  /** The limit a recall is given before it gives up, in milliseconds. */
+  limitMs: z.number().int().positive(),
+});
+export type MemoryRecallStatsResponse = z.infer<typeof MemoryRecallStatsResponse>;
+export const getMemoryRecallStatsRoute = { method: 'GET', path: '/api/admin/memory-recall' } as const satisfies ApiRoute;
+
 /** Workspace owners and admins only. */
 export const getOpsHealthRoute = { method: 'GET', path: '/api/admin/health' } as const satisfies ApiRoute;

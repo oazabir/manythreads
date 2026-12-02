@@ -369,6 +369,8 @@ import {
   GetFilesTreeQuery,
   GetFilesTreeResponse,
   getOpsHealthRoute,
+  getMemoryRecallStatsRoute,
+  MemoryRecallStatsResponse,
   getWorkspaceHttpsRoute,
   getWorkspaceRoute,
   listOidcMethodsRoute,
@@ -612,6 +614,8 @@ export const fetchWorkspaceMembers = () => call(listWorkspaceMembersRoute, { res
 export const fetchWorkspace = () => call(getWorkspaceRoute, { response: GetWorkspaceResponse });
 export const fetchWorkspaceHttps = () => call(getWorkspaceHttpsRoute, { response: GetWorkspaceHttpsResponse });
 export const fetchOpsHealth = () => call(getOpsHealthRoute, { response: OpsHealthResponse });
+/** How team-memory recalls have gone since the server started (P42-07); an older server has no such route, which the page leaves out. */
+export const fetchMemoryRecallStats = () => call(getMemoryRecallStatsRoute, { response: MemoryRecallStatsResponse });
 export const fetchJobHistorySettings = () => call(getJobHistorySettingsRoute, { response: JobHistorySettingsResponse });
 export const saveJobHistorySettings = (body: SetJobHistorySettingsRequest) =>
   call(setJobHistorySettingsRoute, { request: SetJobHistorySettingsRequest, response: JobHistorySettingsResponse }, body);

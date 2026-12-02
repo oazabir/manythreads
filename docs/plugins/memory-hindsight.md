@@ -104,3 +104,7 @@ The client creates a bank (`PUT`) before the first call on it per process, and c
 ## Not here (later tasks)
 
 Handovers and task/board changes as feed sources (phase 6 events; see [memory.md](./memory.md)); the OKF git mirror — re-retain on `memory/` commits, forget on delete/`deprecated` (P5-14); `describe_self`. Helm values and NetworkPolicy for Hindsight (P6-00/P10-07). The "one Hindsight per team" deployment option (§12.1): the provider's client is looked up per call, so a per-team URL is a change to `client()` in `src/index.ts` and nothing else.
+
+## How the recalls are going (P42-07)
+
+Every recall is counted in this process (`src/stats.ts`: how long it took, whether it answered, timed out or failed; the last 24 hours, at most 5,000, reset at a restart). Workspace owners and admins read the numbers on the System health page (the "Team memory recalls" row, from `GET /api/admin/memory-recall`: totals, the middle and 95th-percentile time of the answers, the limit). The limit a recall is given is `MANYTHREADS_HINDSIGHT_RECALL_TIMEOUT_MS` (default 15000; values under 2000 or over 120000 are ignored). When a recall fails the bot's tool answer says `MEMORY_DOWN` (provider.ts): do not try it again in this run, look in the team's messages (`messages.search`) and files (`files.search`), and tell the person that team memory was not available.

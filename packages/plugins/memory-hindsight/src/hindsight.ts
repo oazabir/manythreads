@@ -250,5 +250,8 @@ export function createHindsightClient(options: HindsightClientOptions): Hindsigh
 export function hindsightFromEnv(env: NodeJS.ProcessEnv = process.env): HindsightClient {
   const baseUrl = (env['MANYTHREADS_HINDSIGHT_URL'] ?? '').trim().replace(/\/+$/, '');
   const apiKey = (env['MANYTHREADS_HINDSIGHT_API_KEY'] ?? '').trim() || null;
-  return createHindsightClient({ baseUrl: baseUrl || null, apiKey });
+  // How long a recall may take before it gives up (`MANYTHREADS_HINDSIGHT_RECALL_TIMEOUT_MS`, default 15 s, between 2 s and 120 s): the Health page's numbers say whether to raise it (P42-07).
+  const limit = Number(env['MANYTHREADS_HINDSIGHT_RECALL_TIMEOUT_MS']);
+  const timeoutMs = Number.isFinite(limit) && limit >= 2000 && limit <= 120_000 ? Math.round(limit) : undefined;
+  return createHindsightClient({ baseUrl: baseUrl || null, apiKey, ...(timeoutMs !== undefined ? { timeoutMs } : {}) });
 }
