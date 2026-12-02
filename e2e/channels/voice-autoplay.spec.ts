@@ -42,6 +42,8 @@ test('an incoming voice message in an open DM plays by itself, in place, and the
   await sendVoice(channel);
   const { page, context } = await openVoice(browser, playwright, stack, 'omar', `/t/engineering/dm/${channel}`);
   try {
+    // the switch is in the header's More menu (P42-03), no longer a box beside the title
+    await page.getByTestId('thread-more').click();
     const box = page.getByTestId('voice-autoplay-box');
     await expect(box).toBeVisible();
     await box.check();

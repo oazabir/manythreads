@@ -60,6 +60,21 @@ test('scrolled up in a thread, "Jump to latest" counts the replies of others and
     await expect(pill).toBeVisible();
     await expect(pill).toHaveText('Jump to latest');
     await expect(pill).toHaveAccessibleName('Jump to latest');
+    // the controls have a strip of their own under the replies (P42-03): none of them covers a line of text, and "Jump to latest" is the way down, so no round down arrow beside it
+    const strip = thread.getByTestId('thread-strip');
+    await expect(strip).toBeVisible();
+    await expect(thread.getByTestId('thread-jump-bottom')).toHaveCount(0);
+    const [listBox, stripBox, pillBox] = await Promise.all([list.boundingBox(), strip.boundingBox(), pill.boundingBox()]);
+    expect(stripBox!.y).toBeGreaterThanOrEqual(listBox!.y + listBox!.height - 1);
+    expect(pillBox!.y).toBeGreaterThanOrEqual(stripBox!.y - 1);
+    expect(await thread.locator('.thread-end, .thread-jump').count()).toBeLessThanOrEqual(2);
+    // the header keeps the title's room: more than the first few letters show, and the voice switch is behind More
+    expect(await panel.getByTestId('panel-title').evaluate((el) => el.scrollWidth - el.clientWidth), 'the title is cut').toBeLessThanOrEqual(0);
+    await expect(panel.getByTestId('voice-autoplay-switch')).toHaveCount(0);
+    await panel.getByTestId('thread-more').click();
+    await expect(panel.getByTestId('voice-autoplay-switch')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel.getByTestId('voice-autoplay-switch')).toHaveCount(0);
     // centred over the reply list, in either direction
     let c = await centres(pill, list);
     expect(Math.abs(c.pill - c.list)).toBeLessThanOrEqual(2);

@@ -174,8 +174,9 @@ describe('the thread pane controls', () => {
         ),
       ),
     );
+    // Follow, Overview and Bookmark stay in the row; Open channel, Summarise and the extra (the autoplay switch) are in the More menu (P42-03)
     const controls = [...host.querySelectorAll<HTMLElement>('button, a')];
-    expect(controls.map((c) => c.getAttribute('aria-label'))).toEqual(['Follow thread', 'Open channel', 'Show overview', 'Summarise thread', 'Bookmark thread']);
+    expect(controls.map((c) => c.getAttribute('aria-label'))).toEqual(['Follow thread', 'Show overview', 'Bookmark thread', 'More']);
     for (const c of controls) {
       expect(c.classList.contains('icon-btn'), c.outerHTML).toBe(true);
       expect(c.classList.contains('btn'), c.outerHTML).toBe(false);
@@ -184,10 +185,29 @@ describe('the thread pane controls', () => {
       expect(c.textContent).toBe('');
     }
     expect(controls[0]?.getAttribute('aria-pressed')).toBe('true');
-    expect(controls[2]?.getAttribute('aria-expanded')).toBe('false');
-    expect(controls[2]?.getAttribute('data-testid')).toBe('rail-toggle');
-    expect(controls[4]?.getAttribute('aria-pressed')).toBe('true');
-    expect(controls[4]?.getAttribute('data-testid')).toBe('thread-bookmark');
+    expect(controls[1]?.getAttribute('aria-expanded')).toBe('false');
+    expect(controls[1]?.getAttribute('data-testid')).toBe('rail-toggle');
+    expect(controls[2]?.getAttribute('aria-pressed')).toBe('true');
+    expect(controls[2]?.getAttribute('data-testid')).toBe('thread-bookmark');
+    expect(controls[3]?.getAttribute('aria-haspopup')).toBe('menu');
+    expect(controls[3]?.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    // the menu holds the rest: a link to the channel, Summarise, and what the caller passed as extra; a choice closes it
+    act(() => controls[3]!.click());
+    expect(controls[3]?.getAttribute('aria-expanded')).toBe('true');
+    const items = [...host.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')];
+    expect(items.map((i) => i.getAttribute('data-testid'))).toEqual(['thread-open-channel', 'thread-summarise']);
+    expect(host.querySelector('[role="menu"]')?.textContent).toContain('Open in #dev');
+    act(() => items[1]!.click());
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+  });
+
+  it('with no channel link and nothing extra there is no More button; with extra alone there is one', () => {
+    const base = { followed: false, busy: false, onFollow: () => undefined, channelHref: null, channelName: 'dev', railOpen: false, railId: 'r', onRail: () => undefined } as const;
+    act(() => root.render(createElement(MemoryRouter, null, createElement(ThreadTools, { ...base, tools: ['follow'] }))));
+    expect(host.querySelector('[data-testid="thread-more"]')).toBeNull();
+    act(() => root.render(createElement(MemoryRouter, null, createElement(ThreadTools, { ...base, tools: ['follow'], extra: createElement('label', { 'data-testid': 'x' }, 'Autoplay voice') }))));
+    expect(host.querySelector('[data-testid="thread-more"]')).not.toBeNull();
   });
 });
 

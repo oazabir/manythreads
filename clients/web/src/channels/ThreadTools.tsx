@@ -1,11 +1,15 @@
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { BookmarkToggleIcon, FollowIcon, OpenChannelIcon, SidePanelIcon, SummariseIcon } from '../shell/icons';
+import { BookmarkToggleIcon, FollowIcon, MoreIcon, OpenChannelIcon, SidePanelIcon, SummariseIcon } from '../shell/icons';
+import { useDismiss } from '../shell/useDismiss';
 
 /*
  * A thread's own controls (P34-06): one row of icon buttons in the thread's header, in the same style as the channel's header tools (`icon-btn`, a label
  * and a tooltip on each), never a mix of bordered text buttons. In the right panel they sit before the panel's Expand and Close; on the Threads page
  * the Overview toggle joins them.
+ *
+ * Follow, Overview and Bookmark stay in the row; the less used tools (Open channel, Summarise, and what the caller passes as `extra`, the voice autoplay switch) are in one More
+ * menu (P42-03), so the thread's title keeps the room (about twenty characters at a phone's width) and nothing but the panel's own Expand and Close sits beside it.
  */
 
 export type ThreadToolKey = 'follow' | 'open-channel' | 'overview' | 'summarise' | 'bookmark';
@@ -28,6 +32,29 @@ export function threadTools(o: { variant: 'panel' | 'main'; canFollow: boolean; 
   return out;
 }
 
+/** The tools that live in the More menu, in its order. */
+export const THREAD_MENU_TOOLS: readonly ThreadToolKey[] = ['open-channel', 'summarise'];
+
+/** One More button and the menu it opens: a header's less used tools, so the title is not cut. The menu closes on a choice, on Escape and on a click outside. */
+export function MoreMenu({ children, label = 'More' }: { children: ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useDismiss(open, () => setOpen(false), box);
+  return (
+    <div className="thread-more" ref={box}>
+      <button type="button" className="icon-btn" aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen((o) => !o)} data-testid="thread-more">
+        <MoreIcon size={16} />
+      </button>
+      {open ? (
+        // a choice closes the menu; the autoplay box inside it keeps it open (a box is changed, not chosen)
+        <div className="menu thread-more-menu" role="menu" aria-label={label} onClick={(e) => { if (e.target instanceof Element && e.target.closest('a, button')) setOpen(false); }}>
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export const followTip = (followed: boolean): string =>
   followed ? 'Following: you are notified of replies. Press to stop.' : 'Follow: be notified of replies';
 
@@ -41,7 +68,7 @@ export function ThreadTools({ tools, followed, busy, onFollow, channelHref, chan
   railOpen: boolean;
   railId: string;
   onRail: () => void;
-  /** Drawn before the icon buttons (the voice autoplay switch). */
+  /** Drawn in the More menu, after the tools that live there (the voice autoplay switch). */
   extra?: ReactNode;
   /** The thread is in the person's bookmarks (P36-08): the icon is filled. */
   bookmarked?: boolean;
@@ -51,10 +78,11 @@ export function ThreadTools({ tools, followed, busy, onFollow, channelHref, chan
   /** Opens Brain's private summary of the thread (P18-05). */
   onSummarise?: () => void;
 }) {
+  const inMenu = tools.filter((t) => THREAD_MENU_TOOLS.includes(t));
+  const inRow = tools.filter((t) => !THREAD_MENU_TOOLS.includes(t));
   return (
     <>
-      {extra}
-      {tools.map((t) => {
+      {inRow.map((t) => {
         if (t === 'follow') {
           return (
             <button key={t} type="button" className="icon-btn thread-follow" aria-pressed={followed} aria-label="Follow thread" title={followTip(followed)} disabled={busy} onClick={onFollow} data-testid="thread-follow">
@@ -69,26 +97,32 @@ export function ThreadTools({ tools, followed, busy, onFollow, channelHref, chan
             </button>
           );
         }
-        if (t === 'summarise') {
-          return (
-            <button key={t} type="button" className="icon-btn thread-summarise" aria-label="Summarise thread" title="Summarise this thread: only you see it" onClick={onSummarise} data-testid="thread-summarise">
-              <SummariseIcon />
-            </button>
-          );
-        }
-        if (t === 'open-channel') {
-          return channelHref ? (
-            <Link key={t} className="icon-btn" to={channelHref} aria-label="Open channel" title={`Open in #${channelName}`} data-testid="thread-open-channel">
-              <OpenChannelIcon />
-            </Link>
-          ) : null;
-        }
         return (
           <button key={t} type="button" className="icon-btn" aria-expanded={railOpen} aria-controls={railId} aria-label={railOpen ? 'Hide overview' : 'Show overview'} title={railOpen ? 'Hide overview' : 'Overview'} data-testid="rail-toggle" onClick={onRail}>
             <SidePanelIcon />
           </button>
         );
       })}
+      {inMenu.length > 0 || extra ? (
+        <MoreMenu>
+          {inMenu.map((t) =>
+            t === 'open-channel' ? (
+              channelHref ? (
+                <Link key={t} className="menu-item" role="menuitem" to={channelHref} data-testid="thread-open-channel">
+                  <OpenChannelIcon />
+                  <span>Open in #{channelName}</span>
+                </Link>
+              ) : null
+            ) : (
+              <button key={t} type="button" className="menu-item" role="menuitem" onClick={onSummarise} data-testid="thread-summarise" title="Only you see the summary">
+                <SummariseIcon />
+                <span>Summarise this thread</span>
+              </button>
+            ),
+          )}
+          {extra}
+        </MoreMenu>
+      ) : null}
     </>
   );
 }

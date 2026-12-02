@@ -419,19 +419,31 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
   };
 
   const kind: 'panel' | 'main' = variant as 'panel' | 'main';
-  // Jump to top and to bottom (owner, 2026-11-19): two small round buttons at the bottom corner, each shown only when it would move the view. The pill in the
-  // middle stays: it counts the new replies.
-  const ends = awayFromTop || !stuck ? (
-    <div className="thread-ends" role="group" aria-label="Move in the thread">
-      {awayFromTop ? (
-        <button type="button" className="thread-end" data-testid="thread-jump-top" aria-label="Jump to the top of the thread" title="Jump to the top" onClick={jumpToTop}>
-          <ArrowUpIcon />
+  // Jump to top and to bottom (owner, 2026-11-19) and the pill that counts the new replies, in a strip of their own under the replies (P42-03): never over a line of text. At most
+  // two show at once: "Jump to latest" is the way down in a panel, so the round down arrow is left out beside it.
+  const showPill = kind === 'panel' && !stuck;
+  const showDown = !stuck && !showPill;
+  const strip = awayFromTop || showPill || showDown ? (
+    <div className="thread-strip" data-testid="thread-strip">
+      {showPill ? (
+        <button type="button" className="jump thread-jump" data-testid="thread-jump-latest" aria-label={jumpAriaLabel(newCount)} onClick={jumpToLatest}>
+          <ArrowDownIcon />
+          <span>{jumpLabel(newCount)}</span>
         </button>
       ) : null}
-      {!stuck ? (
-        <button type="button" className="thread-end" data-testid="thread-jump-bottom" aria-label="Jump to the bottom of the thread" title="Jump to the bottom" onClick={jumpToLatest}>
-          <ArrowDownIcon />
-        </button>
+      {awayFromTop || showDown ? (
+        <div className="thread-ends" role="group" aria-label="Move in the thread">
+          {awayFromTop ? (
+            <button type="button" className="thread-end" data-testid="thread-jump-top" aria-label="Jump to the top of the thread" title="Jump to the top" onClick={jumpToTop}>
+              <ArrowUpIcon />
+            </button>
+          ) : null}
+          {showDown ? (
+            <button type="button" className="thread-end" data-testid="thread-jump-bottom" aria-label="Jump to the bottom of the thread" title="Jump to the bottom" onClick={jumpToLatest}>
+              <ArrowDownIcon />
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   ) : null;
@@ -439,13 +451,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     <>
     <div className="rpb-wrap">
       {list}
-      {kind === 'panel' && !stuck ? (
-        <button type="button" className="jump thread-jump" data-testid="thread-jump-latest" aria-label={jumpAriaLabel(newCount)} onClick={jumpToLatest}>
-          <ArrowDownIcon />
-          <span>{jumpLabel(newCount)}</span>
-        </button>
-      ) : null}
-      {ends}
+      {strip}
     </div>
     {/* the to-do, the run and the question a bot waits on, always in sight above the composer (P29-12) */}
     <ReviewLine rootId={rootId} revision={runState.runs.map((r) => `${r.runId}:${r.state}`).join(',')} />
