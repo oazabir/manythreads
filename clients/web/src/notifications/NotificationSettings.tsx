@@ -18,6 +18,7 @@ const KINDS = [
   { kind: 'mention', label: 'Mentions and keywords', help: 'Someone names you, or writes one of your keywords.' },
   { kind: 'reply', label: 'Replies in threads you follow', help: 'A new reply in a thread you started, joined or followed.' },
   { kind: 'dm', label: 'Direct messages', help: 'A message in a conversation just with you or a small group.' },
+  { kind: 'approval', label: 'Questions waiting for you', help: 'A bot asks and you may decide. It tells you in a channel at any level, and when someone answers it is cleared.' },
 ] as const;
 
 function LevelSelect({ value, label, onChange, allowDefault = false }: { value: NotificationLevel | null; label: string; onChange: (v: NotificationLevel | null) => void; allowDefault?: boolean }) {
@@ -174,7 +175,7 @@ function BrowserBlock() {
     void notificationStore.loadPrefs();
   }, []);
 
-  const alertsOn = snap.prefs !== null && (snap.prefs.mention.browser || snap.prefs.reply.browser || snap.prefs.dm.browser);
+  const alertsOn = snap.prefs !== null && (snap.prefs.mention.browser || snap.prefs.reply.browser || snap.prefs.dm.browser || snap.prefs.approval.browser);
   const alertsState = browserAlerts();
   const setAlerts = async (on: boolean): Promise<void> => {
     setError(null);

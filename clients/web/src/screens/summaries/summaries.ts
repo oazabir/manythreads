@@ -296,7 +296,7 @@ function threadLocation(slug: string, v: RecentThread): string {
 export function notificationPath(n: Notification, slug: string): string {
   if (n.refType === 'meeting') return `/meetings/${encodeURIComponent(String(n.refId))}`;
   if (n.kind === 'appointment_soon' || n.kind === 'appointment_invite') return `/t/${encodeURIComponent(slug)}/schedule?appointment=${encodeURIComponent(String(n.refId))}`;
-  const message = n.kind === 'meeting_invite' ? n.threadRootId : n.refId;
+  const message = n.kind === 'meeting_invite' || n.kind === 'approval' ? n.threadRootId : n.refId;
   if (!message) return `/t/${encodeURIComponent(slug)}/activity`;
   const p = new URLSearchParams({ channel: n.channelId, message: String(message) });
   if (n.threadRootId && n.kind !== 'meeting_invite') p.set('root', n.threadRootId);

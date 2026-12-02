@@ -8,19 +8,21 @@ import { ChannelKind } from './channel.ts';
 /**
  * Why a person is told: named in a message (or a keyword of theirs is in it), a reply in a thread they follow, a direct message, or any message
  * in a channel they asked to hear everything from (`message`, P14-09), a reminder they set themself (`reminder`, P14-04), or action items from a meeting that were given to them
- * (`meeting_actions`, P15-12), a planned room that starts in five minutes (`meeting_soon`, P16-05), or an invitation to a live call (`meeting_invite`, P15-27).
+ * (`meeting_actions`, P15-12), a planned room that starts in five minutes (`meeting_soon`, P16-05), an invitation to a live call (`meeting_invite`, P15-27), or a question a bot
+ * waits on that the person may decide (`approval`, P42-01).
  * Matches the SQL CHECK exactly.
  */
-export const NotificationKind = z.enum(['mention', 'reply', 'dm', 'message', 'reminder', 'meeting_actions', 'meeting_soon', 'meeting_invite', 'appointment_invite', 'appointment_soon']);
+export const NotificationKind = z.enum(['mention', 'reply', 'dm', 'message', 'reminder', 'meeting_actions', 'meeting_soon', 'meeting_invite', 'appointment_invite', 'appointment_soon', 'approval']);
 export type NotificationKind = z.infer<typeof NotificationKind>;
 
 /**
  * What `refId` points at: a message either way. `reminder` keeps a reminder's row apart from the notification the same message may already have
  * made for the person (one row per person and reference), so a mention and a reminder on one message are two rows. `meeting` is the action items of one meeting: `refId` is then the
  * meeting's id (not a message), and opening it goes to the meeting page. `meeting_invite` is an invitation to a call: `refId` is the meeting's id and `threadRootId` its start
- * message (the call card), which opening it goes to.
+ * message (the call card), which opening it goes to. `approval` is a waiting question: `refId` is the approval's id, `threadRootId` the thread it was asked in
+ * (opening it goes there, to the question).
  */
-export const NotificationRefType = z.enum(['message', 'reminder', 'meeting', 'scheduled_meeting', 'meeting_invite', 'appointment_invite', 'appointment']);
+export const NotificationRefType = z.enum(['message', 'reminder', 'meeting', 'scheduled_meeting', 'meeting_invite', 'appointment_invite', 'appointment', 'approval']);
 export type NotificationRefType = z.infer<typeof NotificationRefType>;
 
 /**
@@ -59,6 +61,8 @@ export const NotificationPrefs = z.object({
   mention: NotificationDelivery,
   reply: NotificationDelivery,
   dm: NotificationDelivery,
+  /** A question a bot waits on that the person may decide (P42-01). Absent in a document saved before it existed. */
+  approval: NotificationDelivery.default({ inApp: true, browser: true }),
   /** Channels that never notify this person (on top of a channel membership they muted). */
   mutedChannels: z.array(ChannelId).max(MAX_MUTED_CHANNELS),
 });
@@ -69,5 +73,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   mention: { inApp: true, browser: false },
   reply: { inApp: true, browser: false },
   dm: { inApp: true, browser: false },
+  // a waiting question stops a bot's work, so it tells by default, in the app and (once the person allowed alerts in their browser) outside it
+  approval: { inApp: true, browser: true },
   mutedChannels: [],
 };

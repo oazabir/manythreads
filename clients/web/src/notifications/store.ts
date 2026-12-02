@@ -72,6 +72,8 @@ export function notificationTitle(n: Pick<InboxItem, 'kind' | 'actorName' | 'cha
   // the team schedule (P36-06, P36-07): the preview names the meeting and its time
   if (n.kind === 'appointment_invite') return `${n.actorName} invited you to a meeting`;
   if (n.kind === 'appointment_soon') return 'A meeting starts in 5 minutes';
+  // a question a bot waits on (P42-01): the preview says what it wants to do
+  if (n.kind === 'approval') return `${n.actorName} is waiting for your answer${where}`;
   return `${n.actorName} sent you a message`;
 }
 
@@ -233,7 +235,7 @@ export class NotificationStore {
   }
 
   /** Turn the in-app notification of one kind on or off (the Notifications settings). */
-  async setInApp(kind: 'mention' | 'reply' | 'dm', on: boolean): Promise<void> {
+  async setInApp(kind: 'mention' | 'reply' | 'dm' | 'approval', on: boolean): Promise<void> {
     if (!this.snap.prefs) await this.loadPrefs();
     const cur = this.snap.prefs ?? DEFAULT_NOTIFICATION_PREFS;
     const next: NotificationPrefs = { ...cur, [kind]: { ...cur[kind], inApp: on } };
@@ -253,6 +255,7 @@ export class NotificationStore {
       mention: { ...cur.mention, browser: on },
       reply: { ...cur.reply, browser: on },
       dm: { ...cur.dm, browser: on },
+      approval: { ...cur.approval, browser: on },
       mutedChannels: cur.mutedChannels,
     };
     this.set({ prefs: next });

@@ -42,6 +42,8 @@ export const UpdateNotificationPrefsRequest = z.strictObject({
   mention: z.strictObject({ inApp: z.boolean(), browser: z.boolean() }),
   reply: z.strictObject({ inApp: z.boolean(), browser: z.boolean() }),
   dm: z.strictObject({ inApp: z.boolean(), browser: z.boolean() }),
+  /** Left out by a client older than P42-01: the stored choice stays. */
+  approval: z.strictObject({ inApp: z.boolean(), browser: z.boolean() }).optional(),
   mutedChannels: NotificationPrefs.shape.mutedChannels,
 });
 export type UpdateNotificationPrefsRequest = z.infer<typeof UpdateNotificationPrefsRequest>;

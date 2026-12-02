@@ -209,3 +209,13 @@ describe('the unsubscribe token', () => {
     }
   });
 });
+
+describe('a question a bot waits on in the digest (P42-01)', () => {
+  it('comes before mentions, whatever their age, and is listed under the thread it was asked in', () => {
+    const old = item({ kind: 'approval', actorName: 'Committer', preview: 'pages.write · pages/x.md', createdAt: new Date(T0 - 3_600_000) });
+    const fresh = item({ kind: 'mention', createdAt: new Date(T0 + 99_000) });
+    const plan = planDigest([fresh, old]);
+    expect(plan.groups.flatMap((g) => g.items.map((i) => i.kind))).toEqual(['approval', 'mention']);
+    expect(plan.shown).toBe(2);
+  });
+});

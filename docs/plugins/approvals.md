@@ -162,7 +162,7 @@ readable only by themselves, so a list cannot join them).
 | | |
 |---|---|
 | `GET /api/teams/:slug/approvals?status=pending\|decided&limit=` | the inbox: items (each with `canDecide` / `blockReason`) and `waiting` |
-| `GET /api/teams/:slug/approvals/summary` | `{ waiting, mine, overdue }` — the sidebar badge; `overdue` counts the pending ones older than `APPROVAL_OVERDUE_HOURS` (24), and the badge turns amber while it is above zero |
+| `GET /api/teams/:slug/approvals/summary` | `{ waiting, mine, overdue, mineOverdue }` — the sidebar badge shows `mine` (what the caller may decide) and turns amber while `mineOverdue` is above zero; `overdue` counts every pending one in the team older than `APPROVAL_OVERDUE_HOURS` (24) |
 | `POST /api/teams/:slug/approvals/:id/approve` and `/deny` | body `{ note? }` → `{ approval }`; 403 for the requester or a non-approver, 409 once decided |
 | `GET /api/teams/:slug/approvals/:id/args` | the whole stored call (secret-named keys still `[hidden]`), for the people who may decide it; 403 for anyone else |
 | `GET /api/threads/:rootId/approvals` | the approvals raised in that thread, for the card under its replies |

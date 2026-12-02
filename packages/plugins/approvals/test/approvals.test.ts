@@ -935,3 +935,68 @@ describe('the questions of the listed threads in one read (P29-14)', () => {
     expect((await listBatch(rafi, [rootId])).ids).not.toContain(waiting);
   });
 });
+
+describe('telling the people who may decide (P42-01)', () => {
+  const notesOf = (personId: string, approvalId: string) =>
+    w.system(async (tx) =>
+      (
+        await tx.query<{ id: string; read_at: Date | null; preview: string; actor_name: string; thread_root_id: string | null; channel_id: string }>(
+          "SELECT id, read_at, preview, actor_name, thread_root_id, channel_id FROM app.notifications WHERE person_id = $1 AND ref_type = 'approval' AND ref_id = $2",
+          [personId, approvalId],
+        )
+      ).rows,
+    );
+  const told = (personId: string, approvalId: string) => until(async () => {
+    const rows = await notesOf(personId, approvalId);
+    return rows.length > 0 ? rows : null;
+  }, 20_000, 'the notification');
+
+  it('each person who may decide gets one notification that opens the thread; the person who asked and the others get none', async () => {
+    const id = (await request(await openRun(scoped, nadia), 'pages/told.md')).approvalId;
+    const rows = await told(rafi.personId, id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ read_at: null, actor_name: 'PageWriter', thread_root_id: rootId, channel_id: channelId });
+    expect(rows[0]!.preview).toContain('pages/told.md');
+    // the rule is the Decide button's: a lead who is not named, the requester and a member without the tag are told nothing
+    for (const p of [nadia, omar, priya, sameera]) expect(await notesOf(p.personId, id), p.key).toEqual([]);
+  });
+
+  it('with no approver named the team leads and admins are told, and the person who asked is not', async () => {
+    const id = (await request(await openRun(leadsOnly, nadia), 'pages/told-leads.md')).approvalId;
+    expect(await told(omar.personId, id)).toHaveLength(1);
+    for (const p of [nadia, rafi, sameera]) expect(await notesOf(p.personId, id), p.key).toEqual([]);
+  });
+
+  it('is marked read for everyone when anyone decides', async () => {
+    const id = (await request(await openRun(scoped, nadia), 'pages/told-decided.md')).approvalId;
+    expect((await told(rafi.personId, id))[0]!.read_at).toBeNull();
+    expect((await decide(rafi, id, 'deny')).status).toBe(200);
+    await until(async () => (await notesOf(rafi.personId, id)).every((n) => n.read_at !== null), 20_000, 'the notification to be read');
+  });
+
+  it('a person who turned them off in settings is not told', async () => {
+    const mine = (await w.call(rafi, 'GET', '/api/notifications/prefs')).body as Record<string, unknown>;
+    expect(mine['approval']).toEqual({ inApp: true, browser: true });
+    expect((await w.call(rafi, 'PUT', '/api/notifications/prefs', { ...mine, approval: { inApp: false, browser: false } })).status).toBe(200);
+    try {
+      const off = (await request(await openRun(scoped, nadia), 'pages/told-off.md')).approvalId;
+      // a later question that someone is told of: the consumer has been through the first by then
+      const after = (await request(await openRun(leadsOnly, nadia), 'pages/told-off-barrier.md')).approvalId;
+      await told(omar.personId, after);
+      expect(await notesOf(rafi.personId, off)).toEqual([]);
+    } finally {
+      await w.call(rafi, 'PUT', '/api/notifications/prefs', mine);
+    }
+  });
+
+  it('the sidebar summary says how many of the ones the caller may decide are overdue', async () => {
+    const old = (await request(await openRun(scoped, nadia), 'pages/overdue-mine.md')).approvalId;
+    const other = (await request(await openRun(leadsOnly, nadia), 'pages/overdue-not-mine.md')).approvalId;
+    await w.system((tx) => tx.query("UPDATE app.approvals SET created_at = now() - interval '30 hours' WHERE id = ANY ($1::uuid[])", [[old, other]]));
+    const asRafi = GetApprovalsSummaryResponse.parse((await w.call(rafi, 'GET', '/api/teams/engineering/approvals/summary')).body);
+    // both are overdue in the team, only the first is Rafi's to decide
+    expect(asRafi.overdue).toBeGreaterThan(asRafi.mineOverdue);
+    expect(asRafi.mineOverdue).toBeGreaterThanOrEqual(1);
+    for (const [who, id] of [[rafi, old], [omar, other]] as const) expect((await decide(who, id, 'deny')).status).toBe(200);
+  });
+});

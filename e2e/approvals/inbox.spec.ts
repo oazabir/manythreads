@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { personas } from '../fixtures/seed.ts';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { PHONE, apiOn, channelsOf, noSidewaysScroll, openOn, postAs } from '../support/stack-browser.ts';
 import { APPROVALS_STACK_ENV, arrangeApprovals, rowOfApproval, type ArrangedApproval } from './support.ts';
@@ -47,7 +48,8 @@ test('the sidebar counts what waits and the Approvals entry opens the inbox with
   const { page, context } = await openOn(browser, playwright, stack, 'rafi', '/');
   try {
     const entry = page.locator('[data-landmark="sidebar"]').getByRole('link', { name: /Approvals/ });
-    await expect(entry).toContainText('4');
+    // the badge counts what Rafi may decide (P42-01): the fourth was asked by Rafi himself, so it is 3 of the 4 that wait in the team
+    await expect(entry).toContainText('3');
     await entry.click();
     await expect(page).toHaveURL(/\/t\/engineering\/approvals/);
     await expect(page.getByTestId('approvals-inbox')).toBeVisible();
@@ -173,7 +175,7 @@ test('approving runs the stopped call once, as the bot, and the card says what h
     await api.ctx.dispose();
 
     // the count went down, and the settled one is in the history
-    await expect(page.locator('[data-landmark="sidebar"]').getByRole('link', { name: /Approvals/ })).toContainText('3');
+    await expect(page.locator('[data-landmark="sidebar"]').getByRole('link', { name: /Approvals/ })).toContainText('2');
     await page.getByTestId('approvals-tab-decided').click();
     await expect(page.getByTestId('approval-row')).toHaveCount(1);
     await expect(page.getByTestId('approval-row').first()).toContainText('approved by Rafi');
@@ -410,4 +412,34 @@ test('on a phone the buttons are always on the row, 44 px high, and the detail h
   } finally {
     await context.close();
   }
+});
+
+test('a waiting question is in the bell of the person who may decide it, and opens the thread it was asked in (P42-01)', async ({ browser, playwright }) => {
+  const api = await apiOn(playwright, stack, 'nadia');
+  const dev = (await channelsOf(api))['dev']!;
+  const root = (await postAs(api, dev, 'Please publish the changelog page.')).id;
+  await api.ctx.dispose();
+  const [asked] = await arrangeApprovals(stack, [{ path: 'pages/e2e-bell.md', requester: 'nadia', channelId: dev, threadRootId: root }]);
+  // what the notifications plugin writes when the bot's request event arrives; the rows of the stack's arranged approvals are made by hand, so the event is not raised
+  await stack.sql(
+    `INSERT INTO app.notifications (workspace_id, person_id, kind, ref_type, ref_id, channel_id, thread_root_id, actor_id, actor_name, preview)
+     VALUES ($1, $2, 'approval', 'approval', $3, $4, $5, $6, 'coder', 'pages.write · pages/e2e-bell.md')`,
+    [personas.rafi.workspaceId, personas.rafi.personId, asked!.id, dev, root, personas.nadia.actorId],
+  );
+  const { page, context } = await openOn(browser, playwright, stack, 'rafi', '/');
+  try {
+    await page.getByTestId('bell').click();
+    const item = page.getByTestId('notifications-popover').locator('[data-testid="notification"][data-kind="approval"]');
+    await expect(item).toHaveCount(1);
+    await expect(item).toContainText('coder is waiting for your answer in #dev');
+    await expect(item).toContainText('pages/e2e-bell.md');
+    await item.click();
+    await expect(page).toHaveURL(new RegExp(`message=${root}`));
+    await expect(page.getByTestId('thread-dock').locator(`[data-testid="tv-question"][data-approval="${asked!.id}"]`)).toBeVisible();
+  } finally {
+    await context.close();
+  }
+  const decider = await apiOn(playwright, stack, 'rafi');
+  expect(await decider.status('POST', `/api/teams/engineering/approvals/${asked!.id}/deny`, { note: '' })).toBe(200);
+  await decider.ctx.dispose();
 });

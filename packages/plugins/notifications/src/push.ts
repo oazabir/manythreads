@@ -14,7 +14,7 @@ const TITLE_MAX = 160;
 /** What a notification is, as far as its push is concerned. */
 export interface PushFacts {
   notificationId: string;
-  kind: 'mention' | 'reply' | 'dm' | 'message' | 'reminder' | 'meeting_actions' | 'meeting_soon' | 'meeting_invite' | 'appointment_invite' | 'appointment_soon';
+  kind: 'mention' | 'reply' | 'dm' | 'message' | 'reminder' | 'meeting_actions' | 'meeting_soon' | 'meeting_invite' | 'appointment_invite' | 'appointment_soon' | 'approval';
   keyword: string | null;
   actorName: string;
   preview: string;
@@ -49,6 +49,7 @@ export function buildPushPayload(f: PushFacts): PushPayload {
   // an appointment's space is private: its title is the preview, which shows only where the body may (a private space gets the fixed line)
   else if (f.kind === 'appointment_invite') title = `${sender} invited you to a meeting`;
   else if (f.kind === 'appointment_soon') title = 'A meeting starts in 5 minutes';
+  else if (f.kind === 'approval') title = `${sender} is waiting for your answer${where}`;
   else if (f.kind === 'dm') title = `${sender} sent you a message`;
   else if (f.kind === 'reply') title = `${sender} replied in a thread${where}`;
   else if (f.kind === 'message') title = where !== '' ? `${sender}${where}` : `${sender} sent you a message`;
@@ -60,6 +61,9 @@ export function buildPushPayload(f: PushFacts): PushPayload {
       ? new URLSearchParams(f.threadRootId ? { channel: f.channelId, message: f.threadRootId } : { channel: f.channelId })
       : f.kind === 'appointment_invite' || f.kind === 'appointment_soon'
         ? new URLSearchParams({ channel: f.channelId })
+        // a waiting question opens the thread it was asked in (`threadRootId`: the message and the thread, both), or the channel when it was not asked in a thread
+        : f.kind === 'approval'
+          ? new URLSearchParams(f.threadRootId ? { channel: f.channelId, message: f.threadRootId } : { channel: f.channelId })
       : new URLSearchParams({ channel: f.channelId, message: f.messageId });
   if (f.threadRootId && f.kind !== 'meeting_invite') params.set('root', f.threadRootId);
   return PushPayload.parse({

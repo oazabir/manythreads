@@ -10,7 +10,7 @@ import { useMyDnd } from '../presence/hooks';
 import { useOpenMessage } from '../shell/messageLink';
 import { BellIcon, MarkReadIcon } from '../shell/icons';
 import { AlertsRow } from './AlertsRow';
-import { forTab, groupByDay, inviteTarget, isLiveCall, type BellTab } from './model';
+import { approvalTarget, forTab, groupByDay, inviteTarget, isLiveCall, type BellTab } from './model';
 import { callController, liveRooms, useLive } from '../meetings/store';
 import { notificationStore, notificationTitle } from './store';
 import { useNotifications } from './useNotifications';
@@ -67,7 +67,7 @@ export function NotificationList({ mode, onOpened }: { mode: 'panel' | 'page'; o
   }, []);
 
   const shown = forTab(snap.items, tab);
-  const prefsOn = snap.prefs !== null && (snap.prefs.mention.browser || snap.prefs.reply.browser || snap.prefs.dm.browser);
+  const prefsOn = snap.prefs !== null && (snap.prefs.mention.browser || snap.prefs.reply.browser || snap.prefs.dm.browser || snap.prefs.approval.browser);
   const open = (n: InboxItem, o: { join?: boolean } = {}): void => {
     onOpened?.();
     void notificationStore.markRead([n.id]);
@@ -84,6 +84,12 @@ export function NotificationList({ mode, onOpened }: { mode: 'panel' | 'page'; o
     // an invitation to an appointment (P36-06) opens its meeting space, where its call is
     if (n.kind === 'appointment_invite') {
       void openMessage({ channelId: n.channelId, channelKind: n.channelKind, channelName: n.channelName, messageId: '', threadRootId: null, channelOnly: true });
+      return;
+    }
+    // a waiting question opens the thread it was asked in, beside the question and its buttons (or the channel, when it was not asked in a thread)
+    if (n.kind === 'approval') {
+      const target = approvalTarget(n);
+      void openMessage({ channelId: n.channelId, channelKind: n.channelKind, channelName: n.channelName, messageId: target ?? '', threadRootId: target, ...(target ? {} : { channelOnly: true }) });
       return;
     }
     // an invitation to a call names the call (`refId`); it opens the call's start message (or, without one, the channel), whose card has Join. Join also

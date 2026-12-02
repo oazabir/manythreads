@@ -113,7 +113,9 @@ export function registerRoutes(ctx: PluginContext): void {
     handler: route(async (req, tx) => {
       const body = UpdateNotificationPrefsRequest.parse(req.body);
       const person = await callerPerson(tx);
-      const prefs = normalizePrefs({ ...body, mutedChannels: [...new Set(body.mutedChannels)] });
+      // an older client does not send the approval setting: the stored one stays
+      const stored = body.approval ? null : (await tx.query<{ prefs: unknown }>('SELECT prefs FROM app.notification_prefs WHERE person_id = $1::uuid', [person])).rows[0];
+      const prefs = normalizePrefs({ ...(stored ? { approval: normalizePrefs(stored.prefs).approval } : {}), ...body, mutedChannels: [...new Set(body.mutedChannels)] });
       await tx.query(
         `INSERT INTO app.notification_prefs (person_id, workspace_id, prefs) VALUES ($1::uuid, app.workspace_id(), $2::jsonb)
          ON CONFLICT (person_id) DO UPDATE SET prefs = EXCLUDED.prefs, updated_at = now()`,

@@ -265,7 +265,7 @@ describe('muting and settings', () => {
 
   it('GET returns the defaults, PUT replaces the document, a malformed body is 400, duplicates fold, only your own settings exist', async () => {
     const defaults = GetNotificationPrefsResponse.parse(ok(await w.call(priya, 'GET', '/api/notifications/prefs')));
-    expect(defaults).toEqual({ mention: { inApp: true, browser: false }, reply: { inApp: true, browser: false }, dm: { inApp: true, browser: false }, mutedChannels: [] });
+    expect(defaults).toEqual({ mention: { inApp: true, browser: false }, reply: { inApp: true, browser: false }, dm: { inApp: true, browser: false }, approval: { inApp: true, browser: true }, mutedChannels: [] });
     const saved = GetNotificationPrefsResponse.parse(
       ok(await w.call(priya, 'PUT', '/api/notifications/prefs', { ...defaults, dm: { inApp: true, browser: true }, mutedChannels: [dev, dev, general] })),
     );
@@ -273,6 +273,11 @@ describe('muting and settings', () => {
     expect(saved.mutedChannels).toEqual([dev, general]);
     expect(GetNotificationPrefsResponse.parse(ok(await w.call(priya, 'GET', '/api/notifications/prefs')))).toEqual(saved);
     expect(GetNotificationPrefsResponse.parse(ok(await w.call(rafi, 'GET', '/api/notifications/prefs'))).mutedChannels).toEqual([]);
+    // a client from before approvals told anyone leaves the setting out: what was stored stays
+    const turnedOff = GetNotificationPrefsResponse.parse(ok(await w.call(priya, 'PUT', '/api/notifications/prefs', { ...saved, approval: { inApp: false, browser: false } })));
+    expect(turnedOff.approval).toEqual({ inApp: false, browser: false });
+    const older = { mention: saved.mention, reply: saved.reply, dm: saved.dm, mutedChannels: saved.mutedChannels };
+    expect(GetNotificationPrefsResponse.parse(ok(await w.call(priya, 'PUT', '/api/notifications/prefs', older))).approval).toEqual({ inApp: false, browser: false });
     expect((await w.call(priya, 'PUT', '/api/notifications/prefs', { ...defaults, extra: true })).status).toBe(400);
     expect((await w.call(priya, 'PUT', '/api/notifications/prefs', { mention: { inApp: true } })).status).toBe(400);
     expect((await w.call(priya, 'PUT', '/api/notifications/prefs', { ...defaults, mutedChannels: ['nope'] })).status).toBe(400);
@@ -371,7 +376,7 @@ describe('live push', () => {
   });
 
   it('knows the kinds', () => {
-    expect(NotificationKind.options).toEqual(['mention', 'reply', 'dm', 'message', 'reminder', 'meeting_actions', 'meeting_soon', 'meeting_invite', 'appointment_invite', 'appointment_soon']);
+    expect(NotificationKind.options).toEqual(['mention', 'reply', 'dm', 'message', 'reminder', 'meeting_actions', 'meeting_soon', 'meeting_invite', 'appointment_invite', 'appointment_soon', 'approval']);
   });
 });
 

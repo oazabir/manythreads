@@ -16,6 +16,8 @@ Four kinds, each made by a subscription of the plugin's outbox consumer (it runs
 | `channel.message.posted` as a **reply** in a team channel's thread | `reply` | the followers of the thread (`app.thread_follower_ids`) |
 | `reminders.reminder.due` | `reminder` | the person who asked to be reminded (see below) |
 | `meetings.invite.sent` | `meeting_invite` | each person asked to a live call who can read its channel (see [An invitation to a call](#an-invitation-to-a-call-p15-27-migration-0008)) |
+| `approvals.approval.requested` | `approval` | each person who may decide the question and can read where it was asked (see [A question a bot waits on](#a-question-a-bot-waits-on-p42-01-migration-0010)) |
+| `approvals.approval.decided` | | every person's `approval` row for it is marked read (and their other tabs are told) |
 | `channel.message.deleted` | | the message's notifications are deleted (`message` and `reminder` rows) |
 | `channel.member.removed` | | if the person can no longer read the channel (private channel, DM), what it notified them of is deleted |
 
@@ -228,3 +230,19 @@ channel level "nothing" and the "mentions" switch turned off in the app leave th
 live push, replay), `test/rls/notifications-rls.test.ts` (harness, visibility, write refusals, the update guard, the upsert rank, prefs), `test/events/notifications-events.test.ts`,
 `test/prefs.test.ts`, `test/levels-keywords-push.test.ts` (levels, keywords, DnD, push end to end with a stand-in push service), `test/webpush.test.ts` (encryption, signing, endpoint rules, payload privacy), `packages/shared/test/notification-level.test.ts`, `clients/web/test/notification-settings.test.ts` (settings rules and the service worker), `e2e/api/notifications/inbox.spec.ts` (`pnpm e2e --project=api`).
 The email digest (P14-09): `test/digest-plan.test.ts` (planning, caps, escaping, the mail and its headers, the signed token), `test/digest-isolation.test.ts` (no mail server, a failing audit write, a failing claim, a hung mail server, edited and deleted messages, the restart of the heartbeat data, only-away reading and the cursor), `test/digest.test.ts` (database-backed: who gets a mail and who does not, the window, Do not disturb, lost access, a failing mailer, the settings routes, the unsubscribe link), the digest cases in `test/rls/notifications-rls.test.ts` and `test/events/notifications-events.test.ts`, `packages/plugins/presence/test/provider.test.ts`, `packages/kernel/test/mail.test.ts` (the headers), and `e2e/notifications/email-digest.spec.ts` (a real mail into a small SMTP server of its own, the one-click link, Account).
+
+## A question a bot waits on (P42-01, migration `0010`)
+
+`approvals.approval.requested` (consumed by `src/approval.ts`) makes one `approval` notification for each person who **may decide** the question and **can read the channel it was asked in**.
+Who may decide comes from the approvals plugin's `app.approvals_deciders(approval_id)` (its migration `0010`): the rule of the Decide button, read for everyone at once: a named person, a
+holder of a named role tag, or, when the scope says `leads`, a lead of the team and the workspace's owners and admins; never a guest, never the person who asked (except for a bot's own question to the
+person it works for, unless the bot named its deciders), never someone the scope excludes (an earlier step of a chain). `ref_type` is `approval` and `ref_id` the approval's id; the bot's
+name is the actor, the preview is what it wants to do (the approval's summary, one line), and `thread_root_id` is the thread it was asked in, which opening it goes to (the channel when it was not
+asked in a thread). A question asked outside a conversation has no channel to open and makes none: the Approvals screen and its sidebar number still show it.
+
+The person's settings: the new **Questions waiting for you** row (`approval: { inApp, browser }`, on in both by default; a stored document without it takes the browser alerts the person already
+allowed). A muted channel and a channel level do **not** silence it (the question blocks a bot's work); Do not disturb holds it. The browser push says "<bot> is waiting for your answer in #channel".
+
+`approvals.approval.decided` marks every person's row for that approval read in one statement and pushes `notification.read` to each person with their new unread count, so no approver keeps a bell
+for a question someone answered. One row per person and approval; the event delivered twice writes nothing the second time.
+Tests: `packages/plugins/approvals/test/approvals.test.ts` ("telling the people who may decide"), `test/prefs.test.ts`, `test/notifications-api.test.ts`.

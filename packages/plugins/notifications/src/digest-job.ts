@@ -11,7 +11,7 @@ import { previewOf } from './service.ts';
 export const DIGEST_QUEUE = 'notifications.digest';
 export const DIGEST_CRON = '* * * * *';
 
-const KINDS = ['mention', 'reply', 'dm'] as const;
+const KINDS = ['mention', 'reply', 'dm', 'approval'] as const;
 /**
  * People looked at per database round, and rounds per run: a run reaches at most this many people, the next minute carries on after the last one. The
  * numbers are properties of one object only so a test can make them small; nothing else changes them.
@@ -161,11 +161,15 @@ async function itemsFor(tx: PluginTx, candidates: readonly Candidate[], now: Dat
   const found = await tx.query<ItemRow>(
     `SELECT x.* FROM unnest($1::uuid[], $2::timestamptz[]) AS w(person_id, since)
        CROSS JOIN LATERAL (
-         SELECT n.id, n.person_id, n.kind, n.actor_name, left(msg.body_plain, 600) AS body_plain, n.channel_id, c.kind AS channel_kind, c.name AS channel_name, n.ref_id, n.thread_root_id, n.created_at
+         SELECT n.id, n.person_id, n.kind, n.actor_name, left(coalesce(msg.body_plain, n.preview), 600) AS body_plain, n.channel_id, c.kind AS channel_kind, c.name AS channel_name,
+                -- a waiting question (P42-01) links to the thread it was asked in: its own id is not a message
+                CASE WHEN n.kind = 'approval' THEN n.thread_root_id ELSE n.ref_id END AS ref_id,
+                CASE WHEN n.kind = 'approval' THEN NULL ELSE n.thread_root_id END AS thread_root_id, n.created_at
            FROM app.notifications n
            JOIN app.channels c ON c.id = n.channel_id
-           JOIN app.messages msg ON msg.id = n.ref_id AND msg.channel_id = n.channel_id AND msg.deleted_at IS NULL
-          WHERE n.person_id = w.person_id AND n.read_at IS NULL AND n.held_at IS NULL AND n.kind = ANY ($3::text[]) AND n.created_at > w.since
+           LEFT JOIN app.messages msg ON n.kind <> 'approval' AND msg.id = n.ref_id AND msg.channel_id = n.channel_id AND msg.deleted_at IS NULL
+           LEFT JOIN app.approvals ap ON n.kind = 'approval' AND ap.id = n.ref_id AND ap.status = 'pending'
+          WHERE (msg.id IS NOT NULL OR (ap.id IS NOT NULL AND n.thread_root_id IS NOT NULL)) AND n.person_id = w.person_id AND n.read_at IS NULL AND n.held_at IS NULL AND n.kind = ANY ($3::text[]) AND n.created_at > w.since
           ORDER BY n.created_at DESC
           LIMIT $4) x`,
     [personIds, candidates.map((c) => sinceOf(c, now)), [...KINDS], ITEMS_PER_PERSON],

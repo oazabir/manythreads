@@ -32,3 +32,17 @@ describe('previewOf', () => {
     expect([...previewOf('😀'.repeat(300))]).toHaveLength(140);
   });
 });
+
+describe('the approval setting (P42-01)', () => {
+  it('a document saved before it existed follows the person\'s other alert choices: browser alerts only for someone who already allowed some', () => {
+    expect(normalizePrefs({ mention: { inApp: true, browser: false }, reply: { inApp: true, browser: false }, dm: { inApp: true, browser: false }, mutedChannels: [] }).approval).toEqual({ inApp: true, browser: false });
+    expect(normalizePrefs({ mention: { inApp: true, browser: true }, reply: { inApp: true, browser: false }, dm: { inApp: true, browser: false }, mutedChannels: [] }).approval).toEqual({ inApp: true, browser: true });
+    expect(normalizePrefs(null).approval).toEqual({ inApp: true, browser: true });
+  });
+
+  it('a muted channel does not silence a question; the person\'s own switch does', () => {
+    const base = normalizePrefs({ mutedChannels: ['01a2365c-e9ed-731a-bb76-92b907363791'] });
+    expect(wantsInApp(base, 'approval', '01a2365c-e9ed-731a-bb76-92b907363791')).toBe(true);
+    expect(wantsInApp({ ...base, approval: { inApp: false, browser: false } }, 'approval', 'x')).toBe(false);
+  });
+});

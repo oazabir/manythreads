@@ -37,6 +37,8 @@ export function effectiveLevel(own: NotificationLevel | null | undefined, channe
 export function levelAllows(level: NotificationLevel, kind: NotificationKind): boolean {
   // A reminder is something the person asked for themself, so no channel level silences it.
   if (kind === 'reminder' || kind === 'meeting_actions' || kind === 'meeting_soon' || kind === 'appointment_soon' || kind === 'appointment_invite') return true;
+  // a question a bot waits on is for whoever may decide it, in any channel at any level (a muted channel's question still blocks the work)
+  if (kind === 'approval') return true;
   if (level === 'nothing') return false;
   if (level === 'all') return true;
   // An invitation to a call names the person, like a mention: "mentions" lets it through, "nothing" silences it (it is about that channel).

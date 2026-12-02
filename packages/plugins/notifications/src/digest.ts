@@ -7,7 +7,7 @@ import { DIGEST_EXCERPT_MAX, DIGEST_MAX_ITEMS, DIGEST_UNPRINTABLE } from '@manyt
 /** One unread notification, as the digest needs it. */
 export interface DigestItem {
   notificationId: string;
-  kind: 'mention' | 'reply' | 'dm';
+  kind: 'mention' | 'reply' | 'dm' | 'approval';
   actorName: string;
   /** One line of the message's text as it is NOW (read when the digest is made, so an edit shows), plain text. */
   preview: string;
@@ -29,7 +29,8 @@ export function oneLine(text: string, max: number): string {
 /** The excerpt of a message in the mail: at most 140 characters, one line, no control characters. The mail template escapes it again for HTML. */
 export const excerptOf = (preview: string): string => oneLine(preview, DIGEST_EXCERPT_MAX) || 'New message';
 
-const KIND_RANK: Record<DigestItem['kind'], number> = { mention: 0, dm: 1, reply: 2 };
+// a question a bot waits on comes first: it blocks work
+const KIND_RANK: Record<DigestItem['kind'], number> = { approval: -1, mention: 0, dm: 1, reply: 2 };
 
 /** The place an item is shown under: `#name` for a channel, otherwise "Direct message". */
 export const placeOf = (item: Pick<DigestItem, 'channelKind' | 'channelName'>): string =>
@@ -47,7 +48,7 @@ export interface DigestPlan {
 }
 
 /**
- * Chooses at most `max` items: mentions first, then direct messages, then thread replies, the newest first within each kind. The chosen items are then
+ * Chooses at most `max` items: waiting questions first, then mentions, then direct messages, then thread replies, the newest first within each kind. The chosen items are then
  * grouped by channel or conversation, so a person reads each place once.
  */
 export function planDigest(items: readonly DigestItem[], max: number = DIGEST_MAX_ITEMS): DigestPlan {
