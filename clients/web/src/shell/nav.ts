@@ -29,6 +29,20 @@ export const CORE_NAV: NavContribution[] = [
 ].map((c) => NavContribution.parse(c));
 
 /**
+ * The entries kept under a "More" row until a person pins them out (P42-08): the pages a team lead opens now and then. The rest stay where they are. (Drafts is not here: it shows only
+ * while there is a draft.)
+ */
+export const MORE_NAV: readonly string[] = ['org', 'jobs', 'deliveries'];
+
+/** The entries the main list draws now: everything but the "More" entries a person has not pinned, and Drafts while there is none (or the page is open). */
+export function mainNav(items: readonly NavContribution[], pinned: readonly string[], opts: { drafts: number; path: string }): NavContribution[] {
+  return items.filter((i) => (MORE_NAV.includes(i.id) ? pinned.includes(i.id) : i.id === 'drafts' ? opts.drafts > 0 || /\/drafts(\/|$)/.test(opts.path) : true));
+}
+
+/** The "More" entries that are not pinned, in the contract's order. */
+export const moreNav = (items: readonly NavContribution[], pinned: readonly string[]): NavContribution[] => items.filter((i) => MORE_NAV.includes(i.id) && !pinned.includes(i.id));
+
+/**
  * What the sidebar shows this person: sorted by order; a guest keeps only the entries that allow guests; an entry with `showWhen` only while that count is
  * above 0 (no core entry uses it now; a plugin's may).
  */

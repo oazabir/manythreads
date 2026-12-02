@@ -88,10 +88,24 @@ describe('the Starred group', () => {
     const base = prefs({ starred: [uuid(1), uuid(2)] as never, sort: 'name', groupOrder: [uuid(7)] as never });
     const patch = { starAdd: [uuid(3), uuid(1)] as never, starRemove: [uuid(2)] as never, sort: 'recent' as const, groupOrder: [uuid(8), uuid(7)] as never };
     const after = applyPatch(base, patch);
-    expect(after).toEqual({ starred: [uuid(1), uuid(3)], sort: 'recent', hideIdle: false, groupOrder: [uuid(8), uuid(7)] });
+    expect(after).toEqual({ starred: [uuid(1), uuid(3)], sort: 'recent', hideIdle: false, groupOrder: [uuid(8), uuid(7)], pinnedNav: [] });
     expect(applyPatch(after, inversePatch(base, patch))).toEqual({ ...base, starred: [uuid(1), uuid(2)] });
     // stars made elsewhere in the meantime survive the undo: only this change's own stars are touched
     expect(applyPatch(prefs({ starred: [uuid(1), uuid(9)] as never }), { starRemove: [uuid(1)] as never }).starred).toEqual([uuid(9)]);
+  });
+});
+
+describe('pinning an entry out of More (P42-08)', () => {
+  it('pins and puts back as changes, and takes them back', () => {
+    const base = prefs({ pinnedNav: ['org'] as never });
+    const patch = { pinAdd: ['jobs', 'org'] as never, pinRemove: [] as never };
+    const after = applyPatch(base, patch);
+    expect(after.pinnedNav).toEqual(['org', 'jobs']);
+    expect(applyPatch(after, inversePatch(base, patch)).pinnedNav).toEqual(['org']);
+    expect(applyPatch(after, { pinRemove: ['org'] as never }).pinnedNav).toEqual(['jobs']);
+    // a pin made on another device in the meantime survives the undo
+    const other = prefs({ pinnedNav: ['org', 'deliveries'] as never });
+    expect(applyPatch(other, inversePatch(prefs(), { pinAdd: ['org'] as never })).pinnedNav).toEqual(['deliveries']);
   });
 });
 

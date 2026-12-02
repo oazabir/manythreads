@@ -2,6 +2,7 @@ import type { PluginTx } from '@manythreads/sdk';
 import {
   DEFAULT_SIDEBAR_PREFS,
   GetSidebarPrefsResponse,
+  MAX_PINNED_NAV,
   MAX_STARRED_CHANNELS,
   PutSidebarPrefsRequest,
   PutSidebarPrefsResponse,
@@ -37,8 +38,8 @@ async function requirePerson(tx: PluginTx): Promise<string> {
  */
 async function readPrefs(tx: PluginTx, personId: string, teamId: string): Promise<SidebarPrefs> {
   const row = (
-    await tx.query<{ sort: string; hide_idle: boolean; group_order: string[] }>(
-      'SELECT sort, hide_idle, group_order FROM app.sidebar_prefs WHERE person_id = $1::uuid AND team_id = $2::uuid',
+    await tx.query<{ sort: string; hide_idle: boolean; group_order: string[]; pinned_nav: string[] }>(
+      'SELECT sort, hide_idle, group_order, pinned_nav FROM app.sidebar_prefs WHERE person_id = $1::uuid AND team_id = $2::uuid',
       [personId, teamId],
     )
   ).rows[0];
@@ -55,6 +56,7 @@ async function readPrefs(tx: PluginTx, personId: string, teamId: string): Promis
     sort: row?.sort ?? DEFAULT_SIDEBAR_PREFS.sort,
     hideIdle: row?.hide_idle ?? DEFAULT_SIDEBAR_PREFS.hideIdle,
     groupOrder: order.filter((id) => known.has(id)),
+    pinnedNav: row?.pinned_nav ?? [],
   });
 }
 
@@ -144,6 +146,20 @@ export function registerSidebarRoutes(deps: Deps): void {
           const known = await existingGroupIds(tx, team.id, order);
           if (order.some((id) => !known.has(id))) throw invalid('One of those groups does not belong to this team.');
         }
+      }
+      // pins are changes, applied to what is stored (two devices cannot undo each other); a list longer than the cap is refused
+      const pinAdd = [...new Set<string>(body.pinAdd ?? [])];
+      const pinRemove = [...new Set<string>(body.pinRemove ?? [])];
+      if (pinAdd.some((id) => pinRemove.includes(id))) throw invalid('An entry cannot be pinned and put back in one change.');
+      if (pinAdd.length > 0 || pinRemove.length > 0) {
+        const have = (await readPrefs(tx, person, team.id)).pinnedNav;
+        const next = [...have.filter((id) => !pinRemove.includes(id)), ...pinAdd.filter((id) => !have.includes(id))];
+        if (next.length > MAX_PINNED_NAV) throw invalid(`You can pin at most ${MAX_PINNED_NAV} entries.`);
+        await tx.query(
+          `INSERT INTO app.sidebar_prefs (person_id, team_id, workspace_id, pinned_nav) VALUES ($1::uuid, $2::uuid, app.workspace_id(), $3::text[])
+           ON CONFLICT (person_id, team_id) DO UPDATE SET pinned_nav = $3::text[], updated_at = now()`,
+          [person, team.id, next],
+        );
       }
       if (order !== undefined || body.sort !== undefined || body.hideIdle !== undefined) {
         await tx.query(

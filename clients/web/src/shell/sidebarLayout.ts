@@ -157,6 +157,9 @@ export type PrefsPatch = {
   sort?: SidebarPrefs['sort'];
   hideIdle?: boolean;
   groupOrder?: SidebarPrefs['groupOrder'];
+  /** Entries pinned out of "More", and put back (changes, like the stars; P42-08). */
+  pinAdd?: SidebarPrefs['pinnedNav'];
+  pinRemove?: SidebarPrefs['pinnedNav'];
 };
 
 /** The view after a change (what the screen shows before the server has answered). */
@@ -169,6 +172,7 @@ export function applyPatch(prefs: SidebarPrefs, patch: PrefsPatch): SidebarPrefs
     sort: patch.sort ?? prefs.sort,
     hideIdle: patch.hideIdle ?? prefs.hideIdle,
     groupOrder: patch.groupOrder ?? prefs.groupOrder,
+    pinnedNav: [...prefs.pinnedNav.filter((id) => !(patch.pinRemove ?? []).includes(id)), ...(patch.pinAdd ?? []).filter((id) => !prefs.pinnedNav.includes(id) && !(patch.pinRemove ?? []).includes(id))],
   };
 }
 
@@ -179,6 +183,10 @@ export function inversePatch(before: SidebarPrefs, patch: PrefsPatch): PrefsPatc
   const added = (patch.starAdd ?? []).filter((id) => !before.starred.includes(id));
   if (removed.length > 0) undo.starAdd = removed;
   if (added.length > 0) undo.starRemove = added;
+  const unpinned = (patch.pinRemove ?? []).filter((id) => before.pinnedNav.includes(id));
+  const pinned = (patch.pinAdd ?? []).filter((id) => !before.pinnedNav.includes(id));
+  if (unpinned.length > 0) undo.pinAdd = unpinned;
+  if (pinned.length > 0) undo.pinRemove = pinned;
   if (patch.sort !== undefined) undo.sort = before.sort;
   if (patch.hideIdle !== undefined) undo.hideIdle = before.hideIdle;
   if (patch.groupOrder !== undefined) undo.groupOrder = before.groupOrder;

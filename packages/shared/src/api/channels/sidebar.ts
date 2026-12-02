@@ -18,6 +18,10 @@ export const MAX_SIDEBAR_GROUP_ORDER = 200;
 export const SidebarSort = z.enum(['team', 'recent', 'name']);
 export type SidebarSort = z.infer<typeof SidebarSort>;
 
+/** A sidebar entry's id as the nav contract names it (`org`, `jobs`, `deliveries`). */
+export const MAX_PINNED_NAV = 20;
+export const SidebarNavId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+
 /**
  * The saved view. `groupOrder` lists group ids (a group's id, or the team's id for channels that sit in no group, which the directory shows as
  * one group called "Channels"); a group missing from the list keeps its place after the listed ones.
@@ -27,11 +31,13 @@ export const SidebarPrefs = z.object({
   sort: SidebarSort,
   hideIdle: z.boolean(),
   groupOrder: z.array(z.uuid()).max(MAX_SIDEBAR_GROUP_ORDER),
+  /** The entries (`org`, `jobs`, `deliveries`) the person pinned out of the sidebar's "More" row (P42-08). */
+  pinnedNav: z.array(SidebarNavId).max(MAX_PINNED_NAV).default([]),
 });
 export type SidebarPrefs = z.infer<typeof SidebarPrefs>;
 
 /** What a person who never changed anything sees. */
-export const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = { starred: [], sort: 'team', hideIdle: false, groupOrder: [] };
+export const DEFAULT_SIDEBAR_PREFS: SidebarPrefs = { starred: [], sort: 'team', hideIdle: false, groupOrder: [], pinnedNav: [] };
 
 export const GetSidebarPrefsResponse = SidebarPrefs;
 export type GetSidebarPrefsResponse = z.infer<typeof GetSidebarPrefsResponse>;
@@ -49,6 +55,9 @@ export const PutSidebarPrefsRequest = z
     sort: SidebarSort.optional(),
     hideIdle: z.boolean().optional(),
     groupOrder: z.array(z.uuid()).max(MAX_SIDEBAR_GROUP_ORDER).optional(),
+    /** Entries to pin out of "More", and to put back (changes, not a whole list, like the stars). */
+    pinAdd: z.array(SidebarNavId).max(MAX_PINNED_NAV).optional(),
+    pinRemove: z.array(SidebarNavId).max(MAX_PINNED_NAV).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'nothing to change' });
 export type PutSidebarPrefsRequest = z.infer<typeof PutSidebarPrefsRequest>;

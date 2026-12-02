@@ -88,8 +88,8 @@ attachments committed to git; a bot choosing its own memory bank; run-time loadi
 client plugins; E2E encryption; plugin marketplace with payments; browser extension.
 
 ## Sidebar contract (every client, every team)
-Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Threads (30) · Approvals (35) · channel groups (40) ·
-Direct messages (45) · Bots (50) (`clients/web/src/shell/nav.ts`). The Bots header opens the team's bot roster at `/t/<team>/bots`; a row opens the bot's page
+Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · More (Org chart 23 · Jobs 26 · Deliveries 27) · Threads (30) · Drafts (32, only while a draft exists) · Approvals (35) · channel groups (40) ·
+Direct messages (45) · Projects (48) · Bots (50) (`clients/web/src/shell/nav.ts`). Org chart, Jobs and Deliveries sit under the "More" row (folded until opened; open on the page it holds) until a person pins one out of it (`sidebar_prefs.pinned_nav`, per person and team, `pinAdd`/`pinRemove` on `PUT /api/teams/:slug/sidebar-prefs`; owner, 2026-12-01). The Bots header opens the team's bot roster at `/t/<team>/bots`; a row opens the bot's page
 (`/t/:team/bots/:botSlug`, the fourteen SPEC §7.2 tabs). The roster and page read the bots plugin's
 `GET …/bots[/:botSlug]`; the definition is `bots/<slug>/BOT.md` in the team repo (read via `repo/blob`, saved as a
 proposal (`POST …/proposals` with `baseBlobSha`; P7-01, docs/plugins/proposals.md) — the team's lead and a workspace admin may "Propose and apply" an existing bot in one step (a non-lead member is offered the file instead of Save and proposes from Files); only an admin adds or removes a bot. Nobody commits `bots/`, `TEAM.md`, `skills/` or `routines/` directly: the repo writer refuses it with 403, and a bot can only propose.

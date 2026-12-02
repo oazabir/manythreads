@@ -26,7 +26,7 @@ const sorted = (...ids: string[]): string[] => [...ids].sort();
 describe('sidebar preferences (GET and PUT /api/teams/:slug/sidebar-prefs)', () => {
   it('starts with the defaults and keeps what a person saves, separately for each person', async () => {
     // the team's own order is the default: nothing changes for a person who never opened the options
-    expect(prefs(await get(nadia))).toEqual({ starred: [], sort: 'team', hideIdle: false, groupOrder: [] });
+    expect(prefs(await get(nadia))).toEqual({ starred: [], sort: 'team', hideIdle: false, groupOrder: [], pinnedNav: [] });
     const dev = await w.channelId('engineering', 'dev');
     const general = await w.channelId('engineering', 'general');
     expect(prefs(await put(nadia, { starAdd: [dev, general] })).starred).toEqual(sorted(dev, general));
@@ -34,11 +34,24 @@ describe('sidebar preferences (GET and PUT /api/teams/:slug/sidebar-prefs)', () 
     expect(prefs(await put(nadia, { sort: 'recent' })).sort).toBe('recent');
     expect(prefs(await put(nadia, { sort: 'team' })).sort).toBe('team');
     expect(prefs(await get(nadia))).toMatchObject({ starred: sorted(dev, general), sort: 'team', hideIdle: true });
-    expect(prefs(await get(rafi))).toEqual({ starred: [], sort: 'team', hideIdle: false, groupOrder: [] });
+    expect(prefs(await get(rafi))).toEqual({ starred: [], sort: 'team', hideIdle: false, groupOrder: [], pinnedNav: [] });
     expect(prefs(await put(nadia, { starRemove: [dev] })).starred).toEqual([general]);
     // removing a channel that is not starred, or starring one that already is, changes nothing and is not an error
     expect(prefs(await put(nadia, { starRemove: [dev], starAdd: [general] })).starred).toEqual([general]);
     expect(prefs(await put(nadia, { starRemove: [general] })).starred).toEqual([]);
+  });
+
+  it('pins an entry out of "More" per person, as changes, and keeps it for the next visit (P42-08)', async () => {
+    expect(prefs(await put(omar, { pinAdd: ['jobs', 'org'] })).pinnedNav.sort()).toEqual(['jobs', 'org']);
+    // two devices that pinned different entries both keep theirs; a repeat changes nothing
+    await Promise.all([put(rafi, { pinAdd: ['jobs'] }), put(rafi, { pinAdd: ['deliveries'] })].map((p) => p.then((r) => expect(r.status).toBe(200))));
+    expect(prefs(await get(rafi)).pinnedNav.sort()).toEqual(['deliveries', 'jobs']);
+    expect(prefs(await put(rafi, { pinAdd: ['jobs'] })).pinnedNav.sort()).toEqual(['deliveries', 'jobs']);
+    expect(prefs(await put(rafi, { pinRemove: ['jobs'] })).pinnedNav).toEqual(['deliveries']);
+    // it is the person's own: nobody else sees it, and a bad id or a contradiction is refused
+    expect(prefs(await get(priya)).pinnedNav).toEqual([]);
+    expect((await put(rafi, { pinAdd: ['Not An Id'] })).status).toBe(400);
+    expect((await put(rafi, { pinAdd: ['org'], pinRemove: ['org'] })).status).toBe(400);
   });
 
   it('stars are changes, not a whole list: two devices that starred different channels both keep their star', async () => {

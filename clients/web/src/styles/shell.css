@@ -293,6 +293,70 @@ a.it:hover {
   background: var(--nav-on);
 }
 
+/* an entry that can be pinned out of "More" (P42-08): its pin shows on hover or focus, and always on a touch screen */
+.it-pinnable {
+  position: relative;
+}
+
+.it-pinnable > a.it {
+  padding-right: 32px;
+}
+
+.it-pin {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.it-pin:hover {
+  color: var(--ink);
+}
+
+.it-pin:focus-visible,
+.it-pinnable:hover .it-pin {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .it-pin {
+    opacity: 1;
+  }
+}
+
+.it-pin-problem {
+  margin: 0;
+  padding: 2px 8px;
+  color: var(--alert-ink);
+  font-size: var(--fs-caption);
+}
+
+.nav-more-head {
+  align-items: center;
+}
+
+.nav-more-toggle {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+
 .it .ic {
   display: grid;
   place-items: center;
@@ -421,6 +485,10 @@ a.it:hover {
 
 .sec-fold:hover {
   color: var(--ink);
+}
+
+.nav-more-head .sec-fold {
+  margin-top: 0;
 }
 
 a.sec:hover {
