@@ -7,7 +7,7 @@ import { AskerAvatar } from './Asker';
 import { decideApproval } from './api';
 import { announceApprovalsChanged } from './live';
 import { riskClass, riskOf } from './risk';
-import { approvalLine, needsOpen } from './sentence';
+import { approvalDetail, approvalLine, needsOpen } from './sentence';
 
 /*
  * One line of the Approvals list: the asker's picture, the request as one sentence, why it waits (the coloured risk tag) and how long (the age
@@ -19,6 +19,7 @@ export function ApprovalRow({ approval: a, slug, selected, onOpen, onDecided }: 
   const [error, setError] = useState<string | null>(null);
   const pending = a.status === 'pending';
   const risk = riskOf(a);
+  const detail = approvalDetail(a);
 
   const decide = async (decision: 'approve' | 'deny'): Promise<void> => {
     if (busy) return;
@@ -42,6 +43,13 @@ export function ApprovalRow({ approval: a, slug, selected, onOpen, onDecided }: 
         <AskerAvatar approval={a} />
         <span className="trow-main">
           <span className="apr-sentence" data-testid="approval-row-sentence">{approvalLine(a)}</span>
+          {detail.text !== '' || detail.place !== '' ? (
+            <span className="apr-row-detail" data-testid="approval-row-detail">
+              {detail.text !== '' ? <span className={detail.code ? 'apr-row-detail-code' : undefined} dir="auto">{detail.text}</span> : null}
+              {detail.text !== '' && detail.place !== '' ? <span aria-hidden="true"> · </span> : null}
+              {detail.place !== '' ? <span className="apr-row-detail-place">{detail.place}</span> : null}
+            </span>
+          ) : null}
           <span className="apr-tags">
             {pending ? (
               <>

@@ -162,6 +162,11 @@ export const Approval = z.object({
   /** Where the stopped run answers, so the card can sit in that thread. */
   channelId: ChannelId.nullable(),
   threadRootId: MessageId.nullable(),
+  /** The name of the team channel it was asked in, when the caller can read that channel (null for a direct message, a conversation or a channel they cannot read). */
+  channelName: z.string().nullable().default(null),
+  /** For a pending question the caller may not decide: up to four names of the people who may, in alphabetical order, and how many there are in all (P42-04). Empty otherwise. */
+  waitingFor: z.array(z.string()).max(4).default([]),
+  waitingForTotal: z.number().int().nonnegative().default(0),
   approvers: ApprovalApprovers,
   /** Whether the caller may approve or deny it now, and if not, why. */
   canDecide: z.boolean(),

@@ -16,9 +16,28 @@ import { callOverdue } from './state';
  * Approve and Deny. The person who asked sees a plain sentence instead of the buttons: they cannot decide their own request.
  */
 
-/** Who decides, in words: the named role tags and people (by name when `nameOf` knows them), or the team's leads. */
-export function approversLabel(approvers: Approval['approvers'], nameOf: (personId: string) => string | undefined = () => undefined): string {
-  const parts = [...approvers.roles, ...approvers.people.map((id) => nameOf(id) ?? 'a named person')];
+/** A role tag as a person reads it: `role:on-call` is "on-call". */
+export const roleWords = (role: string): string => role.replace(/^role:/, '');
+
+/** "Nadia, Omar and 2 others": the names the server gives (up to four), then the rest counted. */
+export function namesLabel(names: readonly string[], total: number): string {
+  const rest = Math.max(0, total - names.length);
+  if (names.length === 0) return '';
+  const head = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  return rest > 0 ? `${names.join(', ')} and ${rest} ${rest === 1 ? 'other' : 'others'}` : head;
+}
+
+/**
+ * Who decides, in words. The people who may decide come first, by name, with the role in brackets ("Nadia or Omar (on-call)"); when the server gave no names (an older
+ * server, or the caller cannot read them) the roles and people the scope names are given as words, never as stored tags ("on-call", not "role:on-call"), or the team's leads.
+ */
+export function approversLabel(approvers: Approval['approvers'], nameOf: (personId: string) => string | undefined = () => undefined, waiting?: { names: readonly string[]; total: number }): string {
+  const roles = approvers.roles.map(roleWords);
+  if (waiting?.names && waiting.names.length > 0) {
+    const who = namesLabel(waiting.names, waiting.total);
+    return roles.length > 0 ? `${who} (${roles.join(', ')})` : who;
+  }
+  const parts = [...roles, ...approvers.people.map((id) => nameOf(id) ?? 'a named person')];
   if (approvers.leads) parts.push('the team’s leads');
   return parts.join(', ');
 }
@@ -213,7 +232,14 @@ export function ApprovalCard({
         {share ? ` · ${shareKind(approval.tool)}` : null}
       </p>
       {/* a bot's own question is already the sentence above ("Engineer asks: <the question>"): the raw summary would say it a second time */}
-      {agent && approval.tool === ASK_TOOL ? null : <p className="apr-raw" data-testid="approval-summary">{approval.summary}</p>}
+      {/* the tool's own name (`pages.write · pages/x.md`) is the platform's wording, not the person's: it is kept, under Details, for whoever needs it */}
+      {agent && approval.tool === ASK_TOOL ? null : (
+        <details className="apr-details" data-testid="approval-details">
+          <summary>Details</summary>
+          <p className="apr-raw" data-testid="approval-summary">{approval.summary}</p>
+          <p className="apr-tool"><span>Tool</span> <code data-testid="approval-tool">{approval.tool}</code></p>
+        </details>
+      )}
       {share ? <ShareApprovalPreview approval={approval} /> : agent ? <AgentPreview approval={approval} full={full} /> : <Preview preview={shown as Approval['argsPreview']} />}
       <FullCall approval={approval} full={full} opening={opening} openFull={openFull} fullError={fullError} />
 
@@ -235,7 +261,7 @@ export function ApprovalCard({
           <p className="apr-blocked" data-testid="approval-blocked" data-reason={approval.blockReason ?? ''}>
             {approval.blockReason === 'requester'
               ? 'You asked for this, so someone else has to decide it.'
-              : `Waiting for ${approversLabel(approval.approvers, (id) => people.byPerson(id)?.name)}.`}
+              : `Waiting for ${approversLabel(approval.approvers, (id) => people.byPerson(id)?.name, { names: approval.waitingFor ?? [], total: approval.waitingForTotal ?? 0 })}.`}
           </p>
         )
       ) : (

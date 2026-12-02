@@ -261,6 +261,36 @@
   -webkit-line-clamp: 2;
 }
 
+.apr-row-detail {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apr-row-detail-code {
+  font-family: var(--mono);
+}
+
+.apr-details {
+  margin: 4px 0;
+  color: var(--faint);
+  font-size: var(--fs-caption);
+}
+
+.apr-details > summary {
+  cursor: pointer;
+}
+
+.apr-tool {
+  margin: 4px 0 0;
+  color: var(--mute);
+}
+
 .apr-tags {
   display: flex;
   align-items: center;

@@ -63,7 +63,7 @@ function Strip({ approval, slug, rootId, onDecided }: { approval: Approval; slug
       ) : null}
       {!answered && !approval.canDecide ? (
         <p className="apr-blocked" data-testid="tv-question-blocked" data-reason={approval.blockReason ?? ''}>
-          {approval.blockReason === 'requester' ? 'You asked for this, so someone else has to decide it.' : `Waiting for ${approversLabel(approval.approvers, (id) => people.byPerson(id)?.name)} to answer.`}
+          {approval.blockReason === 'requester' ? 'You asked for this, so someone else has to decide it.' : `Waiting for ${approversLabel(approval.approvers, (id) => people.byPerson(id)?.name, { names: approval.waitingFor ?? [], total: approval.waitingForTotal ?? 0 })} to answer.`}
         </p>
       ) : null}
       {error ? <p className="apr-error" role="alert" data-testid="tv-question-error">{error}</p> : null}

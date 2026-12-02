@@ -48,6 +48,43 @@ const PHRASES: Record<string, Phrase> = {
   'jira.create_issue': (p) => (pick(p, ['title', 'summary']) ? `open the Jira issue “${pick(p, ['title', 'summary'])}”` : 'open a Jira issue'),
   'jira.comment': (p) => (pick(p, ['issue', 'key']) ? `comment on Jira issue ${pick(p, ['issue', 'key'])}` : 'comment on a Jira issue'),
   'ssh.exec': (p) => (pick(p, ['host', 'server']) ? `run a command on ${pick(p, ['host', 'server'])}` : 'run a command on a server'),
+  'ssh.run': (p) => (pick(p, ['host', 'server']) ? `run a command on ${pick(p, ['host', 'server'])}` : 'run a command on a server'),
+  'kubernetes.get': (p) => (pick(p, ['resource', 'kind', 'name']) ? `read ${pick(p, ['resource', 'kind', 'name'])} from the cluster` : 'read from the cluster'),
+  'email.read': () => 'read the mailbox',
+  'files.read': (p) => (pick(p, ['path']) ? `read the file ${pick(p, ['path'])}` : 'read a file'),
+  'files.search': () => 'search the files',
+  'messages.post': (p) => (pick(p, ['body', 'text']) ? `post “${pick(p, ['body', 'text'])}”` : 'post a message'),
+  'messages.update': () => 'edit a message',
+  'messages.search': () => 'search the messages',
+  'answer.post': () => 'post an answer',
+  'memory.write': () => 'save something to the team’s memory',
+  'memory.retain': () => 'save something to the team’s memory',
+  'memory.recall': () => 'look something up in the team’s memory',
+  'knowledge.search': () => 'search the team’s knowledge',
+  'proposals.propose': (p) => (pick(p, ['path']) ? `propose a change to ${pick(p, ['path'])}` : 'propose a change to a file'),
+  'meetings.write_notes': () => 'write the notes of a meeting',
+  'meetings.read': () => 'read a meeting',
+  'meetings.search': () => 'search the meetings',
+  'boards.ensure': () => 'set up a board',
+  'inbox.drop': () => 'drop an item into the inbox',
+  'inbox.read': () => 'read the inbox',
+  'surface.render': () => 'show a card',
+  'surface.update': () => 'update a card',
+  'surface.event': () => 'send an event to a card',
+  'tasks.create': (p) => (pick(p, ['title']) ? `create the card “${pick(p, ['title'])}”` : 'create a card'),
+  'tasks.claim': () => 'take a card',
+  'tasks.complete': () => 'mark a card done',
+  'tasks.handoff': () => 'hand a card to another bot',
+  'tasks.release': () => 'give a card back',
+  'tasks.read': () => 'read a card',
+  'tasks.describe': () => 'change the description of a card',
+  'tasks.todo': () => 'change the to-do list of a card',
+  'tasks.private_note': () => 'write a private note on a card',
+  'tasks.deploy': () => 'deploy a change',
+  'tasks.pull_request': (p) => (pick(p, ['title']) ? `open the pull request “${pick(p, ['title'])}”` : 'open a pull request'),
+  'tasks.test_site': () => 'use the test site',
+  'tasks.test_site_lease': () => 'take the test site',
+  'tasks.commit_identity': () => 'commit as the bot',
   'llm.call': () => 'send a message to the model',
   'agent.command': () => 'run a command',
 };
@@ -61,7 +98,27 @@ export function approvalAction(a: Pick<Approval, 'tool' | 'summary' | 'argsPrevi
   // the server's summary is "tool · what it is about": keep the "what" when there is one
   const summary = typeof a.summary === 'string' ? a.summary : '';
   const hint = summary.includes(' · ') ? summary.slice(summary.indexOf(' · ') + 3).trim() : pick(a.argsPreview, ['to', 'path', 'name', 'title', 'subject', 'query']);
-  return hint ? `use ${a.tool} (${hint})` : `use ${a.tool}`;
+  // a tool the table does not know is said in words: "jira.sync_board" reads "use the jira sync board tool"; the dotted name is under Details
+  const words = `the ${a.tool.replace(/[._]+/g, ' ')} tool`;
+  return hint ? `use ${words} (${hint})` : `use ${words}`;
+}
+
+const firstLineOf = (v: unknown): string => {
+  if (typeof v !== 'string') return '';
+  const line = v.split('\n').find((l) => l.trim() !== '') ?? '';
+  const clean = line.trim().replace(/\s+/g, ' ');
+  return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean;
+};
+
+/**
+ * The second line of a list row: what tells two requests of the same kind apart without opening either. A command shows its first line; a question its first line of details; and
+ * every request says the team channel it was asked in. (The page, file or recipient and the asker are in the sentence above.)
+ */
+export function approvalDetail(a: Pick<Approval, 'tool' | 'argsPreview' | 'channelName'>): { text: string; code: boolean; place: string } {
+  const p = (typeof a.argsPreview === 'object' && a.argsPreview !== null ? a.argsPreview : {}) as Record<string, unknown>;
+  const command = a.tool === COMMAND_TOOL ? firstLineOf(p['command']) : '';
+  const text = command !== '' ? command : a.tool === ASK_TOOL ? firstLineOf(p['details']) : '';
+  return { text, code: command !== '', place: a.channelName ? `#${a.channelName}` : '' };
 }
 
 /** The question of a bot's own ask, whole: the stored preview holds all of it (the summary is the list's one clipped line). */

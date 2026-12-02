@@ -30,20 +30,23 @@ import {
 } from '@manythreads/shared';
 import { conflict, forbidden, json, notFound, requireTeam, route } from '@manythreads/sdk';
 import { factsOf, pushChanged } from './notify.ts';
-import { APPROVAL_SELECT, OWN_TEXT_TOOLS, blockReasonsOf, toApproval, type ApprovalRow } from './rows.ts';
+import { APPROVAL_SELECT, OWN_TEXT_TOOLS, blockReasonsOf, toApproval, waitingForOf, type ApprovalRow } from './rows.ts';
 import { RESUME_QUEUE } from './resume.ts';
 
 /** The approval of this team, as the caller sees it; 404 for one of another team (or one they cannot see), so an id reveals nothing. */
 async function approvalOf(tx: PluginTx, teamId: string, approvalId: string) {
   const row = (await tx.query<ApprovalRow>(`${APPROVAL_SELECT} WHERE a.id = $1::uuid AND a.team_id = $2::uuid`, [approvalId, teamId])).rows[0];
   if (!row) throw notFound('No such approval');
-  return toApproval(row, (await blockReasonsOf(tx, [row.id])).get(row.id));
+  const reason = (await blockReasonsOf(tx, [row.id])).get(row.id);
+  return toApproval(row, reason, reason ? (await waitingForOf(tx, [row.id])).get(row.id) : undefined);
 }
 
 /** Rows to the shared shape, with the caller's may-I-decide answer for the whole list computed once. */
 async function approvalsOf(tx: PluginTx, rows: readonly ApprovalRow[]) {
   const reasons = await blockReasonsOf(tx, rows.map((r) => r.id));
-  return rows.map((r) => toApproval(r, reasons.get(r.id)));
+  // the names of who may decide are read only for the ones the caller may not decide: those are the rows that say who they wait for
+  const waiting = await waitingForOf(tx, rows.filter((r) => r.status === 'pending' && reasons.get(r.id)).map((r) => r.id));
+  return rows.map((r) => toApproval(r, reasons.get(r.id), waiting.get(r.id)));
 }
 
 export function registerRoutes(ctx: PluginContext): void {

@@ -30,6 +30,8 @@ export interface ApprovalRow extends Record<string, unknown> {
   decision_at: Date | null;
   decider_id: string | null;
   decider_name: string | null;
+  /** The channel's name when it is a team channel the caller can read (the join goes through the channels' own row rule); null otherwise. */
+  channel_name: string | null;
 }
 
 /**
@@ -40,9 +42,11 @@ export const APPROVAL_SELECT = `
   SELECT a.id, a.workspace_id, a.team_id, a.source, a.status, a.outcome, a.outcome_detail, a.tool, a.summary, a.args_preview, a.args_truncated, a.expires_at, a.started_at, a.approver_scope,
          a.requester_id, a.requester_name,
          a.bot_id, b.slug AS bot_slug, b.name AS bot_name, a.channel_id, a.thread_root_id, a.created_at,
-         d.decision, d.note AS decision_note, d.decided_at AS decision_at, d.decider_id, d.decider_name
+         d.decision, d.note AS decision_note, d.decided_at AS decision_at, d.decider_id, d.decider_name,
+         CASE WHEN ch.kind = 'channel' THEN ch.name END AS channel_name
     FROM app.approvals a
     LEFT JOIN app.bots b ON b.id = a.bot_id
+    LEFT JOIN app.channels ch ON ch.id = a.channel_id
     LEFT JOIN app.approval_decisions d ON d.approval_id = a.id`;
 
 /** For each id: null when the caller may decide it now, else why not (`app.approvals_block_reasons`, set-wise: one pass for the whole list). */
@@ -50,6 +54,13 @@ export async function blockReasonsOf(tx: PluginTx, ids: readonly string[]): Prom
   if (ids.length === 0) return new Map();
   const res = await tx.query<{ o_id: string; o_reason: string | null }>('SELECT o_id, o_reason FROM app.approvals_block_reasons($1::uuid[])', [[...ids]]);
   return new Map(res.rows.map((r) => [r.o_id, r.o_reason]));
+}
+
+/** For each pending id: up to four names of the people who may decide it, and how many in all (`app.approvals_waiting_for`, one pass for the whole list). */
+export async function waitingForOf(tx: PluginTx, ids: readonly string[]): Promise<Map<string, { names: string[]; total: number }>> {
+  if (ids.length === 0) return new Map();
+  const res = await tx.query<{ o_id: string; o_names: string[]; o_total: number }>('SELECT o_id, o_names, o_total FROM app.approvals_waiting_for($1::uuid[])', [[...ids]]);
+  return new Map(res.rows.map((r) => [r.o_id, { names: r.o_names, total: r.o_total }]));
 }
 
 /**
@@ -74,7 +85,7 @@ export function leanPreview(tool: string, preview: Record<string, unknown>, trun
 }
 
 /** The one place an `approvals` row becomes the shared `Approval`; `blockReason` is what `blockReasonsOf` said for it (undefined: not visible). */
-export function toApproval(r: ApprovalRow, blockReason: string | null | undefined): Approval {
+export function toApproval(r: ApprovalRow, blockReason: string | null | undefined, waiting?: { names: string[]; total: number }): Approval {
   const pending = r.status === 'pending';
   const block = blockReason === 'requester' || blockReason === 'not_approver' ? blockReason : null;
   const lean = leanPreview(r.tool, r.args_preview, r.args_truncated);
@@ -99,6 +110,9 @@ export function toApproval(r: ApprovalRow, blockReason: string | null | undefine
     requesterName: r.requester_name,
     channelId: r.channel_id,
     threadRootId: r.thread_root_id,
+    channelName: r.channel_name ?? null,
+    waitingFor: pending && blockReason !== null && blockReason !== undefined ? (waiting?.names ?? []) : [],
+    waitingForTotal: pending && blockReason !== null && blockReason !== undefined ? (waiting?.total ?? 0) : 0,
     approvers: ApprovalApprovers.parse(r.approver_scope),
     canDecide: pending && blockReason === null,
     blockReason: pending ? block : null,

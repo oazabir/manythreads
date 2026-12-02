@@ -78,6 +78,11 @@ test("a waiting row shows the asker's picture, one sentence and a risk tag", asy
     // the picture of the person who asked (initials here: the seeded personas have no photo) is the first thing in the row
     await expect(row.locator('.av').first()).toBeVisible();
     await expect(row.getByTestId('approval-row-sentence')).toContainText('Nadia asked');
+    // a second line says where it was asked, and no stored tag or dotted tool name is on the row (P42-04)
+    await expect(row.getByTestId('approval-row-detail')).toHaveCount(0); // asked outside a channel: nothing to add
+    const inChannel = page.locator(`[data-testid="approval-row"][data-approval="${inThread.id}"]`);
+    await expect(inChannel.getByTestId('approval-row-detail')).toHaveText('#dev');
+    await expect(row).not.toContainText(/role:|pages\.write/);
     // a tool flagged needs-approval is amber and says so in words
     await expect(row.getByTestId('approval-row-risk')).toHaveText('Needs approval');
     await expect(row.getByTestId('approval-row-risk')).toHaveClass(/warn/);
@@ -126,7 +131,7 @@ test('the person who asked cannot approve their own, even in the thread; someone
   // Priya is on the team but not an approver: she sees who may decide
   const priya = await openOn(browser, playwright, stack, 'priya', `/t/engineering/approvals?approval=${approve.id}`);
   try {
-    await expect(card(priya.page, approve.id).getByTestId('approval-blocked')).toHaveText('Waiting for role:on-call.');
+    await expect(card(priya.page, approve.id).getByTestId('approval-blocked')).toHaveText('Waiting for Rafi (on-call).');
     await expect(card(priya.page, approve.id).getByTestId('approval-blocked')).toHaveAttribute('data-reason', 'not_approver');
     await expect(card(priya.page, approve.id).getByTestId('approval-approve')).toHaveCount(0);
   } finally {
@@ -149,6 +154,11 @@ test('approving runs the stopped call once, as the bot, and the card says what h
   const { page, context } = await openOn(browser, playwright, stack, 'rafi', `/t/engineering/approvals?approval=${approve.id}`);
   try {
     const c = card(page, approve.id);
+    // the tool's own name is the platform's wording: it is under Details, which is closed until someone opens it (P42-04)
+    await expect(c.getByTestId('approval-details')).not.toHaveAttribute('open', '');
+    await expect(c.getByTestId('approval-sentence')).not.toContainText('pages.write');
+    await c.getByTestId('approval-details').locator('summary').click();
+    await expect(c.getByTestId('approval-tool')).toHaveText('pages.write');
     await expect(c.getByTestId('approval-summary')).toHaveText('pages.write · pages/e2e-approved.md');
     await expect(c.getByTestId('approval-requester')).toHaveText('Nadia');
     await expect(c.getByTestId('approval-preview')).toContainText('pages/e2e-approved.md');

@@ -271,6 +271,19 @@ describe('who may decide', () => {
     expect(asRafi).not.toHaveProperty('resume');
   });
 
+  it('says who a question waits for, by name, to the people who cannot decide it, and the channel it was asked in (P42-04)', async () => {
+    const asOmar = (await list(omar)).items.find((a) => a.id === pending)!;
+    // the tag holder is named; nobody else (the requester, the lead who does not hold the tag) is
+    expect(asOmar.waitingFor).toEqual(['Rafi']);
+    expect(asOmar.waitingForTotal).toBe(1);
+    expect(asOmar.channelName).toEqual(expect.any(String));
+    expect(asOmar.channelName).not.toBe('');
+    // the person who may decide it has no one to wait for
+    const asRafi = (await list(rafi)).items.find((a) => a.id === pending)!;
+    expect(asRafi.waitingFor).toEqual([]);
+    expect(asRafi.waitingForTotal).toBe(0);
+  });
+
   it('the requester gets 403 on approve and on deny, a non-approver gets 403, and nothing changes', async () => {
     for (const who of [nadia, omar, priya]) {
       for (const verb of ['approve', 'deny'] as const) {
