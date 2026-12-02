@@ -305,3 +305,26 @@ export function mayTagResolves(tag: string, people: readonly OrgPerson[], bots: 
   const role = tag.startsWith('role:') ? tag : `role:${tag}`;
   return people.some((p) => p.tags.includes(role));
 }
+
+/** Whose cards the board shows (P42-10): everyone's, the reader's own, or the ones nobody holds. Kept in the address as `?who=mine|none`. */
+export type BoardWho = 'all' | 'mine' | 'none';
+export const BOARD_WHO: readonly BoardWho[] = ['all', 'mine', 'none'];
+export const boardWho = (raw: string | null): BoardWho => (raw === 'mine' || raw === 'none' ? raw : 'all');
+
+/** A card passes the bar: its title holds every word typed (any case), and its owner is the one chosen. `me` is the reader's actor id (unknown: "Mine" shows nothing). */
+export function cardPasses(card: Pick<Task, 'title' | 'ownerId'>, text: string, who: BoardWho, me: string | null): boolean {
+  if (who === 'mine' && (me === null || card.ownerId !== me)) return false;
+  if (who === 'none' && card.ownerId !== null) return false;
+  const words = text.toLowerCase().split(/\s+/).filter((w) => w !== '');
+  const title = card.title.toLowerCase();
+  return words.every((w) => title.includes(w));
+}
+
+/** The Done column shows its newest cards, and the rest after "Show older": at most this many. */
+export const DONE_SHOWN = 10;
+
+/** The cards a column draws: a Done column holds back everything past the newest ten until asked (a bar that filters shows all matches). */
+export function shownCards<T>(state: TaskState, cards: readonly T[], opts: { older: boolean; filtering: boolean }): { shown: T[]; hidden: number } {
+  if (state !== 'done' || opts.older || opts.filtering || cards.length <= DONE_SHOWN) return { shown: [...cards], hidden: 0 };
+  return { shown: cards.slice(0, DONE_SHOWN), hidden: cards.length - DONE_SHOWN };
+}

@@ -5,7 +5,8 @@ import { useQuery } from '../../app/useQuery';
 import { isApiError } from '../../api/client';
 import { Alert } from '../../components/ui';
 import { SkeletonRows } from '../../components/Skeleton';
-import { STATE_LABEL, boardFilter, boardLabel, branchFor, cardRequest, columnMovedText, columnOf, emptyCard, moveProblem, noPlacement, ownerLabel, placeCards, refusalText, reorder, type CardDraft, type LoadedColumn, type Placement } from './board';
+import { BOARD_WHO, STATE_LABEL, boardFilter, boardLabel, boardWho, branchFor, cardPasses, cardRequest, columnMovedText, columnOf, emptyCard, moveProblem, noPlacement, ownerLabel, placeCards, refusalText, reorder, shownCards, type BoardWho, type CardDraft, type LoadedColumn, type Placement } from './board';
+import { usePeople } from '../../channels/hooks';
 import { addColumn, createBoard, createTask, deleteColumn, fetchColumnTasks, fetchPlaces, moveTask, renameColumn, reorderColumns } from './api';
 import { useCardActivity } from './activity';
 import { AddColumn } from './AddColumn';
@@ -91,7 +92,30 @@ export function BoardView({ slug, boards, canManage, onBoardsChanged }: Props) {
   const savedOrder = board?.columns.map((c) => c.id).join() ?? '';
   useEffect(() => setOrder(null), [savedOrder, board?.id]);
 
-  const columns = shownBoard && q.status === 'ok' ? placeCards(shownBoard, q.data.loaded, q.data.placement) : [];
+  // the bar above the board (P42-10): words of a title and whose cards; both live in the address, so a copied link shows the same view
+  const text = params.get('q') ?? '';
+  const who = boardWho(params.get('who'));
+  const me = usePeople().me?.actorId ?? null;
+  const filtering = text.trim() !== '' || who !== 'all';
+  const [older, setOlder] = useState<ReadonlySet<string>>(new Set());
+  const setBar = (patch: { q?: string; who?: BoardWho }): void => {
+    const next = new URLSearchParams(params);
+    if (patch.q !== undefined) {
+      if (patch.q === '') next.delete('q');
+      else next.set('q', patch.q);
+    }
+    if (patch.who !== undefined) {
+      if (patch.who === 'all') next.delete('who');
+      else next.set('who', patch.who);
+    }
+    setParams(next, { replace: true });
+  };
+  const placed = shownBoard && q.status === 'ok' ? placeCards(shownBoard, q.data.loaded, q.data.placement) : [];
+  const columns = placed.map((c) => {
+    if (!filtering) return c;
+    const cards = c.cards.filter((t) => cardPasses(t, text, who, me));
+    return { ...c, cards, total: cards.length };
+  });
   const places = q.status === 'ok' ? q.data.placement.places : noPlacement.places;
   const allCards = columns.flatMap((c) => c.cards);
   const current = allCards.find((c) => c.id === selectedCard) ?? null;
@@ -276,6 +300,28 @@ export function BoardView({ slug, boards, canManage, onBoardsChanged }: Props) {
           </div>
         </div>
 
+        <div className="bd-bar" role="search" data-testid="board-bar">
+          <input
+            type="search"
+            className="bd-bar-search"
+            value={text}
+            placeholder="Search card titles"
+            aria-label="Search card titles"
+            autoComplete="off"
+            enterKeyHint="search"
+            data-testid="board-search"
+            onChange={(e) => setBar({ q: e.target.value })}
+          />
+          <div className="bd-bar-who" role="group" aria-label="Whose cards">
+            {BOARD_WHO.map((w) => (
+              <button key={w} type="button" aria-pressed={who === w} data-testid={`board-who-${w}`} onClick={() => setBar({ who: w })}>
+                {w === 'all' ? 'Everyone' : w === 'mine' ? 'Mine' : 'No owner'}
+              </button>
+            ))}
+          </div>
+          {filtering ? <button type="button" className="link-btn" data-testid="board-bar-clear" onClick={() => setBar({ q: '', who: 'all' })}>Clear</button> : null}
+        </div>
+
         {newBoard ? (
           <div className="bd-new-board">
             <input
@@ -365,7 +411,10 @@ export function BoardView({ slug, boards, canManage, onBoardsChanged }: Props) {
           </div>
         ) : (
           <div className="bd-cols" data-landmark="board">
-            {columns.map(({ column, cards, total }, index) => (
+            {columns.map(({ column, cards, total }, index) => {
+              // Done keeps its newest ten on the board; the rest wait behind "Show older" (P42-10)
+              const shown = shownCards(column.state, cards, { older: older.has(column.id), filtering });
+              return (
               <section
                 key={column.id}
                 className={`bd-col ${over === column.id ? 'over' : ''}`}
@@ -411,9 +460,9 @@ export function BoardView({ slug, boards, canManage, onBoardsChanged }: Props) {
                   }}
                   onGripDragEnd={() => setColDrag(null)}
                 />
-                {total > cards.length ? <p className="bd-muted">Newest {cards.length} shown.</p> : null}
-                {cards.length === 0 ? <p className="bd-col-empty">Nothing here.</p> : null}
-                {cards.map((card) => (
+                {!filtering && total > cards.length ? <p className="bd-muted">Newest {cards.length} shown.</p> : null}
+                {cards.length === 0 ? <p className="bd-col-empty">{filtering ? 'No cards match.' : 'Nothing here.'}</p> : null}
+                {shown.shown.map((card) => (
                   <article
                     key={card.id}
                     className={`bd-card ${selectedCard === card.id ? 'on' : ''} ${drag?.id === card.id ? 'drag' : ''}`}
@@ -462,8 +511,14 @@ export function BoardView({ slug, boards, canManage, onBoardsChanged }: Props) {
                     ) : null}
                   </article>
                 ))}
+                {shown.hidden > 0 ? (
+                  <button type="button" className="btn s bd-older" data-testid="show-older" onClick={() => setOlder((s) => new Set([...s, column.id]))}>
+                    Show older ({shown.hidden})
+                  </button>
+                ) : null}
               </section>
-            ))}
+              );
+            })}
             {canManage ? <AddColumn full={board.columns.length >= MAX_BOARD_COLUMNS} onAdd={(name, state) => editColumns(() => addColumn(slug, board.id, { name, state })).then(() => undefined)} /> : null}
           </div>
         )}

@@ -104,6 +104,52 @@ test('claiming a card starts it, a move follows the rules, and the history says 
   }
 });
 
+test('the bar above the board: search a title, Mine and No owner, kept in the address and after a reload (P42-10)', async ({ browser }) => {
+  const { page, context } = await openAs(browser, 'nadia', `/t/engineering/boards?board=${boardId}`);
+  try {
+    await expect(page.getByTestId('board-column')).toHaveCount(5);
+    // Nadia claimed the content card in the test before: it is hers, the code card is nobody's
+    await page.getByTestId('board-who-mine').click();
+    await expect(page).toHaveURL(/who=mine/);
+    await expect(page.getByTestId('board-card')).toHaveCount(1);
+    await expect(cardIn(page, 'verify', contentId)).toBeVisible();
+    await page.reload();
+    await expect(page.getByTestId('board-who-mine')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('board-card')).toHaveCount(1);
+    await page.getByTestId('board-who-none').click();
+    await expect(page.getByTestId('board-card').filter({ hasText: codeTitle })).toBeVisible();
+    await expect(page.getByTestId('board-card').filter({ hasText: contentTitle })).toHaveCount(0);
+    // a title search narrows the same way, and "Clear" puts the whole board back
+    await page.getByTestId('board-who-all').click();
+    await page.getByTestId('board-search').fill('redirect');
+    await expect(page).toHaveURL(/q=redirect/);
+    await expect(page.getByTestId('board-card')).toHaveCount(1);
+    await expect(page.getByTestId('board-card')).toContainText(codeTitle);
+    await page.getByTestId('board-bar-clear').click();
+    await expect(page.getByTestId('board-card')).not.toHaveCount(1);
+    await expect(page).not.toHaveURL(/q=|who=/);
+  } finally {
+    await context.close();
+  }
+});
+
+test('column names break only between words and "Add column" is read whole, at 1440 and 1024 px (P42-10)', async ({ browser }) => {
+  for (const width of [1440, 1024]) {
+    const { page, context } = await openAs(browser, 'omar', `/t/engineering/boards?board=${boardId}`, { width, height: 900 });
+    try {
+      await expect(page.getByTestId('board-column')).toHaveCount(5);
+      const broken = await page.locator('[data-testid="column-name"]').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+      expect(broken, `${width}: no name is cut inside a word`).toEqual([]);
+      const add = page.getByTestId('add-column');
+      await add.scrollIntoViewIfNeeded();
+      await expect(add).toBeInViewport({ ratio: 1 });
+      expect(await add.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${width}: the label is whole`).toBe(true);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
 test('a code card cannot reach Done without its tested commit, on the screen or at the route', async ({ browser }) => {
   const { page, context } = await openAs(browser, 'nadia', `/t/engineering/boards?board=${boardId}&card=${codeId}`);
   try {

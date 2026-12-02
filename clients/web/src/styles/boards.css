@@ -38,6 +38,64 @@
   margin-bottom: 10px;
 }
 
+.bd-addcol .btn {
+  white-space: nowrap;
+}
+
+/* the bar above the board (P42-10): search by title, and whose cards */
+.bd-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.bd-bar-search {
+  flex: 1 1 200px;
+  max-width: 320px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-caption);
+}
+
+.bd-bar-who {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.bd-bar-who button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font: inherit;
+  font-size: var(--fs-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bd-bar-who button + button {
+  border-inline-start: 1px solid var(--rule);
+}
+
+.bd-bar-who button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.bd-older {
+  align-self: flex-start;
+}
+
 .bd-toolbar-act {
   display: flex;
   gap: 8px;
@@ -88,15 +146,15 @@
 
 .bd-col-head {
   display: flex;
+  flex-wrap: wrap; /* the count drops under the name when the column is narrow, instead of squeezing the name into pieces (P42-10) */
   align-items: baseline;
   justify-content: space-between;
-  gap: 6px;
+  gap: 2px 6px;
 }
 
 .bd-col-head h3 {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 auto;
+  min-width: min-content; /* a name breaks between words only: "IN PROGRESS" is never "IN PROGRES / S" */
   margin: 0;
   font-size: var(--fs-caption);
   font-weight: 600;
@@ -827,7 +885,8 @@
 }
 
 .bd-addcol {
-  flex: 0 0 200px;
+  flex: 0 0 auto;
+  min-width: 200px; /* "Add column" is read whole and scrolls fully into view at the end of the strip (P42-10) */
   display: flex;
   flex-direction: column;
   gap: 8px;
