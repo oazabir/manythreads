@@ -4,8 +4,9 @@ import type { CustomEmoji } from '@manythreads/shared';
 import { splitCustomEmoji, useCustomEmoji } from './customEmoji';
 import { CustomEmojiImg } from './EmojiGlyph';
 import { usePeople } from './hooks';
-import { parseMarkdown, type Block, type Inline } from './markdown';
+import { parseInline, parseMarkdown, type Block, type Inline } from './markdown';
 import { isLongHash } from './displayText';
+import { MessageRef, splitMessageRefs } from './MessageRef';
 
 /** Parsed messages by their text: scrolling back over a row does not parse it again. Bounded, oldest out first. */
 const parsed = new Map<string, Block[]>();
@@ -76,8 +77,19 @@ function inline(nodes: Inline[], teamSlug: string | null, key = '', marker?: Cit
   return nodes.map((n, i) => {
     const k = `${key}${i}`;
     switch (n.t) {
-      case 'text':
-        return marker ? <span key={k} className="an-run">{withMarkers(n.v, marker, k, cited)}</span> : drawing.size === 0 ? n.v : withEmoji(n.v, k);
+      case 'text': {
+        if (marker) return <span key={k} className="an-run">{withMarkers(n.v, marker, k, cited)}</span>;
+        // a bot that names a message by its id gets a link to it, not the id (P42-05)
+        const parts = splitMessageRefs(n.v);
+        if (parts.length > 1 || parts[0] !== undefined && 'messageId' in parts[0]) {
+          return (
+            <span key={k}>
+              {parts.map((part, j) => ('messageId' in part ? <MessageRef key={`${k}.${j}`} messageId={part.messageId} /> : <span key={`${k}.${j}`}>{drawing.size === 0 ? part.text : withEmoji(part.text, `${k}.${j}`)}</span>))}
+            </span>
+          );
+        }
+        return drawing.size === 0 ? n.v : withEmoji(n.v, k);
+      }
       case 'br':
         return <br key={k} />;
       case 'code':
@@ -112,6 +124,23 @@ function inline(nodes: Inline[], teamSlug: string | null, key = '', marker?: Cit
           <span key={k} className="chref">{`#${n.name}`}</span>
         );
     }
+  });
+}
+
+/**
+ * One line of text with its links, code and emphasis drawn (a to-do item, P42-05): no headings, lists or blocks. `links: false` leaves a link as its words, for text that already sits
+ * inside a link of its own (a to-do item that opens its card).
+ */
+export const InlineText = memo(function InlineText({ text, teamSlug = null, links = true }: { text: string; teamSlug?: string | null; links?: boolean }) {
+  const nodes = parseInline(text.replace(/\s*\n\s*/g, ' ').trim());
+  return <>{inline(links ? nodes : unlink(nodes), teamSlug)}</>;
+});
+
+function unlink(nodes: Inline[]): Inline[] {
+  return nodes.flatMap((n): Inline[] => {
+    if (n.t === 'link') return unlink(n.c);
+    if (n.t === 'strong' || n.t === 'em' || n.t === 'del') return [{ ...n, c: unlink(n.c) }];
+    return [n];
   });
 }
 

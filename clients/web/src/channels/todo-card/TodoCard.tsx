@@ -5,6 +5,7 @@ import { Avatar } from '../../components/ui';
 import { CaretIcon, CheckIcon, ItemBlockedIcon, ItemWaitingIcon, OpenCardIcon } from '../../shell/icons';
 import type { People } from '../hooks';
 import { foldDone, progressText, STATUS_WORD, todoProgress, todoTitle } from './words';
+import { InlineText } from '../MessageMarkdown';
 
 /*
  * The to-do card (PLAN P25-11, docs/plans/acp.md section 5.5): the bot's list for the request, in the thread. `TodoCard` is the whole list, in place of the message that carries
@@ -43,11 +44,11 @@ function Item({ item, slug, people }: { item: TodoItem; slug: string | null; peo
       <span className="tdBody">
         {link !== null ? (
           <Link className="tdText tdLink" to={link} dir="auto" title="Open its card">
-            {item.text}
+            <InlineText text={item.text} links={false} />
             <OpenCardIcon />
           </Link>
         ) : (
-          <span className="tdText" dir="auto">{item.text}</span>
+          <span className="tdText" dir="auto"><InlineText text={item.text} /></span>
         )}
         <span className="sr-only"> ({STATUS_WORD[item.status]})</span>
         {sub !== null ? <span className="tdSub" data-tone={item.status} aria-hidden={item.status === 'blocked' ? true : undefined}>{sub}</span> : null}

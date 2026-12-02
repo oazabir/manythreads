@@ -75,6 +75,7 @@
   gap: 6px;
   max-width: 100%;
   padding: 4px 8px 4px 4px;
+  overflow: hidden;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm); /* a small corner: a title of several lines runs into a round one */
   background: var(--surface);
@@ -89,9 +90,14 @@ a.an-cite:hover {
 }
 
 .an-cite-label {
+  display: -webkit-box;
   min-width: 0;
+  overflow: hidden;
   white-space: normal;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* two lines, then an ellipsis: a source label on a phone stays inside its border (P42-05) */
+  line-clamp: 2;
 }
 
 .an-cite-unsupported {

@@ -29,6 +29,9 @@ import {
   deleteMessageRoute,
   editMessageRoute,
   getMessageRoute,
+  messagePlaceRoute,
+  MessagePlaceParams,
+  MessagePlaceResponse,
   listMessagesRoute,
   postMessageRoute,
   reactRoute,
@@ -51,6 +54,7 @@ import {
   myPersonId,
   audience,
   can,
+  findChannel,
   findChannelMessage,
   pushMessageDeleted,
   pinsFor,
@@ -186,6 +190,26 @@ export function registerMessageRoutes(deps: Deps): void {
       const message = await findChannelMessage(tx, channelId, messageId);
       if (!message) throw notFound('No such message');
       return json(GetMessageResponse.parse(message));
+    }),
+  });
+
+  // Where a message lives, from its id alone (P42-05). Both tables answer under the reader's own row rules; an unreadable message and an unknown one are the same 404.
+  ctx.http.route({
+    ...messagePlaceRoute,
+    schema: { response: MessagePlaceResponse },
+    handler: route(async (req, tx) => {
+      const { messageId } = MessagePlaceParams.parse(req.params);
+      const res = await tx.query<{ channel_id: string; thread_root_id: string | null; name: string; kind: 'channel' | 'dm' | 'bot_conversation' | 'meeting'; team_id: string | null }>(
+        `SELECT m.channel_id, m.thread_root_id, c.name, c.kind, c.team_id
+           FROM app.messages m JOIN app.channels c ON c.id = m.channel_id
+          WHERE m.id = $1 AND m.deleted_at IS NULL`,
+        [messageId],
+      );
+      const row = res.rows[0];
+      if (!row || !(await findChannel(tx, row.channel_id))) throw notFound('No such message');
+      return json(
+        MessagePlaceResponse.parse({ channelId: row.channel_id, channelKind: row.kind, channelName: row.kind === 'channel' ? row.name : null, teamId: row.team_id, threadRootId: row.thread_root_id }),
+      );
     }),
   });
 

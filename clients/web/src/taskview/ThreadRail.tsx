@@ -14,6 +14,7 @@ import { attachmentKey, earlierLabel, listStage, OUTPUTS_CAP, planOutputs, timel
 import { PaneResizer } from '../kernel/panes/PaneResizer';
 import { ThreadNote } from './ThreadNote';
 import { PANES } from '../kernel/panes/paneWidth';
+import { InlineText } from '../channels/MessageMarkdown';
 
 export { attachmentKey };
 
@@ -42,7 +43,7 @@ function Step({ item, current, owner, sub, waiting, onWaiting }: { item: TodoIte
     <li className="trStep" data-status={item.status} data-current={current ? 'true' : 'false'} data-testid="rail-step" aria-current={current ? 'step' : undefined}>
       <Mark status={item.status} />
       <div className="trStepBody">
-        <span className="trStepText" dir="auto">{item.text}</span>
+        <span className="trStepText" dir="auto"><InlineText text={item.text} /></span>
         <span className="sr-only"> ({STATUS_WORD[item.status]})</span>
         {current && item.status === 'working' ? (
           <span className="trStage" data-testid="rail-stage">

@@ -357,6 +357,39 @@
   overflow-wrap: anywhere;
 }
 
+/* inline code and links inside a to-do item (P42-05): the same look as in a message */
+.tdText code,
+.tvText code,
+.trStepText code {
+  padding: 1px 4px;
+  border-radius: var(--radius-xs);
+  background: var(--code-bg);
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.tdText a,
+.tvText a,
+.trStepText a {
+  color: var(--human);
+}
+
+/* a message a bot named by its id (P42-05): a link, or plain words when the reader may not open it */
+.md-msgref-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--human);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.md-msgref-gone {
+  color: var(--faint);
+}
+
 /* a commit hash shows its first eight characters and an ellipsis; the whole value is in the tooltip and in what is copied (P34-01) */
 .md code.md-hash {
   display: inline-block;

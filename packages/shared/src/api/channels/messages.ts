@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Message, Emoji } from '../../entities/message.ts';
 import { Page } from '../../common/page.ts';
+import { ChannelKind } from '../../entities/channel.ts';
 import { ActorId, ChannelId, MessageId } from '../../ids.ts';
 import { IsoDateTime } from '../../common/time.ts';
 import { ReadStateEntry } from '../../entities/read-state.ts';
@@ -29,6 +30,22 @@ export type MessagePathParams = z.infer<typeof MessagePathParams>;
 export const GetMessageResponse = ChannelMessage;
 export type GetMessageResponse = z.infer<typeof GetMessageResponse>;
 export const getMessageRoute = { method: 'GET', path: '/api/channels/:channelId/messages/:messageId' } as const;
+
+/**
+ * Where a message lives, from its id alone (P42-05): a bot's text that names a message by its id ("message 01a20ea4-...") is drawn as a link to it. Answers only for a message the caller
+ * may read; for any other (unknown, deleted, in a channel they cannot see) it is the same 404, so the id reveals nothing.
+ */
+export const MessagePlaceParams = z.object({ messageId: MessageId });
+export const MessagePlaceResponse = z.object({
+  channelId: ChannelId,
+  channelKind: ChannelKind,
+  /** The team channel's name; null for a direct message or a conversation. */
+  channelName: z.string().nullable(),
+  teamId: z.string().nullable(),
+  threadRootId: MessageId.nullable(),
+});
+export type MessagePlaceResponse = z.infer<typeof MessagePlaceResponse>;
+export const messagePlaceRoute = { method: 'GET', path: '/api/messages/:messageId/place' } as const;
 
 /** Edit your own message (the author only); `editedAt` is set. A deleted message cannot be edited. */
 export const EditMessageRequest = z.strictObject({

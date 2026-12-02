@@ -338,6 +338,8 @@ import {
   listMessageVersionsRoute,
   getChannelRoute,
   getMessageRoute,
+  messagePlaceRoute,
+  MessagePlaceResponse,
   getReadStateRoute,
   getUnreadSummaryRoute,
   joinChannelRoute,
@@ -753,6 +755,8 @@ export const fetchMessages = (channelId: string, query: { before?: string; limit
   call(listMessagesRoute, { request: ListMessagesQuery, response: ListMessagesResponse }, { limit: 50, ...query } as ListMessagesQuery, { channelId });
 export const fetchMessage = (channelId: string, messageId: string) =>
   call(getMessageRoute, { response: GetMessageResponse }, undefined, { channelId, messageId });
+/** Where a message lives, from its id alone (P42-05); a 404 for a message the caller cannot read, whatever the reason. */
+export const fetchMessagePlace = (messageId: string) => call(messagePlaceRoute, { response: MessagePlaceResponse }, undefined, { messageId });
 export const postMessage = (
   channelId: string,
   body: string,

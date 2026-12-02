@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { ThreadTodo, TodoItem } from '@manythreads/shared';
 import { CaretIcon, CheckIcon, ItemBlockedIcon, ItemWaitingIcon } from '../shell/icons';
 import { currentItem, progressText, STATUS_WORD, todoProgress, todoTitle } from '../channels/todo-card/words';
+import { InlineText } from '../channels/MessageMarkdown';
 
 /** How many open items the compact card lists; the rest fold into "and N more". */
 export const COMPACT_ITEMS = 4;
@@ -41,7 +42,7 @@ export function TodoCompact({ todo, trailing = null }: { todo: ThreadTodo; /** A
           {shown.map((i) => (
             <li key={i.id} className="tvItem" data-status={i.status}>
               <Mark status={i.status} />
-              <span className="tvText" dir="auto">{i.text}</span>
+              <span className="tvText" dir="auto"><InlineText text={i.text} /></span>
               <span className="sr-only"> ({STATUS_WORD[i.status]})</span>
             </li>
           ))}
