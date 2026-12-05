@@ -1165,6 +1165,18 @@ What existed: the chart's nightly CronJob (`backup.enabled`, `files/backup.sh`, 
 | P45-01 | **Settings → Workspace → Backups:** a switch, weekdays, hour and minute (UTC), how many backups to keep (1 to 60), and where they go: the cluster's backup volume or an S3-compatible bucket (address, bucket, folder, region, access key, secret key sealed and never shown again, "bucket in the path"), "Test the connection" (write, read back, delete; the answer is a sentence), "Back up now", and a history of the last 30 runs. Plugin `backups` (tables `backup_settings`, `backup_runs`, `backup_job`; a timer queues each slot once with six hours of catch-up and closes runs nobody finished); every change and every run is an audit event. docs/plugins/backups.md | Built 2026-12-05, live: plugin 22 tests (schedule, settings, sealed secret, connection test, timer, job token and lock, against a real MinIO); web words 7; e2e `settings/backups.spec.ts` on desktop and 390 px; the live page checked at 1440 and 390 px; a wrong secret and a right one tested live |
 | P45-02 | **The backup job asks, takes, copies and reports:** the chart's CronJob becomes a five-minute poller (`backup.pollSchedule`) with three steps: claim (asks the server, from the server image), dump (the existing `backup.sh`), finish (copies the backup to the bucket, checks each object's size, keeps the newest N there, removes the local copy, reports; a failed copy leaves the backup on the volume and says why). The job token is made by the chart into `manythreads-server-secrets`. `tools/backup/fetch-s3.sh` brings a backup from the bucket back onto the volume for `restore.sh` and `drill.sh` | Built 2026-12-05, live: driver tested against a real server and MinIO; on the live cluster a backup to the volume and one to an S3-compatible bucket (a temporary MinIO in the cluster) both finished (58 MB), and the restore drill of the bucket copy passed 13 checks (restore 36 s); the poller runs every five minutes and ends in seconds when nothing is due |
 
+### Phase 46 · Bots operate the app through its API (owner, 2026-12-05: "Allow brain bot to make use of app API to automate operations. For ex, add user, lock user, unlock user etc user management, channel management, memory management, knowledge management, bot creation, existing bot modification, a bot to create its own skills, brain bot to manage skills"; choice: the bot acts as the asker, only risky operations wait for approval) — 0 built, 0 partly, 4 not built
+
+Plan and rules: docs/plans/bots-operate-the-app.md.
+
+| ID | Task | Status |
+|---|---|---|
+| P46-01 | **The door:** the server calls one of its own routes in-process as a named person (one-time secret, one method and route template, run id on the request); SDK `ctx.api`, manifest extension `api.act`; tests that an outside caller cannot use it | Not built |
+| P46-02 | **People and channels:** plugin `app-api` (a tool source) with the catalog in shared; `people.list/invite/set_role/lock/unlock`, `channels.list/create/rename/archive/unarchive/add_member/remove_member`; approval cards for the risky ones; no tools for a run without an asker | Not built |
+| P46-03 | **Memory, knowledge, bots and skills:** `memory.concepts/confirm/deprecate`, `knowledge.list/create_base/add_url/remove_source`, `bots.list/read/propose_create/propose_change`, `skills.list/read/propose` (a proposal as the asker, applied at once only when the asker may and a person approved) | Not built |
+| P46-04 | **The Brain uses them:** the workspace Brain's definition and instructions, the Approvals card wording, docs/plugins/app-api.md, an e2e of a conversation that locks and unlocks a user and files a skill, and the live proof | Not built |
+
+
 ---
 
 # Phase 1 · Foundations

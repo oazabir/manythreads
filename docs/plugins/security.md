@@ -202,6 +202,19 @@ A plugin that extends `tool.source` may register **tool sources** with `ctx.tool
 
 The kernel keeps a frozen copy, so changing the list afterwards adds nothing. Looking at the registered sources (`list`, `find`) is the MCP gateway's job and needs `tool.invoke`; what it gets back is a **view** (`id`, `tools`, `offered`) with no `call`, so no plugin can reach a source's credentials except through the run service, which reads the run from its own row first (a kernel test proves the view has no `call`, however it is read). A source gives a plugin **no new right**: the run service calls it only after the broker authorized the call, inside the transaction of the run's bot (a write) or of the asker (a read), and only for a run that is still open. The source must check its own rows again under that transaction's row-level rules; it is never handed the system role. The source whose tools carry credentials (connections) reads them at the moment of use and never returns them.
 
+## Calling the server's own API as a person: `api.act`
+
+A plugin that extends `api.act` gets `ctx.api.call({ actorId, workspaceId, runId, method, route, params?, query?, body? })` (PLAN P46-01, `packages/server/src/act-door.ts`). The server calls one of its **own routes** in-process, as that person, and hands back the status and the JSON body. It exists so a bot can carry out an operation with the rights of the person who asked, through the same route that person's own click uses, with that route's validation, role check, row-level security, rate limit and events.
+
+What keeps it from being a way in:
+
+- It is **not a header an outside caller can send.** Each call makes a random 256-bit secret that lives only in the server process's memory, is good for 15 seconds, and is spent the moment the server's `onRequest` hook looks at it (whether it fits or not). It is pinned to one method and one route template: the hook accepts it only when the router matched exactly that template, so a path trick (`..%2F`, a doubled slash, another method) opens nothing. A request carrying the header with any other value is answered `401` like no sign-in.
+- **The person is checked every time**: the caller must name an `actors` row of kind `person` that belongs to the workspace and whose person is `active`. A person who was locked a moment ago acts no more.
+- The route sees the person with the **run id** set (`app.run_id`), so rows, events and the audit log say which run did it. It sees no session: the call has no cookie, so nothing can refresh, rotate or be revoked by it.
+- The answer is cut at 200,000 characters.
+
+A plugin that holds it must read the person from the run's own row (never from a request or a model's words), call only routes from a fixed, reviewed list, and ask a person first for anything risky. The only user so far is `app-api` ([app-api](./app-api.md)).
+
 ## Background jobs: `job.register`
 
 A plugin that extends `job.register` gets queues named `<plugin>.<name>` and a worker in the server. Its handler receives one transaction **as the

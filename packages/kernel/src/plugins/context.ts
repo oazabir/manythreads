@@ -15,6 +15,7 @@ import type {
   PluginAccess,
   PluginDb,
   PluginTemplates,
+  ApiDoor,
   IdentityServices,
   MailService,
   PluginContext,
@@ -55,6 +56,8 @@ export interface ContextDeps {
   runtime: PluginRuntime;
   /** Handed only to plugins that extend `provider.identity`. */
   identity?: IdentityServices;
+  /** Handed only to plugins that extend `api.act`. */
+  api?: ApiDoor;
   /** `ctx.templates` (default: the shipped `templates/` directory). */
   templates?: PluginTemplates;
   /** Secret storage for plugins that extend `provider.identity` (default: the kernel's KMS-backed one). */
@@ -545,6 +548,13 @@ export function createPluginContext(manifest: PluginManifest, deps: ContextDeps)
       return deps.identity;
     },
     toolSources,
+    get api(): ApiDoor {
+      use('api.act');
+      if (!deps.api) {
+        throw new PluginError(`Plugin "${name}": no API door is wired into the host`, { plugin: name });
+      }
+      return deps.api;
+    },
     get secrets(): SecretService {
       // The secret service also encrypts a model provider's API key (gateway-llm, PLAN P5-06), so a plugin that
       // extends `provider.llm` may use it too; `docs/plugins/security.md` explains both doors.

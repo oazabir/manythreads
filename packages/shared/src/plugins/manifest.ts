@@ -94,6 +94,10 @@ export const EXTENSION_POINTS = [
   // Every tool the source offers must be a capability the same manifest declares, so the broker knows its name and its destructive tag. Trusted code like
   // `provider.identity`: the source receives the run's own transaction and nothing wider. docs/plugins/security.md.
   'tool.source',
+  // Also not in section 3: the right to call one of the server's own API routes in-process, as a named person (`ctx.api.call`, PLAN P46-01). One call is one method and one route
+  // template, made with a one-time secret that never leaves the process; the route sees that person (with the run's id), so its own role check and row-level security decide.
+  // For the plugin that lets a bot act with the rights of the person who asked (`app-api`). docs/plugins/security.md.
+  'api.act',
 ] as const;
 
 export const ExtensionPoint = z.enum(EXTENSION_POINTS);

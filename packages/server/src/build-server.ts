@@ -38,6 +38,7 @@ import { isIP } from 'node:net';
 import { Readable } from 'node:stream';
 import type pg from 'pg';
 import { z } from 'zod';
+import { type ActDoor } from './act-door.ts';
 import { createAppTokens, type AppTokensOptions } from './app-token.ts';
 import { withRedactedLogs } from './log-redact.ts';
 import { authenticateAppToken, isAppRoute, isCanonicalAppRequest, mountAppTokenRoute } from './app-token-route.ts';
@@ -59,6 +60,8 @@ import './types.ts';
 export interface BuildServerOptions {
   /** Loaded plugins: their http routes are mounted and their names listed in /healthz. */
   host?: PluginHost;
+  /** The in-process door (act-door.ts): lets a request made by the server itself, with a one-time secret, be a named person's. Bound to this app here. */
+  door?: ActDoor;
   /**
    * Per-open tokens of embedded apps (a sandboxed frame has no cookie): secret (default derived from `MANYTHREADS_KMS_KEY`, else random per
    * process), lifetime (default 5 minutes) and clock. See app-token.ts.
@@ -168,6 +171,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   app.decorate('wsHub', hub);
   const realtime = options.realtime ?? createRealtime();
   app.decorate('realtime', realtime);
+  options.door?.bind(app);
   app.decorateRequest('actor', null);
   app.decorateRequest('authSession', null);
   app.decorateRequest('staleSessionCookie', false);
@@ -189,8 +193,16 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     if (req.is404) return;
     // The router decodes the path before it matches: the app route has one canonical spelling, any other (`%61pp`) is a plain 404.
     if (isAppRoute(req) && !isCanonicalAppRequest(req)) return reply.status(404).send(envelope('not_found', 'Not found'));
-    if (devAuth) req.actor = parseDevActor(req.headers[DEV_ACTOR_HEADER]);
-    if (!req.actor && sessions) await authenticateCookie(req, reply, sessions);
+    // The server's own call as a person (act-door.ts): a one-time secret that never left this process. A secret that does not fit is refused like no sign-in.
+    const acted = options.door?.accept(req) ?? null;
+    if (acted === 'refused') return reply.status(401).send(envelope('unauthenticated', 'Sign in required'));
+    if (acted) {
+      req.actor = acted;
+      req.authSession = null;
+    } else {
+      if (devAuth) req.actor = parseDevActor(req.headers[DEV_ACTOR_HEADER]);
+      if (!req.actor && sessions) await authenticateCookie(req, reply, sessions);
+    }
     // Embedded apps: a sandboxed frame sends no cookie, so a signed token in the path of the content route stands in for it (GET and HEAD only).
     const refused = authenticateAppToken(req, reply, appTokens);
     if (refused) return refused;

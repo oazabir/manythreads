@@ -5,6 +5,7 @@ import type {
   EmitEvent,
   EmitManyEvents,
   EventMeta,
+  ApiDoor,
   IdentityServices,
   MailService,
   PluginDefinition,
@@ -80,6 +81,8 @@ export interface LoadPluginsOptions {
   runtime?: PluginRuntime;
   /** `ctx.identity`, for plugins that extend `provider.identity`. The server builds it (it owns sessions). */
   identity?: IdentityServices;
+  /** `ctx.api`, for plugins that extend `api.act`. The server builds it (it owns the routes). */
+  api?: ApiDoor;
   /** `ctx.templates` (default: the repository's `templates/` directory, or `MANYTHREADS_TEMPLATES_DIR`). */
   templates?: PluginTemplates;
   /** `ctx.secrets` (default: envelope encryption with the process KMS, see kms/service.ts). */
@@ -290,6 +293,12 @@ export async function loadPlugins(options: LoadPluginsOptions = {}): Promise<Plu
     },
     onStart: () => undefined,
   };
+  // Without the server (unit tests of the host) a plugin that extends `api.act` still loads; making a call is what fails.
+  const api: ApiDoor = options.api ?? {
+    call: (): never => {
+      throw new PluginError('ctx.api.call is only available when the plugin host runs inside the server');
+    },
+  };
   const mailer = options.mailer ?? createMemoryMailer();
   const mail: MailService = {
     get configured() {
@@ -322,6 +331,7 @@ export async function loadPlugins(options: LoadPluginsOptions = {}): Promise<Plu
       mail,
       runtime,
       identity,
+      api,
       secrets: options.secrets ?? secrets,
       ...(options.broker ? { broker: options.broker } : {}),
       ...(runs ? { runs } : {}),

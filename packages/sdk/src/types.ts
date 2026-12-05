@@ -578,6 +578,8 @@ export interface PluginContext {
   readonly access: PluginAccess;
   /** Only for plugins whose manifest extends `provider.identity`; any other plugin throws on access. */
   readonly identity: IdentityServices;
+  /** Only for plugins whose manifest extends `api.act`; any other plugin throws on access. */
+  readonly api: ApiDoor;
   /**
    * Envelope-encrypted secrets (client secrets of sign-in providers, model provider API keys). Only for plugins that
    * extend `provider.identity` (sign-in) or `provider.llm` (model providers); see docs/plugins/security.md.
@@ -704,6 +706,36 @@ export interface PluginJobs {
   register(queue: string, handler: JobHandler, options?: JobOptions): void;
   /** Adds a job in `tx`: it exists, and workers are woken, when `tx` commits. Same queue-name rule. Returns the job id. */
   enqueue(tx: PluginTx, queue: string, payload: Record<string, unknown>, options?: EnqueueJobOptions): Promise<string>;
+}
+
+/** One call of the server's own API, made in-process as a person (`ctx.api.call`, extension `api.act`). */
+export interface ApiDoorCall {
+  /** The person the route will see: an `actors` row of kind `person`. The caller reads it from the run's own row, never from a request. */
+  actorId: string;
+  workspaceId: string;
+  /** The bot run this call belongs to: written to `app.run_id` so audit and events say which run did it. */
+  runId: string;
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** The route as it is registered, e.g. `/api/workspace/members/:personId`. The call is refused unless the router matches exactly this template with this method. */
+  route: string;
+  /** The values of the `:name` parts of `route`; every part needs one and no other is allowed. */
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+}
+
+/** What the route answered: its status and its JSON body (`undefined` for no body, the text when the body is not JSON). */
+export interface ApiDoorAnswer {
+  status: number;
+  body: unknown;
+}
+
+/**
+ * `ctx.api`: the server's own routes, called in-process as a person. The route runs its usual checks for that person, so the caller never holds more power than the
+ * person does. Only for a plugin that extends `api.act`; trusted-code territory like `provider.identity` (docs/plugins/security.md).
+ */
+export interface ApiDoor {
+  call(input: ApiDoorCall): Promise<ApiDoorAnswer>;
 }
 
 /** What `identity.sessions.issue` returns: the opaque token and the CSRF token it is bound to. Never log either. */

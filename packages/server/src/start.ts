@@ -47,6 +47,7 @@ import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
 import { buildServer } from './build-server.ts';
 import { otelConfigFromEnv, startOtel } from './otel.ts';
+import { createActDoor } from './act-door.ts';
 import { createSessionService, sessionConfigFromEnv, type SessionConfig, type SessionService } from './session/index.ts';
 import { registerWebStatic, webDirFromEnv } from './web-static.ts';
 
@@ -274,6 +275,18 @@ export async function startServer(options: StartServerOptions): Promise<RunningS
     },
   };
 
+  // The door a plugin that extends `api.act` calls the server's own routes through, as a person (act-door.ts). It is bound to the app once that exists.
+  const door = createActDoor({
+    personIsActive: async (actorId, workspaceId) => {
+      const res = await systemPool.query<{ ok: boolean }>(
+        `SELECT EXISTS (SELECT 1 FROM app.actors a JOIN app.people p ON p.id = a.ref_id AND p.workspace_id = a.workspace_id
+                         WHERE a.id = $1 AND a.kind = 'person' AND a.workspace_id = $2 AND p.status = 'active') AS ok`,
+        [actorId, workspaceId],
+      );
+      return res.rows[0]?.ok === true;
+    },
+  });
+
   const capabilities = new CapabilityRegistry();
   // Denials by the capability broker become kernel.capability.denied events (the audit log). Built before the plugins load so
   // `ctx.capabilities.authorize` can reach it; the registry fills as manifests are read.
@@ -290,6 +303,7 @@ export async function startServer(options: StartServerOptions): Promise<RunningS
     mailer,
     runtime: { publicUrl, now: clock },
     identity,
+    api: door,
     database: {
       ownerUrl: options.ownerUrl,
       pool: appPool,
@@ -316,6 +330,7 @@ export async function startServer(options: StartServerOptions): Promise<RunningS
   const clientAddressHeader = (options.clientAddressHeader ?? process.env['MANYTHREADS_CLIENT_IP_HEADER'] ?? '').trim();
   const app = await buildServer({
     host,
+    door,
     realtime,
     pool: appPool,
     systemPool,
