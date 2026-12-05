@@ -118,6 +118,11 @@
   vertical-align: top;
 }
 
+.bu-table thead th {
+  color: var(--faint);
+  font-weight: 600;
+}
+
 .bu-table td:last-child {
   overflow-wrap: anywhere;
 }
@@ -125,9 +130,4 @@
 .bu-table th:nth-child(2),
 .bu-table td:nth-child(2) {
   white-space: nowrap;
-}
-
-.bu-table thead th {
-  color: var(--faint);
-  font-weight: 600;
 }
