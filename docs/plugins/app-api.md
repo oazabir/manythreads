@@ -37,6 +37,16 @@ Each operation says `approval: 'never'` (runs at once) or `'always'` (waits as a
 | `bots.list`, `bots.read`, `skills.list`, `skills.read` | at once (read) | the bots roster and the repo's tree and blob routes |
 | `bots.propose`, `skills.propose` | a plain proposal at once; `apply: true` after approval | `POST /api/teams/:slug/proposals` |
 
+| `team_files.list`, `team_files.read`, `team_files.history` | at once (read) | the Files tree, repo blob and repo history routes |
+| `team_files.write`, `team_files.restore` | at once, after a copy | `POST …/repo/commit` and `…/repo/restore` |
+| `team_files.delete` | after approval, after a copy | `POST …/repo/commit` with a delete |
+
+(`files.read`, `files.write` and `files.delete` are the bot's own file tools and keep their names; these act as the person and are called `team_files.*`.)
+
+**A copy before every change.** An operation can name the repository files it is about to change (`backup` in `operation.ts`). Before the call runs the source reads each one as the person who asked and saves it under `backups/<time>/<same path>` of the team in one commit (the person is the author), then runs the call and lists the copies in the answer as `copiedTo`. A file that does not exist yet has nothing to copy. If a copy cannot be saved, the call does not run. It applies to `memory.confirm`, `memory.deprecate`, `bots.propose` and `skills.propose` with `apply: true`, and `team_files.write`, `delete` and `restore`. A plain proposal changes nothing, so it makes no copy. The file operations refuse to write inside `backups/`, so a copy stays as it was saved; to undo, read it and write it back. Copies are never removed by the bot; a lead may delete them.
+
+**Only what the person can do.** Every call goes through the server's own route as the person who asked, so the route's rules decide: a member cannot lock a person, nobody changes `bots/`, `skills/`, `TEAM.md` or `routines/` as a plain file (the route refuses it; those are proposals), a person outside the team gets 403. The bot has no rights of its own here.
+
 **Bots and skills are proposals.** `bots/` and `skills/` change only through a proposal that a lead of the team applies (a workspace admin, to add a bot): that rule is kept. `bots.propose` and `skills.propose` file the proposal in the name of the person who asked, with the proposals plugin's own checks (the strict BOT.md parser, the size limit, the open-proposal limit); the proposal itself, with its diff, is the review, so a plain one needs no card. `apply: true` is the one-step "propose and apply" that only a lead or an admin has, and it changes a live bot or skill, so it waits for a second person. The answer says whether the asker could apply it (`canApplyNow`), so the bot never promises a change that a lead still has to make.
 
 **The team.** Every operation that works inside a team takes an optional `team` (its slug). Left out, it means the team the bot belongs to. The workspace Brain belongs to none, so it is told to ask which team.

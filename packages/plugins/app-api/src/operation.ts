@@ -13,6 +13,11 @@ export interface Operation<I extends z.ZodType = z.ZodType> {
   kind: 'read' | 'write';
   /** `always`: the call waits as a card in Approvals until a second person approves it. `never`: it runs at once. Reads are `never`. A function decides per call. An admin can add `needsApproval` in a bot's definition on top. */
   approval: 'never' | 'always' | ((input: z.infer<I>) => 'never' | 'always');
+  /**
+   * The repository files this call is about to change. Before the call runs, a copy of each (as it is now) is saved into the team's `backups/<time>/` folder, as the person who asked;
+   * when a copy cannot be saved the call does not run. A path that does not exist yet has nothing to copy. Left out: the operation changes nothing a copy would keep.
+   */
+  backup?: (input: z.infer<I>) => string[];
   /** The arguments have an optional `team`; a call that leaves it out means the team this run belongs to. */
   needsTeam?: boolean;
   /** The arguments the model sends. A strict object: an unknown name is refused, so the model cannot send a field the route would ignore. */

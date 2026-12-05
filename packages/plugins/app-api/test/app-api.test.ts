@@ -47,7 +47,9 @@ const rpc = async (run: McpRunMintResponse, method: string, params: Record<strin
   (await post(new URL(run.url).pathname, run.token, { jsonrpc: '2.0', id: 1, method, params })).body as { result: { tools?: Array<{ name: string }>; content?: Array<{ text: string }>; isError?: boolean } };
 
 const call = async (run: McpRunMintResponse, name: string, args: Record<string, unknown> = {}) => {
-  const result = (await rpc(run, 'tools/call', { name, arguments: args })).result;
+  const raw = await rpc(run, 'tools/call', { name, arguments: args });
+  const result = raw.result;
+  if (!result) throw new Error(`no result: ${JSON.stringify(raw)}`);
   return { isError: result.isError === true, answer: JSON.parse(result.content![0]!.text) as Record<string, unknown> };
 };
 
@@ -286,5 +288,122 @@ describe('bots and skills are proposals', () => {
     expect(filed.answer['applied']).toBe(false);
     const read = await call(asNadia, 'skills.read', { slug: 'triage-notes' });
     expect(read.isError).toBe(true);
+  });
+});
+
+// Reads a file of the team's repository as a person, straight from the app (not through the bot), to see what really happened.
+const repoText = async (who: { actorId: string }, path: string): Promise<string | null> => {
+  const res = await world.call<{ content?: string }>(who as never, 'GET', `/api/teams/engineering/repo/blob?path=${encodeURIComponent(path)}`);
+  return res.status === 200 ? (res.body.content ?? '') : null;
+};
+const backupsOf = async (who: { actorId: string }, path: string): Promise<string[]> => {
+  const top = await world.call<{ entries?: Array<{ path: string; kind: string }> }>(who as never, 'GET', '/api/teams/engineering/repo/tree?path=backups');
+  const found: string[] = [];
+  for (const stamp of (top.body.entries ?? []).filter((e) => e.kind === 'dir')) {
+    const text = await repoText(who, `${stamp.path}/${path}`);
+    if (text !== null) found.push(text);
+  }
+  return found;
+};
+
+describe('files, and a copy before every change', () => {
+  it('writes, lists, reads and overwrites a file, and keeps the earlier text under backups/', async () => {
+    const run = await openRun('conversation', omar);
+    const made = await call(run, 'team_files.write', { path: 'pages/by-bot/handbook.md', text: '# Handbook\n\nFirst text.\n', summary: 'Start the handbook' });
+    expect(made.isError, JSON.stringify(made.answer)).toBe(false);
+    expect(made.answer['copiedTo']).toBeUndefined(); // nothing was there to keep
+    const listed = await call(run, 'team_files.list', { path: 'pages/by-bot' });
+    expect(JSON.stringify(listed.answer['entries'])).toContain('handbook.md');
+    const read = await call(run, 'team_files.read', { path: 'pages/by-bot/handbook.md' });
+    expect(read.answer['text']).toBe('# Handbook\n\nFirst text.\n');
+
+    const changed = await call(run, 'team_files.write', { path: 'pages/by-bot/handbook.md', text: '# Handbook\n\nSecond text.\n', baseBlobSha: read.answer['blobSha'] });
+    expect(changed.isError, JSON.stringify(changed.answer)).toBe(false);
+    expect((changed.answer['copiedTo'] as string[])[0]).toMatch(/^backups\/.+\/pages\/by-bot\/handbook\.md$/);
+    expect(await repoText(omar, 'pages/by-bot/handbook.md')).toContain('Second text.');
+    expect(await backupsOf(omar, 'pages/by-bot/handbook.md')).toEqual(['# Handbook\n\nFirst text.\n']);
+  });
+
+  it('refuses a write over a changed file, and refuses to write into backups/ by hand', async () => {
+    const run = await openRun('conversation', omar);
+    const stale = await call(run, 'team_files.write', { path: 'pages/by-bot/handbook.md', text: 'lost update', baseBlobSha: 'a'.repeat(40) });
+    expect(stale.isError).toBe(true);
+    expect(await repoText(omar, 'pages/by-bot/handbook.md')).toContain('Second text.');
+    const into = await call(run, 'team_files.write', { path: 'backups/2026-01-01/pages/x.md', text: 'forged' });
+    expect(into.isError).toBe(true);
+    expect(String(into.answer['message'])).toContain('backups/');
+    const outside = await call(run, 'team_files.read', { path: '../secrets.md' });
+    expect(outside.isError).toBe(true);
+  });
+
+  it('shows the history, restores an earlier text, and copies the text it had before restoring', async () => {
+    const run = await openRun('conversation', omar);
+    const history = await call(run, 'team_files.history', { path: 'pages/by-bot/handbook.md' });
+    const changes = history.answer['changes'] as Array<{ commit: string }>;
+    expect(changes.length).toBeGreaterThanOrEqual(2);
+    const oldest = changes[changes.length - 1]!.commit;
+    const back = await call(run, 'team_files.restore', { path: 'pages/by-bot/handbook.md', commit: oldest });
+    expect(back.isError, JSON.stringify(back.answer)).toBe(false);
+    expect(await repoText(omar, 'pages/by-bot/handbook.md')).toContain('First text.');
+    expect((await backupsOf(omar, 'pages/by-bot/handbook.md')).some((t) => t.includes('Second text.'))).toBe(true);
+  });
+
+  it('holds a delete for a second person, copies the file first, and the file can be brought back', async () => {
+    const run = await openRun('conversation', omar);
+    const held = await call(run, 'team_files.delete', { path: 'pages/by-bot/handbook.md' });
+    expect(held.answer['code']).toBe('approval_pending');
+    expect(await repoText(omar, 'pages/by-bot/handbook.md')).not.toBeNull();
+    await approveAsSecondPerson(held.answer['approvalId'] as string);
+    await vi.waitFor(async () => expect(await repoText(omar, 'pages/by-bot/handbook.md')).toBeNull(), { timeout: 30_000, interval: 500 });
+    expect((await backupsOf(omar, 'pages/by-bot/handbook.md')).some((t) => t.includes('First text.'))).toBe(true);
+  });
+
+  it('refuses what the person could not do: the guarded folders, and a team they are not in', async () => {
+    const asNadia = await openRun('conversation', nadia);
+    const guarded = await call(asNadia, 'team_files.write', { path: 'skills/direct/SKILL.md', text: '# direct\n' });
+    expect(guarded.isError).toBe(true);
+    expect(await repoText(omar, 'skills/direct/SKILL.md')).toBeNull();
+    // a person who is not in the team cannot even start the bot's run for this team
+    await expect(openRun('conversation', personas.sameera)).rejects.toThrow('not a person of that team');
+  });
+
+  it('applying a skill at once copies the skill as it was first', async () => {
+    const run = await openRun('conversation', omar);
+    const first = await call(run, 'skills.propose', { slug: 'copy-me', text: '# copy me\n\nVersion one.\n', apply: true });
+    expect(first.answer['code']).toBe('approval_pending');
+    await approveAsSecondPerson(first.answer['approvalId'] as string);
+    await vi.waitFor(async () => expect(await repoText(omar, 'skills/copy-me/SKILL.md')).toContain('Version one.'), { timeout: 30_000, interval: 500 });
+    expect(await backupsOf(omar, 'skills/copy-me/SKILL.md')).toEqual([]); // a new skill had nothing to copy
+
+    const again = await openRun('conversation', omar); // an approved call ends its run
+    const second = await call(again, 'skills.propose', { slug: 'copy-me', text: '# copy me\n\nVersion two.\n', apply: true });
+    await approveAsSecondPerson(second.answer['approvalId'] as string);
+    await vi.waitFor(async () => expect(await repoText(omar, 'skills/copy-me/SKILL.md')).toContain('Version two.'), { timeout: 30_000, interval: 500 });
+    expect((await backupsOf(omar, 'skills/copy-me/SKILL.md')).some((t) => t.includes('Version one.'))).toBe(true);
+  });
+
+  it('confirming a memory concept copies the concept first', async () => {
+    await world.system((tx) => tx.query(`INSERT INTO app.capability_grants (team_id, actor_id, capability, needs_approval, constraints) VALUES ($1, $2, 'memory.write', false, '{}')`, [teamId, bot.actorId]));
+    const handler = world.server.host.registries.capabilityHandlers.get('memory.write')!.handler;
+    const appPool = createAppPool(world.server.db.appUrl);
+    const systemPool = createSystemPool(world.server.db.systemUrl, 2);
+    try {
+      const registry = new CapabilityRegistry();
+      const broker = new CapabilityBroker({ registry, grants: createDbGrantSource({ pool: systemPool }) });
+      const service = createRunService({ pool: appPool, systemPool, registry, broker, handlers: new Map() });
+      const { run } = await service.open({ botId: bot.botId, teamId, workspaceId: omar.workspaceId, trigger: 'conversation', askerActorId: omar.actorId });
+      const wrote = (await service.asBot(run, async (tx) => await handler({ path: 'memory/facts/cache-ttl.md', type: 'fact', title: 'Cache TTL', body: 'Thirty seconds.\n' }, tx))) as Record<string, unknown>;
+      expect(wrote, JSON.stringify(wrote)).toMatchObject({ ok: true });
+    } finally {
+      await appPool.end();
+      await systemPool.end();
+    }
+    const asOmar = await openRun('conversation', omar);
+    const confirmed = await call(asOmar, 'memory.confirm', { path: 'memory/facts/cache-ttl.md' });
+    expect(confirmed.isError, JSON.stringify(confirmed.answer)).toBe(false);
+    expect((confirmed.answer['copiedTo'] as string[])[0]).toMatch(/^backups\/.+\/memory\/facts\/cache-ttl\.md$/);
+    const copies = await backupsOf(omar, 'memory/facts/cache-ttl.md');
+    expect(copies[0]).toContain('Thirty seconds.');
+    expect(copies[0]).not.toContain('human:'); // the copy is the concept before it was confirmed
   });
 });

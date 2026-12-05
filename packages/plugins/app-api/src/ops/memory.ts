@@ -24,26 +24,28 @@ export const memoryConcepts = operation({
 
 export const memoryConfirm = operation({
   name: 'memory.confirm',
-  description: 'Confirms a concept in a team\'s memory: marks it checked by a person and trusted. Use it only when the person asking has said the concept is right.',
+  description: 'Confirms a concept in a team\'s memory: marks it checked by a person and trusted. Use it only when the person asking has said the concept is right. A copy of the concept as it was is saved under backups/ first.',
   kind: 'write',
   approval: 'never',
   input: z.strictObject({ team: TeamSlug.optional().describe('The team\'s slug. Leave it out for the team you were asked in.'), path: Path }),
   needsTeam: true,
   method: 'POST',
   route: '/api/teams/:slug/memory/concepts/:path/confirm',
+  backup: (i) => [i.path],
   request: (i) => ({ params: { slug: i.team as string, path: i.path } }),
   answer: (body) => body,
 });
 
 export const memoryDeprecate = operation({
   name: 'memory.deprecate',
-  description: 'Deprecates a concept in a team\'s memory: it is kept but no longer used to answer. Use it when the person asking says the concept is wrong or out of date. memory.confirm undoes it.',
+  description: 'Deprecates a concept in a team\'s memory: it is kept but no longer used to answer. Use it when the person asking says the concept is wrong or out of date. memory.confirm undoes it. A copy of the concept as it was is saved under backups/ first.',
   kind: 'write',
   approval: 'never',
   input: z.strictObject({ team: TeamSlug.optional().describe('The team\'s slug. Leave it out for the team you were asked in.'), path: Path }),
   needsTeam: true,
   method: 'POST',
   route: '/api/teams/:slug/memory/concepts/:path/deprecate',
+  backup: (i) => [i.path],
   request: (i) => ({ params: { slug: i.team as string, path: i.path } }),
   answer: (body) => body,
 });

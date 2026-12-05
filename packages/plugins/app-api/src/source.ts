@@ -44,6 +44,34 @@ async function withTeam(op: Operation, tx: PluginTx, run: BotRunHandle, input: R
   return { ...input, team: slug };
 }
 
+/** Where the copies go. Writing here by hand is refused by the file operations, so a copy stays as it was saved. */
+export const BACKUP_FOLDER = 'backups';
+
+/** The time as a folder name: sortable and without the characters a path dislikes. */
+export const stampOf = (at: Date): string => at.toISOString().replace(/[:.]/g, '-');
+
+/**
+ * Saves a copy of each file into `backups/<time>/<path>` of the team, as the asker, in one commit. Returns where the copies are. A file that does not exist has nothing to keep;
+ * anything else that goes wrong stops the call, because the copy was the condition for changing the file.
+ */
+async function saveCopies(api: ApiDoor, run: BotRunHandle & { askerActorId: string }, team: string, paths: readonly string[]): Promise<string[]> {
+  const door = (method: 'GET' | 'POST', route: string, extra: { params?: Record<string, string>; query?: Record<string, string>; body?: unknown }) =>
+    api.call({ actorId: run.askerActorId, workspaceId: run.workspaceId, runId: run.runId, method, route, ...extra });
+  const stamp = stampOf(new Date());
+  const changes: Array<{ op: 'put'; path: string; content: string; encoding: string }> = [];
+  for (const path of [...new Set(paths)]) {
+    const read = await door('GET', '/api/teams/:slug/repo/blob', { params: { slug: team }, query: { path } });
+    if (read.status === 404) continue;
+    if (read.status < 200 || read.status >= 300) throw conflict(`A copy of ${path} could not be made first (${sentenceOf(read.body, 'the app refused it')}), so nothing was changed.`);
+    const blob = read.body as { content?: string; encoding?: string };
+    changes.push({ op: 'put', path: `${BACKUP_FOLDER}/${stamp}/${path}`, content: blob.content ?? '', encoding: blob.encoding ?? 'utf8' });
+  }
+  if (changes.length === 0) return [];
+  const saved = await door('POST', '/api/teams/:slug/repo/commit', { params: { slug: team }, body: { changes, message: `Copy before a change made through a bot (${changes.length} file${changes.length === 1 ? '' : 's'})` } });
+  if (saved.status < 200 || saved.status >= 300) throw conflict(`The copy before the change could not be saved (${sentenceOf(saved.body, 'the app refused it')}), so nothing was changed.`);
+  return changes.map((c) => c.path);
+}
+
 export function createAppApiSource(api: ApiDoor): ToolSource {
   const tools = OPERATIONS.map((op) => ({
     name: op.name,
@@ -73,6 +101,8 @@ export function createAppApiSource(api: ApiDoor): ToolSource {
       const parsed = parse(op, input);
       if (!parsed.ok) throw invalid(parsed.problem);
       const request = op.request(parsed.value as never);
+      const wanted = op.backup ? op.backup(parsed.value as never) : [];
+      const copies = wanted.length > 0 ? await saveCopies(api, run, (parsed.value as { team: string }).team, wanted) : [];
       const res = await api.call({
         actorId: run.askerActorId,
         workspaceId: run.workspaceId,
@@ -83,7 +113,7 @@ export function createAppApiSource(api: ApiDoor): ToolSource {
         ...(request.query ? { query: request.query } : {}),
         ...(request.body !== undefined ? { body: request.body } : {}),
       });
-      if (res.status >= 200 && res.status < 300) return { ok: true, ...(asRecord(clipLists(op.answer ? op.answer(res.body) : res.body))) };
+      if (res.status >= 200 && res.status < 300) return { ok: true, ...(asRecord(clipLists(op.answer ? op.answer(res.body) : res.body))), ...(copies.length > 0 ? { copiedTo: copies } : {}) };
       const why = sentenceOf(res.body, 'The app refused it.');
       if (res.status === 400) throw invalid(why);
       if (res.status === 401 || res.status === 403) throw forbidden(why);

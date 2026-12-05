@@ -52,13 +52,14 @@ export const botsRead = operation({
 export const botsPropose = operation({
   name: 'bots.propose',
   description:
-    'Proposes a new bot, or a change to an existing one, by sending its whole BOT.md (the YAML block between two lines of --- and then the instructions). It is filed as a proposal in the person\'s name; a lead of the team looks at the lines that change and applies them (adding a bot needs a workspace admin). The bot does not exist or change until then. Give apply: true only if the person asked for it to take effect now and may apply it themselves; that waits for a second person to approve.',
+    'Proposes a new bot, or a change to an existing one, by sending its whole BOT.md (the YAML block between two lines of --- and then the instructions). It is filed as a proposal in the person\'s name; a lead of the team looks at the lines that change and applies them (adding a bot needs a workspace admin). The bot does not exist or change until then. Give apply: true only if the person asked for it to take effect now and may apply it themselves; that waits for a second person to approve, and a copy of the bot as it was is saved under backups/ first.',
   kind: 'write',
   approval: (i) => (i.apply === true ? 'always' : 'never'),
   input: z.strictObject({ team: Team, slug: Slug.describe('The bot\'s folder name.'), text: text('The whole BOT.md.'), summary: z.string().trim().max(200).optional().describe('One line for the reviewer: what changes and why.'), apply: z.boolean().optional() }),
   needsTeam: true,
   method: 'POST',
   route: '/api/teams/:slug/proposals',
+  backup: (i) => (i.apply === true ? [`bots/${i.slug}/BOT.md`] : []),
   request: (i) => ({
     params: { slug: i.team as string },
     body: { path: `bots/${i.slug}/BOT.md`, op: 'put', content: i.text, title: i.summary ?? `Bot ${i.slug}`, note: NOTE, ...(i.apply === true ? { applyNow: true } : {}) },
@@ -96,13 +97,14 @@ export const skillsRead = operation({
 export const skillsPropose = operation({
   name: 'skills.propose',
   description:
-    'Proposes a new skill, or a change to one, by sending its whole SKILL.md: a how-to written for bots (when to use it, the steps, what to check). It is filed as a proposal in the person\'s name; a lead of the team looks at the lines that change and applies them. Read the skill first with skills.read when changing one. Give apply: true only if the person asked for it to take effect now and may apply it themselves; that waits for a second person to approve.',
+    'Proposes a new skill, or a change to one, by sending its whole SKILL.md: a how-to written for bots (when to use it, the steps, what to check). It is filed as a proposal in the person\'s name; a lead of the team looks at the lines that change and applies them. Read the skill first with skills.read when changing one. Give apply: true only if the person asked for it to take effect now and may apply it themselves; that waits for a second person to approve, and a copy of the skill as it was is saved under backups/ first.',
   kind: 'write',
   approval: (i) => (i.apply === true ? 'always' : 'never'),
   input: z.strictObject({ team: Team, slug: Slug.describe('The skill\'s folder name.'), text: text('The whole SKILL.md.'), summary: z.string().trim().max(200).optional().describe('One line for the reviewer: what changes and why.'), apply: z.boolean().optional() }),
   needsTeam: true,
   method: 'POST',
   route: '/api/teams/:slug/proposals',
+  backup: (i) => (i.apply === true ? [`skills/${i.slug}/SKILL.md`] : []),
   request: (i) => ({
     params: { slug: i.team as string },
     body: { path: `skills/${i.slug}/SKILL.md`, op: 'put', content: i.text, title: i.summary ?? `Skill ${i.slug}`, note: NOTE, ...(i.apply === true ? { applyNow: true } : {}) },

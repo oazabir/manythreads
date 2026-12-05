@@ -1171,10 +1171,11 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 
 | ID | Task | Status |
 |---|---|---|
-| P46-01 | **The door:** the server calls one of its own routes in-process as a named person (one-time secret, one method and route template, run id on the request); SDK `ctx.api`, manifest extension `api.act`; tests that an outside caller cannot use it | Not built |
-| P46-02 | **People and channels:** plugin `app-api` (a tool source) with the catalog in shared; `people.list/invite/set_role/lock/unlock`, `channels.list/create/rename/archive/unarchive/add_member/remove_member`; approval cards for the risky ones; no tools for a run without an asker | Not built |
-| P46-03 | **Memory, knowledge, bots and skills:** `memory.concepts/confirm/deprecate`, `knowledge.list/create_base/add_url/remove_source`, `bots.list/read/propose`, `skills.list/read/propose` (a proposal as the asker, applied at once only when the asker may and a person approved) | Not built |
-| P46-04 | **The Brain uses them:** the workspace Brain's definition and instructions, the Approvals card wording, docs/plugins/app-api.md, an e2e of a conversation that locks and unlocks a user and files a skill, and the live proof | Not built |
+| P46-01 | **The door:** the server calls one of its own routes in-process as a named person (one-time secret, one method and route template, run id on the request); SDK `ctx.api`, manifest extension `api.act`; tests that an outside caller cannot use it | Built: packages/plugins/app-api, docs/plugins/app-api.md |
+| P46-02 | **People and channels:** plugin `app-api` (a tool source) with the catalog in shared; `people.list/invite/set_role/lock/unlock`, `channels.list/create/rename/archive/unarchive/add_member/remove_member`; approval cards for the risky ones; no tools for a run without an asker | Built: packages/plugins/app-api, docs/plugins/app-api.md |
+| P46-03 | **Memory, knowledge, bots and skills:** `memory.concepts/confirm/deprecate`, `knowledge.list/create_base/add_url/remove_source`, `bots.list/read/propose`, `skills.list/read/propose` (a proposal as the asker, applied at once only when the asker may and a person approved) | Built: packages/plugins/app-api, docs/plugins/app-api.md |
+| P46-04 | **The Brain uses them:** the workspace Brain's definition and instructions, the Approvals card wording, docs/plugins/app-api.md, an e2e of a conversation that locks and unlocks a user and files a skill, and the live proof | Partly built: the definition, instructions and evals are done; the live proof is open |
+| P46-05 | **Files, and a copy before every change:** `team_files.list/read/history/write/delete/restore` (the Files screen's own routes, as the asker; `bots/`, `skills/`, `TEAM.md`, `routines/` stay proposals; a delete waits for a second person); before memory is confirmed or deprecated, a bot or skill is applied at once, or a file is overwritten, deleted or restored, a copy goes to `backups/<time>/<path>` in the team's files and the call does not run if the copy cannot be saved; the Brain's rule that it can do only what the person can do | Built: app-api `ops/team-files.ts`, `source.ts` (saveCopies); live proof open |
 
 
 ---

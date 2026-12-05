@@ -33,6 +33,8 @@ export const SUPERSEDED_BRAIN_SHAS: ReadonlySet<string> = new Set([
   '960e781c34b10f9c317c8ba027fde8581e758ff9a0b5aaaae46353554b8ed2c8', // P20-LV
   'c4386ca01c4de726b803920ad682b45663ce2f02eeb885c1e1ad422fbdf70371', // P21-F
   'a02d023c82c76163c1e3e655b890bc9314452cc53d6574691c8954ac84e9ead9', // P15-13 (drive.search, no calendar.find_free_time): P16-05 renames the Drive tool and adds the free-time tool
+  '073af05df7081d4ba27ac161a675be71f68183e21728962f84b73fe8d7c03e3a', // P23-07 (reads and answers only): P46-04 gives the Brain its operation tools
+  'fea8012c262cbf317e5ec11845ef855e309a4ea2e41e4facb57ee2d200bc9a3d', // P46-04 first text (operations, no files): P46-05 adds files and copies
 ]);
 
 /** Make sure the workspace has its Brain: store the shipped definition when none is stored yet (or the stored one is a superseded shipped text), load it, retire the team Brains. Idempotent. Returns the bot's id, or null. */
