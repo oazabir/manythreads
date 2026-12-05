@@ -1,18 +1,27 @@
 import {
+  AgentUpdaterKeyResponse,
+  AgentUpdatesResponse,
   JobHistorySettingsResponse,
   MaintenanceSettingsResponse,
   PreviewRetentionResponse,
   RetentionSettingsResponse,
+  RunAgentUpdatesRequest,
+  RunAgentUpdatesResponse,
   RunMaintenanceRequest,
   RunMaintenanceResponse,
+  SetAgentUpdatesRequest,
   SetJobHistorySettingsRequest,
   SetMaintenanceSettingsRequest,
   SetRetentionSettingsRequest,
+  getAgentUpdatesRoute,
   getJobHistorySettingsRoute,
   getMaintenanceSettingsRoute,
   getRetentionSettingsRoute,
+  newAgentUpdaterKeyRoute,
   previewRetentionRoute,
+  runAgentUpdatesRoute,
   runMaintenanceRoute,
+  setAgentUpdatesRoute,
   setJobHistorySettingsRoute,
   setMaintenanceSettingsRoute,
   setRetentionSettingsRoute,
@@ -632,6 +641,12 @@ export const fetchMemoryRecallStats = () => call(getMemoryRecallStatsRoute, { re
 export const fetchJobHistorySettings = () => call(getJobHistorySettingsRoute, { response: JobHistorySettingsResponse });
 export const saveJobHistorySettings = (body: SetJobHistorySettingsRequest) =>
   call(setJobHistorySettingsRoute, { request: SetJobHistorySettingsRequest, response: JobHistorySettingsResponse }, body);
+/** Settings → Agent updates (P44-01): when Claude Code, Codex and Hermes are updated, "check now" and "update now", the updater's key. */
+export const fetchAgentUpdates = () => call(getAgentUpdatesRoute, { response: AgentUpdatesResponse });
+export const saveAgentUpdates = (body: SetAgentUpdatesRequest) => call(setAgentUpdatesRoute, { request: SetAgentUpdatesRequest, response: AgentUpdatesResponse }, body);
+export const runAgentUpdates = (body: RunAgentUpdatesRequest) => call(runAgentUpdatesRoute, { request: RunAgentUpdatesRequest, response: RunAgentUpdatesResponse }, body);
+export const makeAgentUpdaterKey = () => call(newAgentUpdaterKeyRoute, { response: AgentUpdaterKeyResponse });
+
 /** Settings → Maintenance (P43-01): the weekly housekeeping, its tasks, "run now" and "preview". */
 export const fetchMaintenanceSettings = () => call(getMaintenanceSettingsRoute, { response: MaintenanceSettingsResponse });
 export const saveMaintenanceSettings = (body: SetMaintenanceSettingsRequest) =>

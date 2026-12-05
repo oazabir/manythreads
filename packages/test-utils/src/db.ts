@@ -180,6 +180,12 @@ export const retentionMigrationSource: MigrationSource = {
   dir: fileURLToPath(new URL('../../plugins/retention/migrations/', import.meta.url)),
 };
 
+/** Migrations of the agent-updates plugin (`agent_update_settings`, `agent_update_runs`, `agent_updater`); no other plugin is needed. */
+export const agentUpdatesMigrationSource: MigrationSource = {
+  namespace: 'agent-updates',
+  dir: fileURLToPath(new URL('../../plugins/agent-updates/migrations/', import.meta.url)),
+};
+
 /** Migrations of the maintenance plugin (`maintenance_settings`, the statistics door, indexes and vacuum settings of the queue tables); no other plugin is needed. */
 export const maintenanceMigrationSource: MigrationSource = {
   namespace: 'maintenance',

@@ -171,6 +171,7 @@ export const AUDIT_ACTIONS = {
   'knowledge.base_resynced': { category: 'content', label: 'Re-read a knowledge base' },
   'retention.settings_changed': { category: 'settings', label: 'Changed retention' },
   'retention.job_history_changed': { category: 'settings', label: 'Changed job history' },
+  'agent_updates.settings_changed': { category: 'settings', label: 'Changed when agent programs update' },
   'maintenance.settings_changed': { category: 'settings', label: 'Changed weekly maintenance' },
   'linkpreview.settings_changed': { category: 'settings', label: 'Changed link previews' },
   'emoji.added': { category: 'settings', label: 'Added a custom emoji' },
@@ -216,6 +217,7 @@ export const AUDIT_ACTIONS = {
   'digest.sent': { category: 'system', label: 'Sent an email digest' },
   'digest.unsubscribed': { category: 'settings', label: 'Turned off the email digest' },
   'retention.sweep_completed': { category: 'system', label: 'Ran the retention sweep' },
+  'agent_updates.run_finished': { category: 'system', label: 'Finished an agent program update' },
   'maintenance.run_completed': { category: 'system', label: 'Ran weekly maintenance' },
   'audit.exported': { category: 'system', label: 'Exported the audit log' },
 } as const satisfies Record<string, { category: AuditCategory; label: string }>;

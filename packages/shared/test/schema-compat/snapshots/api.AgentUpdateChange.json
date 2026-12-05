@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "agent": {
+      "type": "string",
+      "enum": [
+        "claude",
+        "codex",
+        "hermes"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "weekdays": {
+      "minItems": 1,
+      "maxItems": 7,
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 6
+      }
+    },
+    "hour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23
+    }
+  },
+  "required": [
+    "agent"
+  ],
+  "additionalProperties": false
+}

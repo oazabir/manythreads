@@ -19,6 +19,12 @@
 #   the demo server layer, and the fake-llm + fake-hindsight stand-ins, and points the
 #   server at them (deploy/helm/manythreads/values-demo.yaml). A later deploy
 #   without --demo removes the stand-ins and their wiring again.
+#   --pod-images-only   build only the pod images (Hermes pod, workbench, agent pod) at the versions in the agent pins file, print their tags as
+#                       `POD_IMAGE <name> <tag>` lines (also to the file named by --emit-tags) and stop: nothing is imported or rolled out. The overnight
+#                       agent updater (tools/agent-updater, PLAN P44-02) builds a candidate this way, tests it, and only then runs a normal deploy.
+#   Agent pins: /var/lib/manythreads/agent-pins.env (MANYTHREADS_AGENT_PINS names another file), lines KEY=VALUE for CLAUDE_VERSION, CLAUDE_ACP_VERSION,
+#   CODEX_VERSION, CODEX_ACP_VERSION and HERMES_IMAGE. They override the versions pinned in the Dockerfiles, and are part of the image tags. Without the file
+#   the Dockerfiles' own pins are used, as before.
 #   --no-build skips the image build: the images are already built and imported (the CI
 #   pipeline builds once, tests the candidate in its own namespace, then promotes the very
 #   same tag here with this script).
@@ -28,6 +34,8 @@ cd "$(dirname "$0")/../.."
 REBUILD_PG=false
 DEMO=false
 BUILD=true
+POD_ONLY=false
+EMIT_TAGS=""
 TLS_MODE=""
 CF_ORIGIN=""
 ORIGIN_CERT=""
@@ -44,6 +52,8 @@ while [ "$#" -gt 0 ]; do
     --rebuild-postgres) REBUILD_PG=true ;;
     --demo) DEMO=true ;;
     --no-build) BUILD=false ;;
+    --pod-images-only) POD_ONLY=true; BUILD=false ;;
+    --emit-tags) need_value "$1" "$#"; EMIT_TAGS="$2"; shift ;;
     --tls) need_value "$1" "$#"; TLS_MODE="$2"; shift ;;
     --cf-origin) need_value "$1" "$#"; CF_ORIGIN="$2"; shift ;;
     --origin-cert) need_value "$1" "$#"; ORIGIN_CERT="$2"; shift ;;
@@ -54,7 +64,7 @@ while [ "$#" -gt 0 ]; do
     --no-wildcard) NO_WILDCARD=true ;;
     --wildcard) YES_WILDCARD=true ;;
     --apps-routing) need_value "$1" "$#"; APPS_ROUTING="$2"; shift ;;
-    *) echo "unknown argument $1 (want --rebuild-postgres, --demo, --no-build, --tls, --cf-origin, --origin-cert, --origin-key, --acme-email, --acme-staging, --dns-token-file, --wildcard, --no-wildcard or --apps-routing)"; exit 2 ;;
+    *) echo "unknown argument $1 (want --rebuild-postgres, --demo, --no-build, --pod-images-only, --emit-tags, --tls, --cf-origin, --origin-cert, --origin-key, --acme-email, --acme-staging, --dns-token-file, --wildcard, --no-wildcard or --apps-routing)"; exit 2 ;;
   esac
   shift
 done
@@ -71,6 +81,26 @@ python3 -c 'import yaml' 2>/dev/null || { echo "ERROR: python3 needs PyYAML (apt
 
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 export PATH="$PATH:/usr/local/bin"
+
+# The agent pins (P44-02): the versions of Claude Code, Codex and Hermes the pod images are built with, when the overnight updater (or a person) chose others than the
+# Dockerfiles pin. Only these keys are read, so the file cannot add a build argument of its own.
+PINS_FILE="${MANYTHREADS_AGENT_PINS:-/var/lib/manythreads/agent-pins.env}"
+AGENT_BUILD_ARGS=()
+AGENT_PINS_TEXT=""
+HERMES_PIN=""
+if [ -s "$PINS_FILE" ]; then
+  while IFS='=' read -r pin_key pin_value; do
+    case "$pin_key" in
+      CLAUDE_VERSION|CLAUDE_ACP_VERSION|CODEX_VERSION|CODEX_ACP_VERSION) AGENT_BUILD_ARGS+=(--build-arg "$pin_key=$pin_value"); AGENT_PINS_TEXT+="$pin_key=$pin_value"$'\n' ;;
+      HERMES_IMAGE) HERMES_PIN="$pin_value" ;;
+    esac
+  done < <(grep -E '^[A-Z_]+=[A-Za-z0-9@:._/+-]+$' "$PINS_FILE")
+  echo "agent pins from $PINS_FILE: ${AGENT_PINS_TEXT//$'\n'/ }${HERMES_PIN:+HERMES_IMAGE=$HERMES_PIN}"
+fi
+# The Hermes base image of one version has a tag of its own (`p<hash of the image reference>`), so changing the pin builds a new base; `manythreads/hermes:stable`, which the
+# Hermes pod image is built FROM, is pointed at the one in use just before that build.
+HERMES_IMAGE_IN_USE="${HERMES_PIN:-$(sed -n 's/^ARG HERMES_IMAGE=//p' deploy/docker/hermes.Dockerfile | head -n 1)}"
+HERMES_BASE="manythreads/hermes:p$(printf '%s' "$HERMES_IMAGE_IN_USE" | sha256sum | cut -c1-10)"
 
 # The tag of the build. The CI pipeline sets TAG (one build, tested and then promoted);
 # by hand it is the short sha of HEAD, with a content suffix when the tree is not committed.
@@ -110,7 +140,7 @@ for dir in agent-pod workbench hermes-pod; do
   repo=$( [ "$dir" = agent-pod ] && echo claude-pod || echo "$dir")
   while read -r ref; do [ -n "$ref" ] && KEEP_BUILT+=(--keep "${ref#docker.io/}"); done < <(k3s ctr -n k8s.io images ls -q 2>/dev/null | grep -E "^docker.io/manythreads/$repo:[0-9a-f]{10}\$" || true)
 done
-bash tools/devbox/disk-guard.sh check --keep "manythreads/server:$TAG" --keep "manythreads/web:$TAG" --keep-docker manythreads/hermes:stable "${KEEP_BUILT[@]}" || exit 1
+bash tools/devbox/disk-guard.sh check --keep "manythreads/server:$TAG" --keep "manythreads/web:$TAG" --keep-docker manythreads/hermes:stable --keep-docker "$HERMES_BASE" "${KEEP_BUILT[@]}" || exit 1
 
 if [ "$BUILD" = "true" ]; then
   echo "--- build images"
@@ -188,15 +218,19 @@ fi
 # pipeline builds only server+web); needs manythreads/hermes:stable (the official Hermes image by digest, deploy/docker/hermes.Dockerfile).
 PODS_ARGS=()
 if grep -q '^hermesPods:' deploy/helm/manythreads/values-live.yaml 2>/dev/null; then
-  HP_TAG=$(tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C deploy/images/hermes-pod -cf - . | sha256sum | cut -c1-10)
+  HP_TAG=$( { tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C deploy/images/hermes-pod -cf - . ; printf '%s' "$HERMES_PIN"; } | sha256sum | cut -c1-10)
   WB_TAG=$(tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C deploy/images/workbench -cf - . | sha256sum | cut -c1-10)
   if ! k3s ctr -n k8s.io images ls -q | grep -q "manythreads/hermes-pod:$HP_TAG\$"; then
     echo "--- build manythreads/hermes-pod:$HP_TAG"
     # The Hermes base comes from the upstream installer, checked against a pinned sha256. When upstream changes the script the build
     # stops; that must not stop the rest of the deploy (server, web, agent pods): the Hermes pods then keep the image tag they have,
     # and the deploy says loudly that the Hermes pod image is missing (2026-11-16: the kubelet's image GC removed an unused one).
-    if { docker image inspect manythreads/hermes:stable >/dev/null 2>&1 || docker build -f deploy/docker/hermes.Dockerfile -t manythreads/hermes:stable .; } \
+    HERMES_BASE_ARGS=(); [ -z "$HERMES_PIN" ] || HERMES_BASE_ARGS=(--build-arg "HERMES_IMAGE=$HERMES_PIN")
+    if { docker image inspect "$HERMES_BASE" >/dev/null 2>&1 || docker build "${HERMES_BASE_ARGS[@]}" -f deploy/docker/hermes.Dockerfile -t "$HERMES_BASE" .; } \
+      && docker tag "$HERMES_BASE" manythreads/hermes:stable \
       && docker build -f deploy/images/hermes-pod/Dockerfile -t "manythreads/hermes-pod:$HP_TAG" deploy/images/hermes-pod; then
+      # a base of another version is 4.5 GB: the one in use stays (as `stable` too), the others go
+      docker images --format '{{.Repository}}:{{.Tag}}' | { grep -E '^manythreads/hermes:p[0-9a-f]{10}$' || true; } | while read -r old; do [ "$old" = "$HERMES_BASE" ] || docker rmi "$old" >/dev/null 2>&1 || true; done
       IMAGES+=("manythreads/hermes-pod:$HP_TAG")
     else
       echo "WARNING: the Hermes pod image manythreads/hermes-pod:$HP_TAG did not build (see above); the rest of the deploy goes on, and a Hermes pod cannot start until it is built"
@@ -221,6 +255,8 @@ if [ "$(claude_pod_value enabled)" = "true" ]; then
   cp -r deploy/images/agent-pod/. "$CP_STAGE/"
   # the publisher container (P19-09) runs the workbench's push script, so it travels in the same image
   cp deploy/images/workbench/mt-publish.sh deploy/images/workbench/mt-askpass.sh "$CP_STAGE/"
+  # the agent pins that reach this image travel in the folder, so they are part of its tag (the Dockerfile does not read the file; deploy.sh passes them as build arguments)
+  [ -z "$AGENT_PINS_TEXT" ] || printf '%s' "$AGENT_PINS_TEXT" > "$CP_STAGE/agent-pins.env"
   mkdir -p "$CP_STAGE/bridge"
   cp -r tools/agent-bridge/src "$CP_STAGE/bridge/src"
   # the bridge as one file (it imports workspace packages, which the image does not hold); the pod runs /opt/bridge/bridge.mjs
@@ -246,12 +282,22 @@ if [ "$(claude_pod_value enabled)" = "true" ]; then
         echo "ERROR: only ${FREE_GB}G free on /; the Claude pod image is not built (free some space first, see devbox.md)"
         exit 1
       fi
-      docker build -f "$CP_STAGE/Dockerfile" -t "manythreads/$CP_NAME:$CP_TAG" "$CP_STAGE"
+      docker build "${AGENT_BUILD_ARGS[@]}" -f "$CP_STAGE/Dockerfile" -t "manythreads/$CP_NAME:$CP_TAG" "$CP_STAGE"
     fi
     IMAGES+=("manythreads/$CP_NAME:$CP_TAG")
   fi
   rm -rf "$CP_STAGE"
   if [ "$CP_NAME" = claude-pod-fake ]; then CP_ARGS=(--set "claudePod.fakeImage=manythreads/$CP_NAME:$CP_TAG"); else CP_ARGS=(--set "claudePod.image=manythreads/$CP_NAME:$CP_TAG"); fi
+fi
+
+# --pod-images-only: the candidate pod images are built (in Docker, not imported); say which and stop, before anything is imported or rolled out.
+if [ "$POD_ONLY" = true ]; then
+  {
+    [ -z "${HP_TAG:-}" ] || echo "POD_IMAGE hermes-pod $HP_TAG"
+    [ -z "${WB_TAG:-}" ] || echo "POD_IMAGE workbench $WB_TAG"
+    [ -z "${CP_TAG:-}" ] || echo "POD_IMAGE ${CP_NAME:-claude-pod} $CP_TAG"
+  } | tee "${EMIT_TAGS:-/dev/null}"
+  exit 0
 fi
 
 # The speech-to-text server (values-live.yaml asr, docs/deploy.md "Speech to text"): speaches with the model inside the image (deploy/images/asr). Nothing happens unless

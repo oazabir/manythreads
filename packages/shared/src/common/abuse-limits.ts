@@ -96,6 +96,12 @@ export const ABUSE_ROUTES: readonly AbuseRoute[] = [
   r('POST', '/api/bridge/enrol', 20, 'address', 'enrolment code: 160 random bits, single use, 15 minutes; 10 refused codes per address in 15 minutes lock the address for 15 minutes'),
   r('GET', '/api/bridge/repos', 120, 'address', 'bridge key: 256 random bits; 10 refused keys per address in 15 minutes lock the address for 15 minutes; one poll every 30 seconds per server'),
   r('GET', '/api/bridge/connect', 60, 'address', 'bridge key: 256 random bits; 10 refused keys per address in 15 minutes lock the address for 15 minutes'),
+  // Overnight agent updates (P44-01): an admin changes the schedule, asks for a run or makes the updater's key; the updater itself asks every ten minutes with its key.
+  r('PUT', '/api/workspace/agent-updates', 30, 'person'),
+  r('POST', '/api/workspace/agent-updates/run', 10, 'person'),
+  r('POST', '/api/workspace/agent-updates/updater-key', 5, 'person'),
+  r('POST', '/api/agent-updater/claim', 60, 'address', 'updater key: 256 random bits; 10 refused keys per address in 15 minutes lock the address for 15 minutes; one call every 10 minutes'),
+  r('POST', '/api/agent-updater/report', 120, 'address', 'updater key: same lock as the claim line above'),
   r('POST', '/api/admin/bot-runners/old-connections/:connectionId/adopt', 20, 'person'),
   // Connections (P8-06): a workspace admin adds a team's connection and puts its credential in; the value is sealed and never read back.
   r('POST', '/api/teams/:slug/connections', 20, 'person'),

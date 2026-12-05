@@ -800,6 +800,16 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
       reason: changes.map((c) => `${text(c['setting'])}: ${text(c['from'])} to ${text(c['to'])}`).join('; '),
     };
   },
+  'agent_updates.settings.changed': (e) => {
+    const changes = Array.isArray(e['changes']) ? (e['changes'] as Fields[]) : [];
+    const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+    return {
+      action: 'agent_updates.settings_changed',
+      who: actor(e['changedBy']),
+      target: of('agent_updates', null),
+      reason: changes.map((c) => `${text(c['setting'])}: ${text(c['from'])} to ${text(c['to'])}`).join('; '),
+    };
+  },
   'linkpreview.settings.updated': (e) => {
     const flag = (v: unknown): boolean | null => (v && typeof v === 'object' && typeof (v as Fields)['to'] === 'boolean' ? ((v as Fields)['to'] as boolean) : null);
     const count = (v: unknown): number => (v && typeof v === 'object' ? num((v as Fields)['to']) : 0);
@@ -1120,6 +1130,20 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
       target: of('maintenance', uuid(e['runId'])),
       reason: e['dryRun'] === true ? `Preview only, nothing removed (${plural(total, 'row')} would go)` : `${plural(total, 'old bookkeeping row')} removed`,
     };
+  },
+  'agent_updates.run.finished': (e) => {
+    const name = (v: unknown): string => (v === 'claude' ? 'Claude Code' : v === 'codex' ? 'Codex' : v === 'hermes' ? 'Hermes' : 'An agent program');
+    const version = (v: unknown): string => (typeof v === 'string' ? v : 'unknown');
+    const result = e['result'];
+    const what =
+      result === 'updated'
+        ? `${name(e['agent'])} updated from ${version(e['fromVersion'])} to ${version(e['toVersion'])}`
+        : result === 'current'
+          ? `${name(e['agent'])} is already the newest (${version(e['fromVersion'])})`
+          : result === 'held'
+            ? `${name(e['agent'])} update held back for now`
+            : `${name(e['agent'])} update failed; ${version(e['fromVersion'])} stays`;
+    return { action: 'agent_updates.run_finished', who: 'system', target: of('agent_updates', uuid(e['runId'])), reason: e['checkOnly'] === true ? `Check only: ${what}` : what };
   },
   'audit.export.created': (e) => ({
     action: 'audit.exported',

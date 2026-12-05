@@ -23,6 +23,7 @@ export * from './approvals/index.ts';
 export * from './audit/index.ts';
 export * from './memory/index.ts';
 export * from './retention/index.ts';
+export * from './agent-updates/index.ts';
 export * from './maintenance/index.ts';
 export * from './ops/index.ts';
 export * from './tasks/index.ts';

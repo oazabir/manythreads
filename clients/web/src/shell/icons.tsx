@@ -169,6 +169,7 @@ export const SettingsHealthIcon = proIcon(PulseIcon, 16);
 export const SettingsUsageIcon = proIcon(DatabaseIcon, 16);
 export const SettingsJobsIcon = proIcon(ArrowSyncIcon, 16);
 export const SettingsMaintenanceIcon = proIcon(TuneIcon, 16);
+export const SettingsAgentUpdatesIcon = proIcon(ArrowDownloadIcon, 16);
 export const SettingsImportIcon = proIcon(ArrowDownloadIcon, 16);
 export const SettingsTeamsIcon = proIcon(BuildingMultipleIcon, 16);
 export const SettingsTemplateIcon = proIcon(LayersIcon, 16);
