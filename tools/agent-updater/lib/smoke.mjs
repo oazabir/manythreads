@@ -62,11 +62,12 @@ export async function smokeAgentPod({ exec, image, want }) {
 }
 
 /** The Hermes pod image: it starts, `/health` answers 200, `/v1/models` is refused without the key and answered with it. */
+// The pod mounts a volume at /keys (the container's user cannot create it), so the test gives it a temporary one.
 export async function smokeHermesPod({ exec, image, getStatus, sleep }) {
   const key = randomBytes(24).toString('hex');
   const name = `agent-updater-smoke-${randomBytes(4).toString('hex')}`;
   const port = 20000 + Math.floor(Math.random() * 20000);
-  const started = await exec('docker', ['run', '-d', '--name', name, '-e', `API_SERVER_KEY=${key}`, '-p', `127.0.0.1:${port}:8642`, image], { timeoutMs: 120_000 });
+  const started = await exec('docker', ['run', '-d', '--name', name, '-e', `API_SERVER_KEY=${key}`, '--tmpfs', '/keys:uid=1000,gid=1000,mode=0755', '-p', `127.0.0.1:${port}:8642`, image], { timeoutMs: 120_000 });
   try {
     if (started.code !== 0) return { ok: false, message: `The new Hermes image did not start: ${lastLine(started.stderr)}.` };
     const url = `http://127.0.0.1:${port}`;
