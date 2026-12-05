@@ -8,7 +8,7 @@ import { useQuery } from '../app/useQuery';
 import { useHeartbeat, useWatchMyPresence } from '../presence/hooks';
 import { Brand } from './ui';
 import {
-  AddIcon, BackIcon, BellIcon, HashIcon, HookIcon, SettingsAuditIcon, SettingsDataIcon, SettingsDomainIcon, SettingsGeneralIcon, SettingsHealthIcon, SettingsAgentUpdatesIcon, SettingsJobsIcon, SettingsMaintenanceIcon,
+  AddIcon, BackIcon, BellIcon, HashIcon, HookIcon, SettingsAuditIcon, SettingsDataIcon, SettingsDomainIcon, SettingsGeneralIcon, SettingsHealthIcon, SettingsAgentUpdatesIcon, SettingsBackupsIcon, SettingsJobsIcon, SettingsMaintenanceIcon,
   SettingsImportIcon, SettingsBrainIcon, SettingsLlmIcon, SettingsMemoryIcon, SettingsMembersIcon, AppearanceIcon, SettingsProfileIcon, SettingsRolesIcon, SettingsRunnersIcon,
   SettingsSecurityIcon, SettingsSetupIcon, SettingsSignInIcon, SettingsTemplateIcon, SettingsUsageIcon, ScheduledJobsIcon, ApprovalsIcon, ConnectedAppsIcon, ChatAppsIcon,
 } from '../shell/icons';
@@ -108,6 +108,7 @@ export const WORKSPACE_NAV: ReadonlyArray<{ heading: string; items: ReadonlyArra
       { to: '/settings/workspace/jobs', label: 'Jobs', icon: SettingsJobsIcon },
       { to: '/settings/workspace/maintenance', label: 'Maintenance', icon: SettingsMaintenanceIcon },
       { to: '/settings/workspace/agent-updates', label: 'Agent updates', icon: SettingsAgentUpdatesIcon },
+      { to: '/settings/workspace/backups', label: 'Backups', icon: SettingsBackupsIcon },
       { to: '/settings/workspace/usage', label: 'Usage', icon: SettingsUsageIcon },
       { to: '/settings/workspace/import', label: 'Import', icon: SettingsImportIcon },
     ],

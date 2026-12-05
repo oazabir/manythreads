@@ -103,6 +103,11 @@ until the limit and `429` after). "Before" is the limit before task P10-14; "non
 | `PUT /api/workspace/agent-updates` | 30 per 60 s | 30 per 60 s | 60 s | person | none |
 | `POST /api/workspace/agent-updates/run` | 10 per 60 s | 10 per 60 s | 60 s | person | none |
 | `POST /api/workspace/agent-updates/updater-key` | 5 per 60 s | 5 per 60 s | 60 s | person | none |
+| `PUT /api/workspace/backups` | 30 per 60 s | 30 per 60 s | 60 s | person | none |
+| `POST /api/workspace/backups/run` | 10 per 60 s | 10 per 60 s | 60 s | person | none |
+| `POST /api/workspace/backups/test-s3` | 10 per 60 s | 10 per 60 s | 60 s | person | none |
+| `POST /api/backup-job/claim` | 60 per 60 s | 60 per 60 s | 60 s | address | job token: 256 random bits; 10 refused tokens per address in 15 minutes lock the address for 15 minutes; one call every 5 minutes |
+| `POST /api/backup-job/report` | 60 per 60 s | 60 per 60 s | 60 s | address | job token: same lock as the claim line above |
 | `POST /api/agent-updater/claim` | 60 per 60 s | 60 per 60 s | 60 s | address | updater key: 256 random bits; 10 refused keys per address in 15 minutes lock the address for 15 minutes; one call every 10 minutes |
 | `POST /api/agent-updater/report` | 120 per 60 s | 120 per 60 s | 60 s | address | updater key: same lock as the claim line above |
 | `POST /api/teams/:slug/connections` | 20 per 60 s | 20 per 60 s | 60 s | person | none |

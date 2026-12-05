@@ -91,6 +91,8 @@ export * from './retention.settings.changed.ts';
 export * from './retention.job_history.changed.ts';
 export * from './agent_updates.run.finished.ts';
 export * from './agent_updates.settings.changed.ts';
+export * from './backups.run.finished.ts';
+export * from './backups.settings.changed.ts';
 export * from './maintenance.run.completed.ts';
 export * from './maintenance.settings.changed.ts';
 export * from './linkpreview.settings.updated.ts';

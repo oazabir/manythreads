@@ -1,27 +1,36 @@
 import {
   AgentUpdaterKeyResponse,
   AgentUpdatesResponse,
+  BackupsResponse,
   JobHistorySettingsResponse,
   MaintenanceSettingsResponse,
   PreviewRetentionResponse,
   RetentionSettingsResponse,
   RunAgentUpdatesRequest,
   RunAgentUpdatesResponse,
+  RunBackupResponse,
   RunMaintenanceRequest,
   RunMaintenanceResponse,
   SetAgentUpdatesRequest,
+  SetBackupsRequest,
+  TestBackupS3Request,
+  TestBackupS3Response,
   SetJobHistorySettingsRequest,
   SetMaintenanceSettingsRequest,
   SetRetentionSettingsRequest,
   getAgentUpdatesRoute,
+  getBackupsRoute,
   getJobHistorySettingsRoute,
   getMaintenanceSettingsRoute,
   getRetentionSettingsRoute,
   newAgentUpdaterKeyRoute,
   previewRetentionRoute,
   runAgentUpdatesRoute,
+  runBackupRoute,
   runMaintenanceRoute,
   setAgentUpdatesRoute,
+  setBackupsRoute,
+  testBackupS3Route,
   setJobHistorySettingsRoute,
   setMaintenanceSettingsRoute,
   setRetentionSettingsRoute,
@@ -646,6 +655,12 @@ export const fetchAgentUpdates = () => call(getAgentUpdatesRoute, { response: Ag
 export const saveAgentUpdates = (body: SetAgentUpdatesRequest) => call(setAgentUpdatesRoute, { request: SetAgentUpdatesRequest, response: AgentUpdatesResponse }, body);
 export const runAgentUpdates = (body: RunAgentUpdatesRequest) => call(runAgentUpdatesRoute, { request: RunAgentUpdatesRequest, response: RunAgentUpdatesResponse }, body);
 export const makeAgentUpdaterKey = () => call(newAgentUpdaterKeyRoute, { response: AgentUpdaterKeyResponse });
+
+/** Settings → Backups (P45-01): the schedule, the number kept, the destination (cluster volume or S3-compatible bucket), "back up now" and "test the connection". */
+export const fetchBackups = () => call(getBackupsRoute, { response: BackupsResponse });
+export const saveBackups = (body: SetBackupsRequest) => call(setBackupsRoute, { request: SetBackupsRequest, response: BackupsResponse }, body);
+export const runBackup = () => call(runBackupRoute, { response: RunBackupResponse });
+export const testBackupS3 = (body: TestBackupS3Request) => call(testBackupS3Route, { request: TestBackupS3Request, response: TestBackupS3Response }, body);
 
 /** Settings → Maintenance (P43-01): the weekly housekeeping, its tasks, "run now" and "preview". */
 export const fetchMaintenanceSettings = () => call(getMaintenanceSettingsRoute, { response: MaintenanceSettingsResponse });

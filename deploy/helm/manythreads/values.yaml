@@ -191,9 +191,11 @@ server:
 # volume used + repository volume used).
 # The volume is a WaitForFirstConsumer claim that only the backup Job mounts, so on a cluster that binds on first use `helm --wait` sees it Pending
 # until the first run: on the first rollout either run without --wait, or start a run by hand (`kubectl create job --from=cronjob/manythreads-backup`).
+# The job that takes backups. WHEN it takes them, HOW MANY it keeps and WHERE they go (this cluster's volume or an S3-compatible bucket) are set in Settings → Backups; this job
+# asks the server every `pollSchedule` whether one is due (docs/plugins/backups.md). `retention` here is only the fallback when the job runs without that answer.
 backup:
   enabled: false
-  schedule: "17 2 * * *"
+  pollSchedule: "*/5 * * * *"
   retention: 7
   databases: [manythreads]    # add hindsight when the memory engine runs in this release
   activeDeadlineSeconds: 3600

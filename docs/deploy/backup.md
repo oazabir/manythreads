@@ -24,25 +24,33 @@ The database is dumped first, inside one snapshot, so the row counts in the mani
 
 ## Schedule, retention, where it lives
 
-The chart's `backup:` values control it. It is **off** in `values.yaml` and **on** in `values-live.yaml`.
+**Settings → Workspace → Backups** (an owner or admin) sets when a backup is taken (days, hour and minute in UTC), how many are kept, and where they go: **a volume in the cluster** or **S3-compatible storage**. Details of the page and of how the job works: [docs/plugins/backups.md](../plugins/backups.md). An install that never opens the page backs up every night at 02:15 UTC, keeps seven, on the cluster volume.
+
+The chart only provides the **backup job** and its volume. It is **off** in `values.yaml` and **on** in `values-live.yaml` and `values-install.yaml`:
 
 | Value | Default | Meaning |
 |---|---|---|
-| `backup.enabled` | `false` | turn the nightly job on |
-| `backup.schedule` | `17 2 * * *` | cron expression, UTC |
-| `backup.retention` | `7` | how many sets to keep; the oldest are deleted after each good run |
+| `backup.enabled` | `false` | switch the backup job on (the page's schedule does nothing without it) |
+| `backup.pollSchedule` | `*/5 * * * *` | how often the job asks the server whether a backup is due; a backup starts within this long of its time |
 | `backup.databases` | `[manythreads]` | databases to dump |
-| `backup.storage.size` | `10Gi` | size of the backups volume; allow `retention` + 1 times (dump + used blob space + used repository space): the new set is written before the oldest is removed |
+| `backup.retention` | `7` | only the fallback; the number kept is set on the page |
+| `backup.storage.size` | `10Gi` | size of the backups volume; allow the number kept + 1 times (dump + used blob space + used repository space): the new set is written before the oldest is removed. With S3-compatible storage the volume only holds a backup while it is copied (and any backup whose copy failed) |
 
-Enable on any install: `helm upgrade manythreads deploy/helm/manythreads --reuse-values --set backup.enabled=true`. The job writes into the volume `manythreads-backups` (kept when the release is uninstalled). A run that fails leaves no half set and deletes nothing; look at it with `kubectl -n manythreads get jobs` and `kubectl -n manythreads logs job/<name>`. Run one now: `kubectl -n manythreads create job --from=cronjob/manythreads-backup backup-now`.
+Enable on any install: `helm upgrade manythreads deploy/helm/manythreads --reuse-values --set backup.enabled=true`. The job writes into the volume `manythreads-backups` (kept when the release is uninstalled). A run that fails leaves no half set and deletes nothing; the page's History says why, and the pod's log has the detail: `kubectl -n manythreads get jobs`, `kubectl -n manythreads logs job/<name> --all-containers`. Run one now: press **Back up now** on the page (it starts within five minutes).
 
-The volume is bound by the first run (the cluster's storage class waits for a pod to use it), so `helm upgrade --wait` shows it as Pending the first time backups are switched on: roll out that first time without `--wait`, or accept the wait running out; the next upgrade after a first run is clean.
+The job's pods run every five minutes and most end in seconds with "no backup is due". The volume is bound by the first real run (the cluster's storage class waits for a pod to use it), so `helm upgrade --wait` shows it as Pending the first time backups are switched on: roll out that first time without `--wait`, or accept the wait running out; the next upgrade after a first run is clean.
 
-The dump connects as `manythreads_owner`, the only login that can read every row (the application and system roles are limited by row-level security, the database's per-row visibility rules). Its password is read from the existing Secret and is mounted in that one pod only.
+The dump connects as `manythreads_owner`, the only login that can read every row (the application and system roles are limited by row-level security, the database's per-row visibility rules). Its password is read from the existing Secret and is mounted in the dump container only.
+
+### S3-compatible storage
+
+Choose it on the page and fill in the address of the service (empty for Amazon S3), the bucket, a folder inside it, the region, and an access key. Press **Test the connection** before saving: it writes, reads back and deletes a small file and tells you in a sentence what is wrong. The key needs to list, read, write and delete objects in that bucket (a key limited to the folder is enough). Use "bucket name in the path" for MinIO, Ceph and most self-hosted stores.
+
+Each backup is copied to `<folder>/<UTC time>/` (`db-manythreads.dump`, `blobs.tar`, `repos.tar`, `manifest.txt`, …), every object is checked against its size, the oldest beyond the number kept are removed, and the copy on the cluster volume is deleted. Turn on **versioning** (and, for a disaster copy, replication to another region) on the bucket itself: the job's key can delete backups, so a leaked key can too.
 
 ## Copy sets off the box
 
-A set on the same disk as the data is protection against a mistake, not against losing the machine. Copy sets to somewhere else:
+A set on the same disk as the data is protection against a mistake, not against losing the machine. The simplest way off the box is the S3-compatible destination above. Or copy sets to somewhere else:
 
 ```
 tools/backup/pull.sh --dest /srv/manythreads-backups --with-secrets
@@ -68,6 +76,20 @@ After restoring an old set, the garbage collector for attachments compares the s
 
 The restore runs from your machine and streams the files through `kubectl exec`, staging each in the helper pod's scratch disk first: keep free disk equal to the largest file of the set on the node.
 
+## Restore from S3-compatible storage
+
+`tools/backup/fetch-s3.sh` brings a backup from the bucket onto the backups volume of a cluster, checked, and then the restore steps above apply unchanged:
+
+```
+export MANYTHREADS_S3_ENDPOINT=https://s3.example.com MANYTHREADS_S3_BUCKET=team-backups MANYTHREADS_S3_PREFIX=manythreads-backups/
+export MANYTHREADS_S3_ACCESS_KEY=... MANYTHREADS_S3_SECRET_KEY=... MANYTHREADS_S3_FORCE_PATH_STYLE=true
+tools/backup/fetch-s3.sh --list                                   # the backups in the bucket
+tools/backup/fetch-s3.sh --set latest --target-ns manythreads     # download, verify the checksums, put it on the volume
+tools/backup/restore.sh --set latest --target-ns manythreads-restore --source-ns manythreads --check-only
+```
+
+It runs from any machine with `kubectl` access and this repository's dependencies installed. It never overwrites a backup that is already on the volume. On a rebuilt machine: install the chart with `backup.enabled=true`, apply the saved key Secret, run `fetch-s3.sh`, then restore. The key Secret (`manythreads-server-secrets`) is **not** in the bucket, and the bucket's own secret key is inside the database you are restoring: keep both somewhere safe apart from the backups (`tools/backup/pull.sh --with-secrets` saves the first).
+
 ## Run the drill
 
 The drill restores the newest set into a throwaway namespace with its own scratch Postgres, **without touching the live install**, checks the result, and deletes the namespace:
@@ -79,7 +101,7 @@ tools/backup/drill.sh --set 20261029T021700Z --keep   # keep the scratch namespa
 
 It checks that every row count in the manifest matches the restored database, that every attachment file is back and one reads back byte for byte, and that every team repository is back with a `HEAD`. It prints `PASS` or `FAIL` (exit code 0 only on PASS) and:
 
-- **RPO** (recovery point objective: how much recent work you can lose): the age of the set. Worst case is one schedule interval plus the run time, so about 24 hours and a few minutes with the default schedule. Run the job more often (`backup.schedule: "17 */6 * * *"`) to shrink it; the volume must then hold more or `retention` must grow.
+- **RPO** (recovery point objective: how much recent work you can lose): the age of the set. Worst case is one schedule interval plus the run time, so about 24 hours and a few minutes with the default schedule. Choose more days and a shorter gap on the Backups page to shrink it (the page takes one time a day; for several a day, run Back up now from a timer of your own); the volume must then hold more or the number kept must grow.
 - **RTO** (recovery time objective: how long until you are working again): seconds from the start of the restore to a verified database and volumes. It excludes provisioning a machine or cluster and installing the chart. It grows roughly with the size of the set; record the number from your own install after the first drill and run the drill after every upgrade of Postgres or the chart, and at least monthly.
 
 A passing drill proves the set is whole and restorable by this procedure, not that your off-box copy exists: check that separately.

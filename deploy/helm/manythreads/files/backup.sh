@@ -13,7 +13,7 @@
 #
 # Environment: PGHOST PGUSER PGPASSWORD (the owner role, which can read every row), BACKUP_DIR, BACKUP_DATABASES (space separated),
 # BACKUP_RETENTION (sets to keep), BACKUP_BLOBS_DIR, BACKUP_REPOS_DIR (empty or missing = skip), BACKUP_STORAGE_TYPE (local | s3),
-# BACKUP_APP_VERSION, BACKUP_NAMESPACE.
+# BACKUP_APP_VERSION, BACKUP_NAMESPACE, BACKUP_RESULT_FILE (optional: the name of the set is written there when it is done).
 set -euo pipefail
 
 BACKUP_DIR=${BACKUP_DIR:-/backups}
@@ -182,6 +182,8 @@ echo "duration_seconds=$(($(date +%s) - STARTED))" >>"$MANIFEST"
 echo "complete=yes" >>"$MANIFEST"
 
 mv "$WORK" "$BACKUP_DIR/$SET"
+# The job's dump step (files/backup-run.sh) reads the name of the set from here.
+[ -z "${BACKUP_RESULT_FILE:-}" ] || printf '%s\n' "$SET" >"$BACKUP_RESULT_FILE"
 log "set $SET written ($(du -sh "$BACKUP_DIR/$SET" | cut -f1))"
 
 # Keep the newest BACKUP_RETENTION sets. Only directories named like a set are ever removed. A failed run left no set behind (the trap above).

@@ -58,6 +58,8 @@ spec:
               value: postgres://{{ .Values.postgres.systemRole }}:$(MANYTHREADS_SYSTEM_PASSWORD)@{{ include "manythreads.pgHost" . }}:5432/{{ .Values.postgres.database }}
             - name: MANYTHREADS_KMS_KEY
               valueFrom: { secretKeyRef: { name: manythreads-server-secrets, key: kms-key } }
+            - name: MANYTHREADS_BACKUP_TOKEN
+              valueFrom: { secretKeyRef: { name: manythreads-server-secrets, key: backup-token, optional: true } }
             - { name: MANYTHREADS_PUBLIC_URL, value: {{ .Values.publicUrl | default (printf "https://%s" .Values.domain) | quote }} }
             {{- /* Behind Cloudflare the client is one proxy hop further out (Cloudflare appends to X-Forwarded-For too). An explicit server.env value wins. */}}
             {{- $tlsMode := include "manythreads.tlsMode" . }}

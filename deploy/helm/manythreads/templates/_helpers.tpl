@@ -222,3 +222,13 @@ turn:
   {{- end }}
 {{- end }}
 {{- end }}
+
+{{/* The environment of the backup job's two steps that talk to the server (templates/backup.yaml): where it is, and the token only the chart and the server share. */}}
+{{- define "manythreads.backupJobEnv" -}}
+- { name: HOME, value: /tmp }
+- { name: BACKUP_DIR, value: /backups }
+- { name: BACKUP_WORK_DIR, value: /work }
+- { name: MANYTHREADS_BACKUP_URL, value: {{ printf "http://manythreads-server:%v" .Values.server.port | quote }} }
+- name: MANYTHREADS_BACKUP_TOKEN
+  valueFrom: { secretKeyRef: { name: manythreads-server-secrets, key: backup-token } }
+{{- end }}

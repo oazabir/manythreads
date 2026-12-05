@@ -113,6 +113,8 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'retention.job_history.changed': { changedBy: id(13), keepDays: { from: 7, to: 30 }, changedAt: AT },
   'agent_updates.settings.changed': { changedBy: id(13), changes: [{ setting: 'Codex days', from: 'Sunday', to: 'Sunday, Wednesday' }], changedAt: AT },
   'agent_updates.run.finished': { runId: id(81), agent: 'claude', trigger: 'scheduled', checkOnly: false, result: 'updated', fromVersion: '2.1.323', toVersion: '2.1.334', finishedAt: AT },
+  'backups.settings.changed': { changedBy: id(13), changes: [{ setting: 'Destination', from: 'A volume in the cluster', to: 'S3-compatible storage' }], changedAt: AT },
+  'backups.run.finished': { runId: id(82), trigger: 'scheduled', result: 'ok', destination: 's3', setName: '20261205T021500Z', bytes: 123456, finishedAt: AT },
   'maintenance.settings.changed': { changedBy: id(13), changes: [{ setting: 'Outbox days', from: '14', to: '30' }], changedAt: AT },
   'maintenance.run.completed': { runId: id(80), dryRun: false, trigger: 'weekly', tasks: [{ id: 'outbox', count: 12 }, { id: 'statistics', count: 3 }], durationMs: 40 },
   'linkpreview.settings.updated': { changedBy: id(13), enabled: { from: true, to: false }, allowCount: { from: 0, to: 2 }, denyCount: { from: 1, to: 1 }, at: AT },

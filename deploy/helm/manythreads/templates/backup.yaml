@@ -1,16 +1,20 @@
 {{- if .Values.backup.enabled }}
 {{- /*
-  Backups (docs/deploy/backup.md). A CronJob writes one set per run into the claim `manythreads-backups`: a pg_dump of each database in
-  backup.databases, a tar of the attachment store (local store only) and a tar of the team repositories, with a manifest of sizes,
-  checksums and row counts; the newest backup.retention sets are kept. The script is files/backup.sh, mounted from a ConfigMap.
-  The dump connects as the owner role: it is the only login that reads every row (the app and system roles are subject to row-level
-  security and cannot be given a bypass without a superuser step of their own), and the Secret is mounted in this one pod only.
-  The blob and repository claims are ReadWriteOnce, so the pod is placed on the server pod's node and mounts them read-only.
-  A set on the same disk as the data is not a disaster backup: copy sets off the box (tools/backup/pull.sh).
+  Backups (docs/deploy/backup.md, docs/plugins/backups.md). The schedule, the number of backups kept and the destination (the claim `manythreads-backups`, or an S3-compatible
+  bucket) are set in Settings → Backups, not here. This CronJob only asks, every five minutes (`backup.pollSchedule`), whether a backup is due. Each pod has three steps:
+    claim   (init)  the job's own program (packages/plugins/backups/runner/main.ts, from the server image) asks the server; nothing due ends the pod in seconds;
+    dump    (init)  files/backup-run.sh runs files/backup.sh: a pg_dump of each database in backup.databases, a tar of the attachment store (local store only) and a tar
+                    of the team repositories, with a manifest of sizes, checksums and row counts, written into the claim; the newest `retention` sets are kept there;
+    finish          copies the set to the bucket when that is the destination (checking it arrived, keeping the newest `retention`, removing the local copy) and reports.
+  The dump connects as the owner role: it is the only login that reads every row (the app and system roles are subject to row-level security and cannot be given a bypass
+  without a superuser step of their own), and the Secret is mounted in the dump container only. The bucket's keys come from the server with the run, and live in the pod's
+  memory and its /work folder (mode 600) only. The blob and repository claims are ReadWriteOnce, so the pod is placed on the server pod's node and mounts them read-only.
+  A set on the same disk as the data is not a disaster backup: choose S3-compatible storage in Settings, or copy sets off the box (tools/backup/pull.sh).
 */ -}}
 {{- $b := .Values.backup }}
 {{- if not (regexMatch "^[0-9]+$" (toString $b.retention)) }}{{ fail "backup.retention must be a whole number of sets to keep" }}{{ end }}
 {{- if lt (int $b.retention) 1 }}{{ fail "backup.retention must be at least 1" }}{{ end }}
+{{- if not .Values.server.enabled }}{{ fail "backup.enabled needs server.enabled: the backup job asks the server whether a backup is due" }}{{ end }}
 {{- if not $b.databases }}{{ fail "backup.databases must name at least one database" }}{{ end }}
 {{- $localBlobs := and .Values.server.enabled (eq .Values.server.storage.type "local") .Values.server.blobs.persistence.enabled }}
 {{- $repos := and .Values.server.enabled .Values.server.repos.persistence.enabled }}
@@ -44,6 +48,8 @@ metadata:
 data:
   backup.sh: |
 {{ .Files.Get "files/backup.sh" | indent 4 }}
+  backup-run.sh: |
+{{ .Files.Get "files/backup-run.sh" | indent 4 }}
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -53,15 +59,17 @@ metadata:
     {{- include "manythreads.labels" . | nindent 4 }}
     app.kubernetes.io/component: backup
 spec:
-  schedule: {{ $b.schedule | quote }}
+  schedule: {{ $b.pollSchedule | quote }}
   timeZone: "Etc/UTC"
   concurrencyPolicy: Forbid
-  startingDeadlineSeconds: 3600
-  successfulJobsHistoryLimit: 3
+  # a missed ask is not made up: the next one is five minutes away
+  startingDeadlineSeconds: 240
+  successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      backoffLimit: 1
+      # a run that failed after it was claimed is reported failed; asking again would find nothing to do
+      backoffLimit: 0
       activeDeadlineSeconds: {{ $b.activeDeadlineSeconds }}
       template:
         metadata:
@@ -86,11 +94,28 @@ spec:
                     matchLabels:
                       app.kubernetes.io/component: server
           {{- end }}
-          containers:
-            - name: backup
+          initContainers:
+            - name: claim
+              image: {{ include "manythreads.imageRef" (dict "image" .Values.server.image "tag" .Values.imageTag) }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              workingDir: /app/packages/plugins/backups
+              command: ["/app/node_modules/.bin/tsx", "runner/main.ts", "claim"]
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 384Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                {{- include "manythreads.backupJobEnv" . | nindent 16 }}
+              volumeMounts:
+                - { name: work, mountPath: /work }
+                - { name: tmp, mountPath: /tmp }
+            - name: dump
               image: {{ .Values.postgres.image }}   # the database image: pg_dump of the same major version as the server
               imagePullPolicy: {{ .Values.imagePullPolicy }}
-              command: ["bash", "/scripts/backup.sh"]
+              command: ["bash", "/scripts/backup-run.sh"]
               {{- with $b.resources }}
               resources:
                 {{- toYaml . | nindent 16 }}
@@ -107,9 +132,10 @@ spec:
                   valueFrom: { secretKeyRef: { name: manythreads-db-owner, key: password } }
                 - { name: PGCONNECT_TIMEOUT, value: "30" }
                 - { name: BACKUP_DIR, value: /backups }
+                - { name: BACKUP_WORK_DIR, value: /work }
                 - { name: BACKUP_DATABASES, value: {{ join " " $b.databases | quote }} }
                 - { name: BACKUP_MAIN_DB, value: {{ .Values.postgres.database | quote }} }
-                - { name: BACKUP_RETENTION, value: {{ $b.retention | quote }} }
+                - { name: BACKUP_RETENTION, value: {{ $b.retention | quote }} }   # the fallback; the run brings the retention set in Settings
                 - { name: BACKUP_STORAGE_TYPE, value: {{ .Values.server.storage.type | quote }} }
                 - { name: BACKUP_APP_VERSION, value: {{ .Values.imageTag | quote }} }
                 - name: BACKUP_NAMESPACE
@@ -123,6 +149,7 @@ spec:
               volumeMounts:
                 - { name: script, mountPath: /scripts, readOnly: true }
                 - { name: backups, mountPath: /backups }
+                - { name: work, mountPath: /work }
                 - { name: tmp, mountPath: /tmp }
                 {{- if $localBlobs }}
                 - { name: blobs, mountPath: {{ .Values.server.blobs.persistence.mountPath | quote }}, readOnly: true }
@@ -130,6 +157,25 @@ spec:
                 {{- if $repos }}
                 - { name: repos, mountPath: {{ .Values.server.repos.persistence.mountPath | quote }}, readOnly: true }
                 {{- end }}
+          containers:
+            - name: finish
+              image: {{ include "manythreads.imageRef" (dict "image" .Values.server.image "tag" .Values.imageTag) }}
+              imagePullPolicy: {{ .Values.imagePullPolicy }}
+              workingDir: /app/packages/plugins/backups
+              command: ["/app/node_modules/.bin/tsx", "runner/main.ts", "finish"]
+              resources:
+                requests: { cpu: 10m, memory: 64Mi }
+                limits: { memory: 512Mi }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              env:
+                {{- include "manythreads.backupJobEnv" . | nindent 16 }}
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: work, mountPath: /work }
+                - { name: tmp, mountPath: /tmp }
           volumes:
             - name: script
               configMap: { name: manythreads-backup-script, defaultMode: 0555 }
@@ -137,6 +183,8 @@ spec:
               persistentVolumeClaim: { claimName: manythreads-backups }
             - name: tmp
               emptyDir: {}
+            - name: work
+              emptyDir: { medium: Memory, sizeLimit: 64Mi }
             {{- if $localBlobs }}
             - name: blobs
               persistentVolumeClaim: { claimName: manythreads-blobs, readOnly: true }

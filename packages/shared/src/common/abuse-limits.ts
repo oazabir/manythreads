@@ -100,6 +100,12 @@ export const ABUSE_ROUTES: readonly AbuseRoute[] = [
   r('PUT', '/api/workspace/agent-updates', 30, 'person'),
   r('POST', '/api/workspace/agent-updates/run', 10, 'person'),
   r('POST', '/api/workspace/agent-updates/updater-key', 5, 'person'),
+  // Backups (P45-01): an admin changes the schedule or destination, asks for a backup or tests the bucket; the backup job asks every five minutes with its token.
+  r('PUT', '/api/workspace/backups', 30, 'person'),
+  r('POST', '/api/workspace/backups/run', 10, 'person'),
+  r('POST', '/api/workspace/backups/test-s3', 10, 'person'),
+  r('POST', '/api/backup-job/claim', 60, 'address', 'job token: 256 random bits; 10 refused tokens per address in 15 minutes lock the address for 15 minutes; one call every 5 minutes'),
+  r('POST', '/api/backup-job/report', 60, 'address', 'job token: same lock as the claim line above'),
   r('POST', '/api/agent-updater/claim', 60, 'address', 'updater key: 256 random bits; 10 refused keys per address in 15 minutes lock the address for 15 minutes; one call every 10 minutes'),
   r('POST', '/api/agent-updater/report', 120, 'address', 'updater key: same lock as the claim line above'),
   r('POST', '/api/admin/bot-runners/old-connections/:connectionId/adopt', 20, 'person'),

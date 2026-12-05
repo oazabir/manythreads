@@ -800,6 +800,16 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
       reason: changes.map((c) => `${text(c['setting'])}: ${text(c['from'])} to ${text(c['to'])}`).join('; '),
     };
   },
+  'backups.settings.changed': (e) => {
+    const changes = Array.isArray(e['changes']) ? (e['changes'] as Fields[]) : [];
+    const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+    return {
+      action: 'backups.settings_changed',
+      who: actor(e['changedBy']),
+      target: of('backups', null),
+      reason: changes.map((c) => `${text(c['setting'])}: ${text(c['from'])} to ${text(c['to'])}`).join('; '),
+    };
+  },
   'agent_updates.settings.changed': (e) => {
     const changes = Array.isArray(e['changes']) ? (e['changes'] as Fields[]) : [];
     const text = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -1130,6 +1140,12 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
       target: of('maintenance', uuid(e['runId'])),
       reason: e['dryRun'] === true ? `Preview only, nothing removed (${plural(total, 'row')} would go)` : `${plural(total, 'old bookkeeping row')} removed`,
     };
+  },
+  'backups.run.finished': (e) => {
+    const where = e['destination'] === 's3' ? 'to S3-compatible storage' : e['destination'] === 'pvc' ? 'to the cluster volume' : '';
+    const set = typeof e['setName'] === 'string' ? ` ${e['setName']}` : '';
+    const reason = e['result'] === 'ok' ? `Backup${set} written ${where}`.trim() : `Backup${set} failed ${where}`.trim();
+    return { action: 'backups.run_finished', who: 'system', target: of('backups', uuid(e['runId'])), reason };
   },
   'agent_updates.run.finished': (e) => {
     const name = (v: unknown): string => (v === 'claude' ? 'Claude Code' : v === 'codex' ? 'Codex' : v === 'hermes' ? 'Hermes' : 'An agent program');

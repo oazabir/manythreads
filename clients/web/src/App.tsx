@@ -30,6 +30,7 @@ import { WorkspaceHttps } from './screens/https/WorkspaceHttps';
 import { SystemHealth } from './screens/health/SystemHealth';
 import { JobSettings } from './screens/admin/jobs/JobSettings';
 import { AgentUpdates } from './screens/admin/agent-updates/AgentUpdates';
+import { Backups } from './screens/admin/backups/Backups';
 import { Maintenance } from './screens/admin/maintenance/Maintenance';
 import { Audit } from './screens/audit/Audit';
 import { BotUsage, TeamUsage, WorkspaceUsage } from './screens/usage/UsageScreens';
@@ -222,6 +223,7 @@ function AppRoutes() {
               <Route path="jobs" element={<JobSettings />} />
               <Route path="maintenance" element={<Maintenance />} />
               <Route path="agent-updates" element={<AgentUpdates />} />
+              <Route path="backups" element={<Backups />} />
               <Route path="guardrails" element={<Guardrails />} />
               <Route path="audit" element={<Audit />} />
               <Route path="usage" element={<WorkspaceUsage />} />

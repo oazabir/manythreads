@@ -67,6 +67,21 @@ start_reader() {
 YAML
 }
 
+# start_writer NAMESPACE IMAGE: a pod that mounts the backups volume for writing; sets WRITER (pod name) and WRITER_NS. Only fetch-s3.sh uses it.
+start_writer() {
+  local ns=$1 image=$2
+  WRITER="manythreads-backup-writer-$RANDOM"
+  WRITER_NS=$ns
+  kubectl -n "$ns" get pvc manythreads-backups >/dev/null 2>&1 || die "no backups volume (pvc manythreads-backups) in namespace $ns: is backup.enabled set?"
+  start_pod "$ns" "$WRITER" "$image" <<YAML
+      command: ["sleep", "3600"]
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+      volumeMounts: [{ name: backups, mountPath: /backups }]
+  securityContext: { fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+  volumes: [{ name: backups, persistentVolumeClaim: { claimName: manythreads-backups } }]
+YAML
+}
+
 reader_sh() { kubectl -n "$READER_NS" exec "$READER" -- sh -c "$1"; }
 
 # resolve_set REQUESTED: "latest" or a set name; sets SET, SET_DIR and MANIFEST_TEXT, and checks the set is whole.

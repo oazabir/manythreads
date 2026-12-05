@@ -34,6 +34,7 @@ export * from './memory.ts';
 export * from './retention.ts';
 export * from './job-history.ts';
 export * from './agent-updates.ts';
+export * from './backups.ts';
 export * from './maintenance.ts';
 export * from './task.ts';
 export * from './scheduled-job.ts';

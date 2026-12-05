@@ -186,6 +186,12 @@ export const agentUpdatesMigrationSource: MigrationSource = {
   dir: fileURLToPath(new URL('../../plugins/agent-updates/migrations/', import.meta.url)),
 };
 
+/** Migrations of the backups plugin (`backup_settings`, `backup_runs`, `backup_job`); no other plugin is needed. */
+export const backupsMigrationSource: MigrationSource = {
+  namespace: 'backups',
+  dir: fileURLToPath(new URL('../../plugins/backups/migrations/', import.meta.url)),
+};
+
 /** Migrations of the maintenance plugin (`maintenance_settings`, the statistics door, indexes and vacuum settings of the queue tables); no other plugin is needed. */
 export const maintenanceMigrationSource: MigrationSource = {
   namespace: 'maintenance',

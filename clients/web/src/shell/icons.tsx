@@ -9,7 +9,7 @@ import {
 } from '@proicons/react';
 import { BeakerIcon, ChatQuestionIcon, CodeIcon, ColorPaletteIcon, MegaphoneIcon } from '@proicons/react';
 import { CalendarIcon, CheckboxListIcon, ClipboardIcon, PersonMultipleIcon, VideoClipIcon } from '@proicons/react';
-import { ArrowDownloadIcon, BrainIcon, ComputerIcon, DatabaseIcon, GlobeIcon, HomeIcon, KeyIcon, LayersIcon, LockOpenIcon, PersonIcon, PulseIcon, RocketIcon, ShieldCheckmarkIcon, ShieldIcon, TaskListIcon } from '@proicons/react';
+import { ArchiveIcon, ArrowDownloadIcon, BrainIcon, ComputerIcon, DatabaseIcon, GlobeIcon, HomeIcon, KeyIcon, LayersIcon, LockOpenIcon, PersonIcon, PulseIcon, RocketIcon, ShieldCheckmarkIcon, ShieldIcon, TaskListIcon } from '@proicons/react';
 import { EyeIcon, EyeOffIcon, OpenIcon, RecordStopIcon } from '@proicons/react';
 import { BarChartIcon, CodeSquareIcon, QuoteIcon, TextBoldIcon, TextBulletListIcon, TextFontIcon, TextItalicIcon, TextNumberListIcon, TextStrikethroughIcon } from '@proicons/react';
 import { ChatIcon, CopyIcon, PinIcon, PinOffIcon, ShareIcon, ThumbsDownIcon, ThumbsUpIcon, PanelLeftIcon, PanelRightIcon, SaveIcon, ChevronRightIcon } from '@proicons/react';
@@ -170,6 +170,7 @@ export const SettingsUsageIcon = proIcon(DatabaseIcon, 16);
 export const SettingsJobsIcon = proIcon(ArrowSyncIcon, 16);
 export const SettingsMaintenanceIcon = proIcon(TuneIcon, 16);
 export const SettingsAgentUpdatesIcon = proIcon(ArrowDownloadIcon, 16);
+export const SettingsBackupsIcon = proIcon(ArchiveIcon, 16);
 export const SettingsImportIcon = proIcon(ArrowDownloadIcon, 16);
 export const SettingsTeamsIcon = proIcon(BuildingMultipleIcon, 16);
 export const SettingsTemplateIcon = proIcon(LayersIcon, 16);
