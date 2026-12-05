@@ -1,25 +1,25 @@
-/* Settings → Backups (PLAN P45-01). Classes are prefixed `bk-`; shared classes (.box, .box-h, .fld, .btn, .check, .notice) are used, never redefined. Tokens only. */
-.bk-body p {
+/* Settings → Backups (PLAN P45-01). Classes are prefixed `bu-`; shared classes (.box, .box-h, .fld, .btn, .check, .notice) are used, never redefined. Tokens only. */
+.bu-body p {
   max-width: 64ch;
   margin: 0 0 10px;
 }
 
-.bk-note {
+.bu-note {
   color: var(--mute);
   font-size: var(--fs-small);
 }
 
-.bk-error {
+.bu-error {
   color: var(--alert-ink);
   font-size: var(--fs-small);
 }
 
-.bk-ok {
+.bu-ok {
   color: var(--ok-ink, var(--ink));
   font-size: var(--fs-small);
 }
 
-.bk-sr {
+.bu-sr {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -28,19 +28,19 @@
   white-space: nowrap;
 }
 
-.bk-when {
+.bu-when {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
   margin: 10px 0;
 }
 
-.bk-when input,
-.bk-when select {
+.bu-when input,
+.bu-when select {
   max-width: 220px;
 }
 
-.bk-days {
+.bu-days {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
@@ -49,14 +49,14 @@
   border: 0;
 }
 
-.bk-days legend {
+.bu-days legend {
   margin-bottom: 4px;
   padding: 0;
   color: var(--faint);
   font-size: var(--fs-small);
 }
 
-.bk-choices {
+.bu-choices {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -65,7 +65,7 @@
   border: 0;
 }
 
-.bk-choice {
+.bu-choice {
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -74,27 +74,27 @@
   border-radius: var(--radius-sm);
 }
 
-.bk-choice span {
+.bu-choice span {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.bk-choice input {
+.bu-choice input {
   margin-top: 3px;
 }
 
-.bk-s3[hidden] {
+.bu-s3[hidden] {
   display: none;
 }
 
-.bk-s3 .fld input {
+.bu-s3 .fld input {
   width: 100%;
   max-width: 420px;
 }
 
-.bk-actions {
+.bu-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -102,7 +102,7 @@
   margin: 10px 0;
 }
 
-.bk-table {
+.bu-table {
   width: 100%;
   max-width: 100%;
   margin-bottom: 12px;
@@ -110,15 +110,15 @@
   font-size: var(--fs-small);
 }
 
-.bk-table th,
-.bk-table td {
+.bu-table th,
+.bu-table td {
   padding: 4px 8px;
   border-bottom: 1px solid var(--hairline);
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-.bk-table thead th {
+.bu-table thead th {
   color: var(--faint);
   font-weight: 600;
 }

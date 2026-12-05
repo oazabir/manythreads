@@ -362,12 +362,14 @@ describe('the chart', () => {
     expect(r.out).not.toContain('manythreads-backup');
   });
 
-  it.skipIf(!haveHelm)('renders the volume, the script and a daily CronJob when enabled', () => {
-    const r = render(['--set', 'backup.enabled=true', '--set', 'backup.retention=5', '--set', 'backup.schedule=30 1 * * *']);
+  it.skipIf(!haveHelm)('renders the volume, the scripts and a five-minute poller CronJob when enabled', () => {
+    const r = render(['--set', 'backup.enabled=true', '--set', 'backup.retention=5', '--set', 'backup.pollSchedule=*/10 * * * *']);
     expect(r.code, r.out).toBe(0);
     expect(r.out).toContain('name: manythreads-backups');
     expect(r.out).toContain('kind: CronJob');
-    expect(r.out).toContain('schedule: "30 1 * * *"');
+    expect(r.out).toContain('schedule: "*/10 * * * *"');
+    expect(r.out).toContain('backup-run.sh: |');
+    expect(r.out).toMatch(/name: MANYTHREADS_BACKUP_TOKEN\s+valueFrom: \{ secretKeyRef: \{ name: manythreads-server-secrets, key: backup-token/);
     expect(r.out).toContain('name: BACKUP_RETENTION, value: "5"');
     expect(r.out).toContain('claimName: manythreads-blobs, readOnly: true');
     expect(r.out).toContain('claimName: manythreads-repos, readOnly: true');

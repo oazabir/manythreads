@@ -28,10 +28,10 @@ cleanup_created() {
   CREATED_PODS=()
 }
 
-# image_of_database NAMESPACE: the image the database pods of that install run (pg_dump / pg_restore of the matching major version).
+# image_of_database NAMESPACE: the image the database pods of that install run (pg_dump / pg_restore of the matching major version). The backup job's "dump" step uses it.
 image_of_database() {
   local ns=$1 img
-  img=$(kubectl -n "$ns" get cronjob manythreads-backup -o jsonpath='{.spec.jobTemplate.spec.template.spec.containers[0].image}' 2>/dev/null || true)
+  img=$(kubectl -n "$ns" get cronjob manythreads-backup -o jsonpath='{.spec.jobTemplate.spec.template.spec.initContainers[?(@.name=="dump")].image}' 2>/dev/null || true)
   if [ -z "$img" ]; then
     img=$(kubectl -n "$ns" get pods -l cnpg.io/cluster=manythreads-pg -o jsonpath='{.items[0].spec.containers[0].image}' 2>/dev/null || true)
   fi

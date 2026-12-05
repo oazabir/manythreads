@@ -59,7 +59,7 @@ info "set $SET downloaded and verified"
 [ -n "$IMAGE" ] || IMAGE=$(image_of_database "$TARGET_NS")
 [ -n "$IMAGE" ] || die "could not find the database image in $TARGET_NS; pass --image"
 start_writer "$TARGET_NS" "$IMAGE"
-if kubectl -n "$WRITER_NS" exec "$WRITER" -- sh -c "test -e '/backups/$SET'"; then die "/backups/$SET exists already on the volume of $TARGET_NS; nothing was changed"; fi
+if kubectl -n "$WRITER_NS" exec "$WRITER" -- sh -c "test -e '/backups/$SET'" 2>/dev/null; then die "/backups/$SET exists already on the volume of $TARGET_NS; nothing was changed"; fi
 PART=".incoming-$SET"
 kubectl -n "$WRITER_NS" exec "$WRITER" -- sh -c "mkdir '/backups/$PART'"
 for f in $(ls -1 "$DIR"); do
