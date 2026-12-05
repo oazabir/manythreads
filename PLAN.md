@@ -1173,7 +1173,7 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 |---|---|---|
 | P46-01 | **The door:** the server calls one of its own routes in-process as a named person (one-time secret, one method and route template, run id on the request); SDK `ctx.api`, manifest extension `api.act`; tests that an outside caller cannot use it | Not built |
 | P46-02 | **People and channels:** plugin `app-api` (a tool source) with the catalog in shared; `people.list/invite/set_role/lock/unlock`, `channels.list/create/rename/archive/unarchive/add_member/remove_member`; approval cards for the risky ones; no tools for a run without an asker | Not built |
-| P46-03 | **Memory, knowledge, bots and skills:** `memory.concepts/confirm/deprecate`, `knowledge.list/create_base/add_url/remove_source`, `bots.list/read/propose_create/propose_change`, `skills.list/read/propose` (a proposal as the asker, applied at once only when the asker may and a person approved) | Not built |
+| P46-03 | **Memory, knowledge, bots and skills:** `memory.concepts/confirm/deprecate`, `knowledge.list/create_base/add_url/remove_source`, `bots.list/read/propose`, `skills.list/read/propose` (a proposal as the asker, applied at once only when the asker may and a person approved) | Not built |
 | P46-04 | **The Brain uses them:** the workspace Brain's definition and instructions, the Approvals card wording, docs/plugins/app-api.md, an e2e of a conversation that locks and unlocks a user and files a skill, and the live proof | Not built |
 
 

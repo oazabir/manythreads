@@ -14,10 +14,11 @@ export const channelsList = operation({
   description: 'Lists the channels of one team that the person asking may see: id, name, purpose, whether it is private. Needs the team\'s slug. Use it to find a channelId.',
   kind: 'read',
   approval: 'never',
-  input: z.strictObject({ team: TeamSlug.describe('The team\'s slug, for example "engineering".') }),
+  input: z.strictObject({ team: TeamSlug.optional().describe('The team\'s slug, for example "engineering". Leave it out for the team you were asked in.') }),
+  needsTeam: true,
   method: 'GET',
   route: '/api/teams/:slug/channels',
-  request: (i) => ({ params: { slug: i.team } }),
+  request: (i) => ({ params: { slug: i.team as string } }),
   answer: (body) => {
     const b = body as { channels?: unknown[]; groups?: Array<{ channels?: unknown[] }> };
     const flat = b.channels ?? (b.groups ?? []).flatMap((g) => g.channels ?? []);
@@ -31,14 +32,15 @@ export const channelsCreate = operation({
   kind: 'write',
   approval: 'never',
   input: z.strictObject({
-    team: TeamSlug.describe('The team\'s slug.'),
+    team: TeamSlug.optional().describe('The team\'s slug. Leave it out for the team you were asked in.'),
     name: ChannelNameInput.describe('Lowercase words, digits and dashes.'),
     purpose: ChannelPurpose.optional().describe('One line about what the channel is for.'),
     private: z.boolean().optional().describe('True for a private channel.'),
   }),
+  needsTeam: true,
   method: 'POST',
   route: '/api/teams/:slug/channels',
-  request: (i) => ({ params: { slug: i.team }, body: { name: i.name, ...(i.purpose !== undefined ? { purpose: i.purpose } : {}), ...(i.private !== undefined ? { private: i.private } : {}) } }),
+  request: (i) => ({ params: { slug: i.team as string }, body: { name: i.name, ...(i.purpose !== undefined ? { purpose: i.purpose } : {}), ...(i.private !== undefined ? { private: i.private } : {}) } }),
   answer: (body) => channelLine((body as { channel?: unknown }).channel),
 });
 

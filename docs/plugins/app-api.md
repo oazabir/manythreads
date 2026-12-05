@@ -30,12 +30,20 @@ Each operation says `approval: 'never'` (runs at once) or `'always'` (waits as a
 | `people.lock`, `people.unlock` | at once | `PATCH /api/workspace/members/:personId` |
 | `channels.list` | at once (read) | `GET /api/teams/:slug/channels` |
 | `channels.create`, `update`, `archive`, `unarchive`, `add_member`, `remove_member` | at once | the channel routes |
+| `memory.concepts` | at once (read) | `GET /api/teams/:slug/memory/concepts` |
+| `memory.confirm`, `memory.deprecate` | at once | `POST …/memory/concepts/:path/confirm` and `/deprecate` |
+| `knowledge.list` | at once (read) | `GET /api/teams/:slug/knowledge` |
+| `knowledge.create_base`, `knowledge.add_url`, `knowledge.remove_source` | after approval | the knowledge routes |
+| `bots.list`, `bots.read`, `skills.list`, `skills.read` | at once (read) | the bots roster and the repo's tree and blob routes |
+| `bots.propose`, `skills.propose` | a plain proposal at once; `apply: true` after approval | `POST /api/teams/:slug/proposals` |
 
-Memory, knowledge, bots and skills follow in P46-03.
+**Bots and skills are proposals.** `bots/` and `skills/` change only through a proposal that a lead of the team applies (a workspace admin, to add a bot): that rule is kept. `bots.propose` and `skills.propose` file the proposal in the name of the person who asked, with the proposals plugin's own checks (the strict BOT.md parser, the size limit, the open-proposal limit); the proposal itself, with its diff, is the review, so a plain one needs no card. `apply: true` is the one-step "propose and apply" that only a lead or an admin has, and it changes a live bot or skill, so it waits for a second person. The answer says whether the asker could apply it (`canApplyNow`), so the bot never promises a change that a lead still has to make.
+
+**The team.** Every operation that works inside a team takes an optional `team` (its slug). Left out, it means the team the bot belongs to. The workspace Brain belongs to none, so it is told to ask which team.
 
 ## Giving a bot the operations
 
-A bot holds an operation by listing its name in `capabilities.native` of its BOT.md, like any capability. A bot that only creates its own skills lists `skills.propose` and nothing else of this plugin. An operation is not in a bot's tool list unless it is granted **and** the run has an asker.
+A bot holds an operation by listing its name in `capabilities.native` of its BOT.md, like any capability. A bot that only creates its own skills lists `skills.list`, `skills.read` and `skills.propose` and nothing else of this plugin; it then drafts a skill for the person it is talking to, who or whose lead decides whether it becomes one. An operation is not in a bot's tool list unless it is granted **and** the run has an asker.
 
 ## Adding an operation
 

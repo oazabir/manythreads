@@ -1,7 +1,7 @@
 import { conflict, forbidden, invalid, notFound, type ApiDoor, type BotRunHandle, type PluginTx, type ToolApprovalCard, type ToolSource } from '@manythreads/sdk';
 import { z } from 'zod';
 import { OPERATIONS, operationNamed } from './ops/index.ts';
-import { clipLists, type Operation } from './operation.ts';
+import { approvalOf, clipLists, type Operation } from './operation.ts';
 
 // The operations as a source of tools (PLAN P46-02). The gateway asks `offered` which a bot may list and hands `call` the one it invoked AFTER the capability broker
 // allowed it (the bot's BOT.md grants the name; `needsApproval` there adds a card on top). This source adds three rules of its own, and they are the point:
@@ -30,6 +30,20 @@ const problemsOf = (error: z.ZodError): string =>
     .map((i) => `${i.path.length > 0 ? `${i.path.join('.')}: ` : ''}${i.message}`)
     .join('; ');
 
+/** The slug of the team a run belongs to; null when the bot has none (the workspace Brain), which is then asked to say which team. */
+async function teamSlugOf(tx: PluginTx, run: BotRunHandle): Promise<string | null> {
+  const row = await tx.query<{ slug: string }>('SELECT slug FROM app.teams WHERE id = $1::uuid', [run.teamId]);
+  return row.rows[0]?.slug ?? null;
+}
+
+/** Fills `team` from the run's own team when the operation takes one and the call left it out. */
+async function withTeam(op: Operation, tx: PluginTx, run: BotRunHandle, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!op.needsTeam || (typeof input['team'] === 'string' && input['team'] !== '')) return input;
+  const slug = await teamSlugOf(tx, run);
+  if (!slug) throw invalid('team: say which team, with its slug');
+  return { ...input, team: slug };
+}
+
 export function createAppApiSource(api: ApiDoor): ToolSource {
   const tools = OPERATIONS.map((op) => ({
     name: op.name,
@@ -51,10 +65,11 @@ export function createAppApiSource(api: ApiDoor): ToolSource {
       return hasAsker(run) ? OPERATIONS.map((o) => o.name) : [];
     },
 
-    async call(_tx: PluginTx, run: BotRunHandle, tool: string, input: Record<string, unknown>): Promise<unknown> {
+    async call(tx: PluginTx, run: BotRunHandle, tool: string, given: Record<string, unknown>): Promise<unknown> {
       const op = operationNamed(tool);
       if (!op) throw notFound(`Nothing implements “${tool}”.`);
       if (!hasAsker(run)) throw forbidden(NOBODY_ASKED);
+      const input = await withTeam(op, tx, run, given);
       const parsed = parse(op, input);
       if (!parsed.ok) throw invalid(parsed.problem);
       const request = op.request(parsed.value as never);
@@ -79,12 +94,13 @@ export function createAppApiSource(api: ApiDoor): ToolSource {
       throw new Error(`the app answered ${res.status} to ${op.method} ${op.route}`);
     },
 
-    async approval(_tx: PluginTx, run: BotRunHandle, tool: string, input: Record<string, unknown>): Promise<ToolApprovalCard | null> {
+    async approval(tx: PluginTx, run: BotRunHandle, tool: string, given: Record<string, unknown>): Promise<ToolApprovalCard | null> {
       const op = operationNamed(tool);
-      if (!op || op.approval !== 'always' || !hasAsker(run)) return null;
-      const parsed = parse(op, input);
+      if (!op || !hasAsker(run)) return null;
+      const parsed = parse(op, await withTeam(op, tx, run, given).catch(() => given));
       // a call that would be refused as malformed files no card: the call itself says what is wrong
       if (!parsed.ok) return null;
+      if (approvalOf(op, parsed.value as never) !== 'always') return null;
       return op.card ? op.card(parsed.value as never) : { summary: `${op.name}`, preview: parsed.value as Record<string, unknown> };
     },
   };

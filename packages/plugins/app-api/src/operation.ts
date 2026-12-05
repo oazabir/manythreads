@@ -11,8 +11,10 @@ export interface Operation<I extends z.ZodType = z.ZodType> {
   description: string;
   /** A read changes nothing and runs at once; a write may wait for a person (see `approval`) and is held back in a rehearsal. */
   kind: 'read' | 'write';
-  /** `always`: the call waits as a card in Approvals until a person approves it. `never`: it runs at once. Reads are `never`. An admin can add `needsApproval` in a bot's definition on top. */
-  approval: 'never' | 'always';
+  /** `always`: the call waits as a card in Approvals until a second person approves it. `never`: it runs at once. Reads are `never`. A function decides per call. An admin can add `needsApproval` in a bot's definition on top. */
+  approval: 'never' | 'always' | ((input: z.infer<I>) => 'never' | 'always');
+  /** The arguments have an optional `team`; a call that leaves it out means the team this run belongs to. */
+  needsTeam?: boolean;
   /** The arguments the model sends. A strict object: an unknown name is refused, so the model cannot send a field the route would ignore. */
   input: I;
   /** The route this calls, exactly as it is registered. */
@@ -25,6 +27,9 @@ export interface Operation<I extends z.ZodType = z.ZodType> {
   /** What the model is told when the route answered 2xx. Default: the route's body as it is. Keep it short: lists are cut to what a model needs. */
   answer?(body: unknown): unknown;
 }
+
+/** What an operation does with this call: waits for a person or runs at once. */
+export const approvalOf = <I extends z.ZodType>(op: Operation<I>, input: z.infer<I>): 'never' | 'always' => (typeof op.approval === 'function' ? op.approval(input) : op.approval);
 
 /** Binds the argument type, so an operation is written without repeating it. */
 export const operation = <I extends z.ZodType>(op: Operation<I>): Operation<I> => op;

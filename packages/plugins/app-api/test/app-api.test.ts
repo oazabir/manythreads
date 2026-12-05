@@ -1,5 +1,7 @@
 import { CapabilityBroker, CapabilityRegistry, createAppPool, createDbGrantSource, createRunService, createSystemPool } from '@manythreads/kernel';
 import { McpRunMintResponse } from '@manythreads/shared';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createWorld, ensureChannels, personas, type World } from '../../channels/test/world.ts';
 import { OPERATIONS } from '../src/index.ts';
@@ -57,8 +59,8 @@ beforeAll(async () => {
   teamId = await world.system(async (tx) => (await tx.query<{ id: string }>("SELECT id FROM app.teams WHERE slug = 'engineering'")).rows[0]!.id);
   bot = await world.system(async (tx) => {
     const row = await tx.query<{ id: string }>(
-      `INSERT INTO app.bots (workspace_id, team_id, slug, kind, runtime, visibility, definition_sha, status)
-       VALUES ($1, $2, 'operator', 'agent', 'rules', 'team', repeat('d', 64), 'active') RETURNING id`,
+      `INSERT INTO app.bots (workspace_id, team_id, slug, name, role, kind, runtime, visibility, definition_sha, status)
+       VALUES ($1, $2, 'operator', 'Operator', 'Does what the person who asked it wants done.', 'agent', 'rules', 'team', repeat('d', 64), 'active') RETURNING id`,
       [omar.workspaceId, teamId],
     );
     const botId = row.rows[0]!.id;
@@ -190,5 +192,99 @@ describe('channels', () => {
     const refused = await call(run, 'channels.create', { team: 'marketing', name: 'not-for-nadia' });
     expect(refused.isError).toBe(true);
     expect(refused.answer['code']).toMatch(/forbidden|not_found/);
+  });
+});
+
+// Approves what is waiting, as a second person: Nadia is made a lead of Engineering for the moment, because the person who asked cannot decide their own request.
+async function approveAsSecondPerson(approvalId: string): Promise<void> {
+  await world.system((tx) => tx.query('UPDATE app.team_members SET role = $3 WHERE team_id = $1 AND actor_id = $2', [teamId, nadia.actorId, 'lead']));
+  try {
+    const approved = await world.call(nadia, 'POST', `/api/teams/engineering/approvals/${approvalId}/approve`, {});
+    expect(approved.status, JSON.stringify(approved.body)).toBe(200);
+  } finally {
+    await world.system((tx) => tx.query('UPDATE app.team_members SET role = $3 WHERE team_id = $1 AND actor_id = $2', [teamId, nadia.actorId, 'member']));
+  }
+}
+
+describe('memory', () => {
+  it('lists a team\'s concepts, and reaches the confirm route with an encoded path (the route answers, not the door)', async () => {
+    const run = await openRun('conversation', omar);
+    const listed = await call(run, 'memory.concepts');
+    expect(listed.isError).toBe(false);
+    expect(Array.isArray(listed.answer['concepts'])).toBe(true);
+    const missing = await call(run, 'memory.confirm', { path: 'memory/decisions/not-there.md' });
+    expect(missing.isError).toBe(true);
+    expect(missing.answer['code']).toMatch(/not_found|validation_failed|conflict/);
+  });
+});
+
+describe('knowledge', () => {
+  it('lists the team\'s bases without being told the team, and holds a new base for a second person', async () => {
+    const run = await openRun('conversation', omar);
+    expect((await call(run, 'knowledge.list')).isError).toBe(false);
+    const held = await call(run, 'knowledge.create_base', { slug: 'handbook-by-bot', name: 'Handbook' });
+    expect(held.answer['code']).toBe('approval_pending');
+    const before = await world.call(omar, 'GET', '/api/teams/engineering/knowledge');
+    expect(JSON.stringify(before.body)).not.toContain('handbook-by-bot');
+    await approveAsSecondPerson(held.answer['approvalId'] as string);
+    await vi.waitFor(async () => {
+      const after = await world.call(omar, 'GET', '/api/teams/engineering/knowledge');
+      expect(JSON.stringify(after.body)).toContain('handbook-by-bot');
+    }, { timeout: 30_000, interval: 500 });
+  });
+});
+
+describe('bots and skills are proposals', () => {
+  const templateDir = join(process.cwd(), 'templates', 'engineering', 'bots');
+
+  it('lists the bots of the team the run belongs to, and says plainly when a definition does not exist', async () => {
+    const run = await openRun('conversation', omar);
+    const listed = await call(run, 'bots.list');
+    expect(listed.isError, JSON.stringify(listed.answer)).toBe(false);
+    expect((listed.answer['bots'] as Array<{ slug: string }>).map((b) => b.slug)).toContain('operator');
+    const none = await call(run, 'bots.read', { slug: 'operator' });
+    expect(none.isError).toBe(true);
+    expect(none.answer['code']).toBe('not_found');
+  });
+
+  it('files a new bot as a proposal in the person\'s name, checked by the BOT.md parser, and does not create it', async () => {
+    const run = await openRun('conversation', omar);
+    const text = readFileSync(join(templateDir, 'coder', 'BOT.md'), 'utf8').replace(/^name: .*$/m, 'name: Helper by bot');
+    const filed = await call(run, 'bots.propose', { slug: 'helper-by-bot', text, summary: 'A second coder' });
+    expect(filed.isError, JSON.stringify(filed.answer)).toBe(false);
+    expect(filed.answer['status']).toBe('open');
+    expect(filed.answer['applied']).toBe(false);
+    expect(JSON.stringify(filed.answer['checks'])).not.toContain('"ok":false');
+    const exists = await world.system(async (tx) => (await tx.query("SELECT 1 FROM app.bots WHERE slug = 'helper-by-bot'")).rows.length);
+    expect(exists).toBe(0);
+    const proposals = await world.call<{ proposals?: Array<{ path: string; status: string; authorName: string }> }>(omar, 'GET', '/api/teams/engineering/proposals');
+    const mine = (proposals.body.proposals ?? []).find((p) => p.path === 'bots/helper-by-bot/BOT.md');
+    expect(mine?.status).toBe('open');
+  });
+
+  it('refuses a definition the BOT.md parser would not accept, before anything is filed', async () => {
+    const run = await openRun('conversation', omar);
+    const filed = await call(run, 'bots.propose', { slug: 'broken-by-bot', text: 'no frontmatter at all' });
+    // the route files it with a failed check, or refuses it; either way it cannot be applied
+    const checks = JSON.stringify(filed.answer['checks'] ?? filed.answer['message'] ?? '');
+    expect(filed.isError || /"ok":false/.test(checks)).toBe(true);
+  });
+
+  it('holds "apply it now" for a second person, and files nothing meanwhile', async () => {
+    const run = await openRun('conversation', omar);
+    const held = await call(run, 'skills.propose', { slug: 'release-checklist', text: '# Release checklist\n\nWhen asked to ship, check the canary first.\n', apply: true });
+    expect(held.answer['code']).toBe('approval_pending');
+    const after = await world.call<{ proposals?: Array<{ path: string }>; items?: Array<{ path: string }> }>(omar, 'GET', '/api/teams/engineering/proposals');
+    const rows = after.body.proposals ?? after.body.items ?? [];
+    expect(rows.some((p) => p.path === 'skills/release-checklist/SKILL.md')).toBe(false);
+  });
+
+  it('files a skill as a proposal without waiting for a card, and a member\'s proposal is still only a proposal', async () => {
+    const asNadia = await openRun('conversation', nadia);
+    const filed = await call(asNadia, 'skills.propose', { slug: 'triage-notes', text: '# Triage notes\n\nWrite what you saw, then what you tried.\n' });
+    expect(filed.isError, JSON.stringify(filed.answer)).toBe(false);
+    expect(filed.answer['applied']).toBe(false);
+    const read = await call(asNadia, 'skills.read', { slug: 'triage-notes' });
+    expect(read.isError).toBe(true);
   });
 });

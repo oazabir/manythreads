@@ -17,7 +17,7 @@ Today the Brain only reads ("you never act"), a destructive capability can never
 
 1. **The door** (`packages/server/src/act-door.ts`, SDK `ctx.api`, manifest extension `api.act`). The server can call one of its own routes in-process as a named person. Not a header an outside caller can send: each call mints a one-time secret that never leaves the process, valid for seconds, for one method and one route template. The request the route sees is that person's, carrying the run id, so audit and events say who and through which run.
 2. **The operations** (plugin `app-api`, a tool source). One typed tool per operation, each its own capability (non-destructive), granted by name in a bot's `BOT.md`. The catalog lives in `@manythreads/shared` (Zod) so the tool's schema and the call's check are one definition. Each operation says whether it is `free` or `approval`; an approval card names what will happen in plain words.
-3. **The groups.** People (`people.list`, `people.invite`, `people.set_role`, `people.lock`, `people.unlock`), channels (`channels.list`, `create`, `rename`, `archive`, `unarchive`, `add_member`, `remove_member`), memory (`memory.concepts`, `memory.confirm`, `memory.deprecate`), knowledge (`knowledge.list`, `create_base`, `add_url`, `remove_source`), bots (`bots.list`, `bots.read`, `bots.propose_create`, `bots.propose_change`), skills (`skills.list`, `skills.read`, `skills.propose`).
+3. **The groups.** People (`people.list`, `people.invite`, `people.set_role`, `people.lock`, `people.unlock`), channels (`channels.list`, `create`, `rename`, `archive`, `unarchive`, `add_member`, `remove_member`), memory (`memory.concepts`, `memory.confirm`, `memory.deprecate`), knowledge (`knowledge.list`, `create_base`, `add_url`, `remove_source`), bots (`bots.list`, `bots.read`, `bots.propose`), skills (`skills.list`, `skills.read`, `skills.propose`).
 4. **The Brain** gets the read operations and the free ones; its instructions say it acts only when asked, only through these tools, and says what it did and what is waiting for approval. A bot that creates its own skills holds `skills.propose` and nothing else of this plugin.
 
 ## Risk
@@ -26,6 +26,7 @@ Today the Brain only reads ("you never act"), a destructive capability can never
 |---|---|---|
 | list, read | at once | reads, as the asker |
 | `people.lock`, `people.unlock`, `channels.*`, `memory.confirm`, `memory.deprecate` | at once | reversible |
-| `people.invite`, `people.set_role`, `knowledge.create_base`, `knowledge.add_url`, `knowledge.remove_source`, `bots.propose_*`, `skills.propose` | after approval | adds a person or power, spends money, or changes what a bot may do |
+| `people.invite`, `people.set_role`, `knowledge.create_base`, `knowledge.add_url`, `knowledge.remove_source`, `bots.propose` and `skills.propose` with `apply: true` | after approval | changes a live bot or skill at once |
+| `bots.propose`, `skills.propose` (a plain proposal) | at once | the proposal and its diff are the review: a lead applies it |
 
 An admin changes which wait for approval with `approvals.needsApproval` in the bot's definition, as for any capability.
