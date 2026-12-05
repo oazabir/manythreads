@@ -1147,7 +1147,7 @@ From `docs/plans/usability-next-ten.md` (written 2026-11-30, ranked by what a da
 | P43-01 | **Weekly maintenance, configurable in Settings → Workspace → Maintenance:** once a week (Sunday 03:00 UTC unless an admin moves it) the platform removes delivered outbox rows and their marks (14 days), finished and failed jobs (30 days), and used or expired sign-in links, refreshes database statistics (tables that changed a lot, or were not analysed for 14 days) and writes a table health report; each task has a switch, two take days (7 to 365), a preview counts without removing, Run now counts as the week's run, every change and every run is an audit event, `MANYTHREADS_MAINTENANCE=off` stops it. The same page gets the run-log and memory-note windows of retention (routes since P5-14, no screen until now). Queue tables get a tighter autovacuum and BRIN indexes. docs/plugins/maintenance.md | Built 2026-12-02, live: plugin `maintenance` (migrations 0001, 0002), 31 plugin tests, 10 word tests, e2e `settings/maintenance.spec.ts` (desktop and 390 px); the live preview counted 21,185 delivered-event notes, 862 old jobs and 15 tables to refresh and removed nothing. **Not yet run for real on the live site (owner to say when)** |
 
 
-### Phase 44 · Overnight updates of Claude Code, Codex and Hermes (owner, 2026-12-05: "Update Claude, codex, Hermes overnight at configurable schedules days and time"; choice: check, test, then roll out) — 2 built, 0 not built
+### Phase 44 · Overnight updates of Claude Code, Codex and Hermes (owner, 2026-12-05: "Update Claude, codex, Hermes overnight at configurable schedules days and time"; choice: check, test, then roll out) — 2 built, 0 partly, 0 not built
 
 | ID | Task | Status |
 |---|---|---|
