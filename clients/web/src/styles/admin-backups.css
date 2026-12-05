@@ -115,7 +115,16 @@
   padding: 4px 8px;
   border-bottom: 1px solid var(--hairline);
   text-align: left;
+  vertical-align: top;
+}
+
+.bu-table td:last-child {
   overflow-wrap: anywhere;
+}
+
+.bu-table th:nth-child(2),
+.bu-table td:nth-child(2) {
+  white-space: nowrap;
 }
 
 .bu-table thead th {
