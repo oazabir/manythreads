@@ -243,6 +243,7 @@ describe('one update of one agent', () => {
     expect(dirty).toMatchObject({ result: 'held', retry: true });
     expect(dirty.message).toMatch(/uncommitted changes/);
     const full = await runAgent({ agent: 'claude', checkOnly: false }, deps(world({ freeGb: '9' })));
+    expect(full.message).toMatch(/only 9 GB free/);
     expect(full).toMatchObject({ result: 'held', retry: true });
     expect(full.message).toMatch(/only 9 GB free on the disk, and the new images need 10/);
   });

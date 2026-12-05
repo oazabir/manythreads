@@ -19,6 +19,8 @@ import { lastLine } from './shell.mjs';
 export const LOCK = '/tmp/manythreads-test.lock';
 const NAMES = { claude: 'Claude Code', codex: 'Codex', hermes: 'Hermes' };
 const MIN_FREE_GB = 10;
+/** Below this much free space the build cache is cleared before a candidate is built (a build and the deploy after it may add several GB). */
+const ROOM_GB = 20;
 const clip = (text, max = 400) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** What `kubectl get pods -o json` shows, as "are all of them ready". */
@@ -86,8 +88,13 @@ async function updatePods(agent, name, before, found, from, to, d, testOnly) {
   const tree = await d.exec('git', ['status', '--porcelain', '--untracked-files=no'], { cwd: d.repoDir, timeoutMs: 30_000 });
   if (tree.code !== 0) return fail(`The repository at ${d.repoDir} could not be read: ${lastLine(tree.stderr)}.`);
   if (tree.stdout.trim() !== '') return held('Waiting: the working tree has uncommitted changes, and an update would deploy them.');
-  const df = await d.exec('df', ['-BG', '--output=avail', '/'], { timeoutMs: 30_000 });
-  const freeGb = Number(df.stdout.replace(/[^0-9\n]/g, '').trim().split('\n').pop() ?? '0');
+  const freeGbNow = async () => Number((await d.exec('df', ['-BG', '--output=avail', '/'], { timeoutMs: 30_000 })).stdout.replace(/[^0-9\n]/g, '').trim().split('\n').pop() ?? '0');
+  let freeGb = await freeGbNow();
+  // The build cache is only a convenience (a build without it takes minutes longer): give it up before giving up the update.
+  if (freeGb < ROOM_GB) {
+    await d.exec('docker', ['builder', 'prune', '-af'], { timeoutMs: 600_000 });
+    freeGb = await freeGbNow();
+  }
   if (!(freeGb >= MIN_FREE_GB)) return held(`Waiting: only ${freeGb} GB free on the disk, and the new images need ${MIN_FREE_GB}.`);
 
   const dir = await mkdtemp(join(tmpdir(), 'agent-updater-'));
