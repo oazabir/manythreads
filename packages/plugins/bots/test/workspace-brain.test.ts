@@ -190,9 +190,10 @@ describe('the workspace Brain', () => {
     // and a second pass changes nothing
     await sys((tx) => ensureWorkspaceBrain(ctx, tx as unknown as PluginTx, WS, log, new Set([stored.sha])));
     expect((await newest()).version).toBe(after.version);
-    // the shas of the six earlier shipped files are on the real list (the newest, 073af05d…, is the text before P46-04 gave the Brain its operation tools) (the last one is the text before P16-05 renamed the Drive tool and added the free-time tool)
-    expect(SUPERSEDED_BRAIN_SHAS.size).toBe(6);
+    // the shas of the seven earlier shipped files are on the real list (the newest, 073af05d…, is the text before P46-04 gave the Brain its operation tools) (the last one is the text before P16-05 renamed the Drive tool and added the free-time tool)
+    expect(SUPERSEDED_BRAIN_SHAS.size).toBe(7);
     expect(SUPERSEDED_BRAIN_SHAS.has('a02d023c82c76163c1e3e655b890bc9314452cc53d6574691c8954ac84e9ead9')).toBe(true);
+    expect(SUPERSEDED_BRAIN_SHAS.has('a31dca1080e0bb22b5de264826cacfd612fb107243e66d29b6e8fe2b2ba6cab6')).toBe(true); // P16-05: the live Brain was stuck on it
     // the shipped text is not itself on the list (it would be replaced by itself), and it carries the P16-05 tools
     expect(SUPERSEDED_BRAIN_SHAS.has(createHash('sha256').update(shipped).digest('hex'))).toBe(false);
     expect(shipped).toContain('- google_drive.search');
