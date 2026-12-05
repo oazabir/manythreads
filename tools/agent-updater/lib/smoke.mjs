@@ -21,7 +21,28 @@ export function acpAnswer(stdout) {
 }
 
 async function run(exec, image, entrypoint, args, opts = {}) {
-  return exec('docker', ['run', '--rm', ...(opts.interactive ? ['-i'] : []), '--entrypoint', entrypoint, image, ...args], { timeoutMs: opts.timeoutMs ?? 120_000, ...(opts.input !== undefined ? { input: opts.input } : {}) });
+  return exec('docker', ['run', '--rm', ...(opts.interactive ? ['-i'] : []), ...(opts.name ? ['--name', opts.name] : []), ...(opts.env ?? []).flatMap((e) => ['-e', e]), '--entrypoint', entrypoint, image, ...args], {
+    timeoutMs: opts.timeoutMs ?? 120_000,
+    ...(opts.input !== undefined ? { input: opts.input } : {}),
+    ...(opts.until ? { until: opts.until } : {}),
+  });
+}
+
+/** An adapter answers the protocol's first message. It runs as the pod runs it: a home and its two settings folders exist (Codex's app server stops without its folder), and it is stopped once it has answered. */
+async function adapterAnswers(exec, image, adapter) {
+  const name = `agent-updater-acp-${randomBytes(4).toString('hex')}`;
+  try {
+    return await run(exec, image, 'sh', ['-c', `mkdir -p "$CODEX_HOME" "$CLAUDE_CONFIG_DIR" && exec ${adapter}`], {
+      interactive: true,
+      name,
+      env: ['HOME=/tmp/smoke-home', 'CODEX_HOME=/tmp/smoke-home/codex', 'CLAUDE_CONFIG_DIR=/tmp/smoke-home/claude'],
+      input: INITIALIZE,
+      until: (out) => acpAnswer(out) !== null,
+      timeoutMs: 90_000,
+    });
+  } finally {
+    await exec('docker', ['rm', '-f', name], { timeoutMs: 60_000 });
+  }
 }
 
 /** The agent pod image (Claude Code and Codex). `want` holds the pins the image was built with. */
@@ -32,7 +53,7 @@ export async function smokeAgentPod({ exec, image, want }) {
   const codex = await run(exec, image, 'codex', ['--version']);
   if (codex.code !== 0 || !codex.stdout.includes(want.CODEX_VERSION)) return { ok: false, message: `Codex in the new image says ${lastLine(codex.stdout) || lastLine(codex.stderr) || 'nothing'}, not ${want.CODEX_VERSION}.` };
   for (const adapter of ['claude-agent-acp', 'codex-acp']) {
-    const res = await run(exec, image, adapter, [], { interactive: true, input: INITIALIZE, timeoutMs: 90_000 });
+    const res = await adapterAnswers(exec, image, adapter);
     if (acpAnswer(res.stdout) === null) return { ok: false, message: `The ${adapter} adapter in the new image did not answer the protocol's first message${res.timedOut ? ' in time' : ''}: ${lastLine(res.stderr) || 'no output'}.` };
   }
   const bridge = await run(exec, image, 'node', ['--check', '/opt/bridge/bridge.mjs']);

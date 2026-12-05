@@ -7,7 +7,7 @@ const KEEP = 16_000;
 const tail = (text) => (text.length > KEEP ? text.slice(-KEEP) : text);
 
 /** @returns {Promise<{ code: number | null, stdout: string, stderr: string, timedOut: boolean }>} */
-export function exec(cmd, args, { cwd, env, timeoutMs = 120_000, input } = {}) {
+export function exec(cmd, args, { cwd, env, timeoutMs = 120_000, input, until } = {}) {
   return new Promise((resolve) => {
     let stdout = '';
     let stderr = '';
@@ -18,7 +18,11 @@ export function exec(cmd, args, { cwd, env, timeoutMs = 120_000, input } = {}) {
       child.kill('SIGTERM');
       setTimeout(() => child.kill('SIGKILL'), 5000).unref();
     }, timeoutMs);
-    child.stdout.on('data', (d) => { stdout = tail(stdout + d); });
+    child.stdout.on('data', (d) => {
+      stdout = tail(stdout + d);
+      // a program that answers and then waits for more input is stopped once it has answered
+      if (until && until(stdout)) child.kill('SIGTERM');
+    });
     child.stderr.on('data', (d) => { stderr = tail(stderr + d); });
     child.on('error', (err) => {
       clearTimeout(timer);
@@ -29,7 +33,9 @@ export function exec(cmd, args, { cwd, env, timeoutMs = 120_000, input } = {}) {
       resolve({ code, stdout, stderr, timedOut });
     });
     child.stdin.on('error', () => undefined);
-    child.stdin.end(input ?? '');
+    // with `until` the input stays open: some programs stop at the end of their input before they have answered
+    if (until) child.stdin.write(input ?? '');
+    else child.stdin.end(input ?? '');
   });
 }
 

@@ -130,7 +130,9 @@ describe('the smoke test', () => {
 
   const want = { CLAUDE_VERSION: '2.1.333', CODEX_VERSION: '0.172.4' };
   const podExec = (patch: Partial<Record<string, ReturnType<typeof ok>>> = {}): Exec => async (_cmd, args) => {
-    const entry = args[args.indexOf('--entrypoint') + 1] ?? '';
+    // an adapter runs as `sh -c '... exec <adapter>'`: it is told apart by its name
+    const script = args[args.indexOf('-c') + 1] ?? '';
+    const entry = script.includes('exec codex-acp') ? 'codex-acp' : script.includes('exec claude-agent-acp') ? 'claude-agent-acp' : (args[args.indexOf('--entrypoint') + 1] ?? '');
     const key = `${entry}`;
     if (patch[key]) return patch[key]!;
     if (entry === 'claude') return ok('2.1.333 (Claude Code)\n');
@@ -202,13 +204,15 @@ describe('one update of one agent', () => {
         const bad_ = w.pods === 'broken' && w.deployCalls === 1;
         return ok(JSON.stringify({ items: [{ metadata: { name: 'claude-x' }, status: { phase: 'Running', containerStatuses: [{ ready: !bad_ }] } }] }));
       }
-      if (cmd === 'docker') {
-        const entry = args[args.indexOf('--entrypoint') + 1];
+      if (cmd === 'docker' && args[0] === 'run') {
+        const script = args[args.indexOf('-c') + 1] ?? '';
+        const entry = script.includes('exec codex-acp') ? 'codex-acp' : script.includes('exec claude-agent-acp') ? 'claude-agent-acp' : args[args.indexOf('--entrypoint') + 1];
         if (entry === 'claude') return ok(`${w.smokeVersion} (Claude Code)`);
         if (entry === 'codex') return ok('codex-cli 0.166.0');
         if (entry === 'claude-agent-acp' || entry === 'codex-acp') return ok('{"id":1,"result":{}}');
         return ok();
       }
+      if (cmd === 'docker') return ok();
       if (cmd === 'claude') {
         if (args[0] === 'update') { hostUpdated = !w.hostFails; return w.hostFails ? bad('network down') : ok(); }
         return ok(`${hostUpdated ? w.hostAfter : w.hostBefore} (Claude Code)`);
@@ -240,7 +244,7 @@ describe('one update of one agent', () => {
     expect(dirty.message).toMatch(/uncommitted changes/);
     const full = await runAgent({ agent: 'claude', checkOnly: false }, deps(world({ freeGb: '9' })));
     expect(full).toMatchObject({ result: 'held', retry: true });
-    expect(full.message).toMatch(/only 9 GB free, and the new images need 10/);
+    expect(full.message).toMatch(/only 9 GB free on the disk, and the new images need 10/);
   });
 
   it('a build that fails changes nothing: no pins file, no deploy', async () => {
