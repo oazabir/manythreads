@@ -1172,8 +1172,8 @@
   border: 1px solid var(--human-border);
   border-radius: var(--radius-sm);
   font: inherit;
-  font-size: var(--fs-body);
-  line-height: 1.45;
+  font-size: var(--fs-prose);
+  line-height: var(--lh-prose);
   resize: vertical;
 }
 
@@ -1463,8 +1463,10 @@
   background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-small);
-  line-height: 20px;
+
+  /* what is typed is the size of what is read: a message in the thread is --fs-prose on --lh-prose (owner, 2026-12-06) */
+  font-size: var(--fs-prose);
+  line-height: var(--lh-prose);
   resize: none;
 }
 

@@ -223,6 +223,26 @@ describe('the sidebar section headings', () => {
   });
 });
 
+describe('what is typed is the size of what is read (owner, 2026-12-06)', () => {
+  const rule = (file: string, sel: string): string => {
+    const css = readFileSync(join(__dirname, '../src/styles', file), 'utf8');
+    const at = css.indexOf(`\n${sel} {`);
+    expect(at, `${file} ${sel}`).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  it('the composer and the edit boxes use the size and line height of a message', () => {
+    for (const [file, sel] of [['channels.css', '.cinput textarea'], ['channels.css', '.edit-box textarea']] as const) {
+      const r = rule(file, sel);
+      expect(r, `${sel} size`).toContain('font-size: var(--fs-prose)');
+      expect(r, `${sel} line`).toContain('line-height: var(--lh-prose)');
+    }
+    expect(rule('chat.css', '.ch-edit-text')).toContain('font-size: var(--fs-prose)');
+    // the message text itself
+    expect(rule('channels.css', '.txt')).toContain('font-size: var(--fs-prose)');
+    expect(rule('chat.css', '.ch-text')).toContain('font-size: var(--fs-prose)');
+  });
+});
+
 describe('monospace is for code only', () => {
   it('the setup count, a thread row\'s channel and meta, and sizes and times in lists use the body font', () => {
     const rules: Array<[string, string]> = [

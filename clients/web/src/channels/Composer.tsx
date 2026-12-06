@@ -297,7 +297,7 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     uploadsRef.current = uploads;
   });
 
-  // grow with the text, up to COMPOSER_MAX_HEIGHT (about eighteen lines)
+  // grow with the text, up to COMPOSER_MAX_HEIGHT (about fourteen lines)
   useLayoutEffect(() => {
     const el = area.current;
     if (!el) return;

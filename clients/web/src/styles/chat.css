@@ -699,7 +699,8 @@
   border-radius: var(--radius-md);
   color: var(--ink);
   font: inherit;
-  font-size: var(--fs-body);
+  font-size: var(--fs-prose);
+  line-height: var(--lh-prose);
   resize: vertical;
 }
 
