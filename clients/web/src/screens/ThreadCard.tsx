@@ -146,7 +146,7 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
         <span className="thc-main">
           <span className="thc-head">
             <b className="thc-who" data-vt-mask>{rootName}</b>
-            <span className="thc-place" title={channelLabel(item.channel)}><Hl text={channelLabel(item.channel)} words={words} /></span>
+            <span className="thc-place" title={channelLabel(item.channel, item)}><Hl text={channelLabel(item.channel, item)} words={words} /></span>
             <NeedsChip needs={needs} />
             <time className="thc-time" dateTime={item.lastReplyAt} data-vt-mask>{ago(item.lastReplyAt)}</time>
           </span>

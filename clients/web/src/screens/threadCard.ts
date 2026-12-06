@@ -4,10 +4,19 @@ import type { ThreadInboxItem } from '@manythreads/shared';
  * The words and small rules of a row in the Threads list. Pure, so they are tested without a browser.
  */
 
-/** The place a thread lives, as the row's badge says it. */
-export function channelLabel(channel: Pick<ThreadInboxItem['channel'], 'kind' | 'name'>): string {
+/**
+ * The place a thread lives, as the row's badge says it. A conversation with a bot names the bot (the thread's author or repliers of kind `agent`); "a bot" only
+ * when the list does not name one.
+ */
+export function channelLabel(
+  channel: Pick<ThreadInboxItem['channel'], 'kind' | 'name'>,
+  who?: Pick<ThreadInboxItem, 'rootAuthor' | 'participants'>,
+): string {
   if (channel.kind === 'dm') return 'Direct message';
-  if (channel.kind === 'bot_conversation') return 'Conversation with a bot';
+  if (channel.kind === 'bot_conversation') {
+    const bot = [who?.rootAuthor, ...(who?.participants ?? [])].find((a) => a?.kind === 'bot')?.displayName.trim();
+    return bot ? `Conversation with ${bot}` : 'Conversation with a bot';
+  }
   return channel.name.replace(/^#/, '');
 }
 

@@ -1,7 +1,7 @@
 import { NavContribution, sortNav } from '@manythreads/shared';
 
 /*
- * The sidebar contract (SPEC section 3): Summaries (2) · Chat (5) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Threads (30) · Approvals (35) ·
+ * The sidebar contract (SPEC section 3): Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Deliveries (27) · Threads (30) · Approvals (35) ·
  * channel groups (40) · Direct messages (45) · Projects (48) · Bots (50). The entries are a declarative `surface.nav` contribution list sorted by `order`;
  * a plugin adds its own entry the same way. Entries whose plugin is not loaded yet show their empty state.
  */
@@ -28,19 +28,10 @@ export const CORE_NAV: NavContribution[] = [
   { id: 'bots', order: 50, label: 'Bots', kind: 'header', path: '/bots', emptyState: 'No bots yet' },
 ].map((c) => NavContribution.parse(c));
 
-/**
- * The entries kept under a "More" row until a person pins them out (P42-08): the pages a team lead opens now and then. The rest stay where they are. (Drafts is not here: it shows only
- * while there is a draft.)
- */
-export const MORE_NAV: readonly string[] = ['org', 'jobs', 'deliveries'];
-
-/** The entries the main list draws now: everything but the "More" entries a person has not pinned, and Drafts while there is none (or the page is open). */
-export function mainNav(items: readonly NavContribution[], pinned: readonly string[], opts: { drafts: number; path: string }): NavContribution[] {
-  return items.filter((i) => (MORE_NAV.includes(i.id) ? pinned.includes(i.id) : i.id === 'drafts' ? opts.drafts > 0 || /\/drafts(\/|$)/.test(opts.path) : true));
+/** The entries the main list draws now: all of them, and Drafts only while there is a draft (or its page is open). */
+export function mainNav(items: readonly NavContribution[], opts: { drafts: number; path: string }): NavContribution[] {
+  return items.filter((i) => (i.id === 'drafts' ? opts.drafts > 0 || /\/drafts(\/|$)/.test(opts.path) : true));
 }
-
-/** The "More" entries that are not pinned, in the contract's order. */
-export const moreNav = (items: readonly NavContribution[], pinned: readonly string[]): NavContribution[] => items.filter((i) => MORE_NAV.includes(i.id) && !pinned.includes(i.id));
 
 /**
  * What the sidebar shows this person: sorted by order; a guest keeps only the entries that allow guests; an entry with `showWhen` only while that count is

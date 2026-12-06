@@ -34,6 +34,11 @@ export const DeliveriesIcon = proIcon(BarChartIcon);
 export const DraftsIcon = proIcon(ProPencil);
 export const ScheduleNavIcon = proIcon(CalendarIcon);
 export const DmIcon = proIcon(CommentIcon);
+/* the four sections under the pages: a channel, a person, a folder, a bot (all the size of the page icons above, so the columns line up) */
+export const ChannelsNavIcon = proIcon(ProHash);
+export const DirectMessagesNavIcon = proIcon(PersonIcon);
+export const ProjectsNavIcon = proIcon(ProFolder);
+export const BotsNavIcon = proIcon(AndroidIcon);
 export const ChatNavIcon = proIcon(ChatIcon);
 
 const Chevron = proIcon(ChevronDownIcon, 10, 2.4);

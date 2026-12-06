@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NavContribution, sortNav } from '@manythreads/shared';
 import { headerBackFor } from '../src/shell/headerBack';
 import { meetingPath, meetingsPath, messageLocation } from '../src/shell/messageLink';
-import { CORE_NAV, MORE_NAV, channelPath, mainNav, moreNav, navCount, navHref, teamSwitchPath, viewTitle, visibleNav } from '../src/shell/nav';
+import { CORE_NAV, channelPath, mainNav, navCount, navHref, teamSwitchPath, viewTitle, visibleNav } from '../src/shell/nav';
 
 const contribution = (over: Partial<NavContribution> & Pick<NavContribution, 'id' | 'order'>): NavContribution =>
   NavContribution.parse({ label: over.id, kind: 'item', ...over });
@@ -146,22 +146,18 @@ describe('team switching and titles', () => {
   });
 });
 
-describe('the More row and Drafts (P42-08)', () => {
+describe('every page is in the list, and Drafts only while there is a draft', () => {
   const ids = (list: readonly NavContribution[]): string[] => list.map((i) => i.id);
   const all = visibleNav(CORE_NAV, { guest: false });
-  it('keeps Org chart, Jobs and Deliveries under More until they are pinned', () => {
-    expect(MORE_NAV).toEqual(['org', 'jobs', 'deliveries']);
-    expect(ids(moreNav(all, []))).toEqual(['org', 'jobs', 'deliveries']);
-    expect(ids(mainNav(all, [], { drafts: 1, path: '/' }))).not.toContain('jobs');
-    expect(ids(mainNav(all, ['jobs'], { drafts: 1, path: '/' }))).toContain('jobs');
-    expect(ids(moreNav(all, ['jobs']))).toEqual(['org', 'deliveries']);
+  it('lists Org chart, Jobs and Deliveries in the main list (there is no More row)', () => {
+    expect(ids(mainNav(all, { drafts: 0, path: '/' }))).toEqual(expect.arrayContaining(['org', 'jobs', 'deliveries']));
   });
   it('shows Drafts only while there is a draft or the Drafts page is open', () => {
-    expect(ids(mainNav(all, [], { drafts: 0, path: '/t/eng/threads' }))).not.toContain('drafts');
-    expect(ids(mainNav(all, [], { drafts: 2, path: '/t/eng/threads' }))).toContain('drafts');
-    expect(ids(mainNav(all, [], { drafts: 0, path: '/t/eng/drafts' }))).toContain('drafts');
+    expect(ids(mainNav(all, { drafts: 0, path: '/t/eng/threads' }))).not.toContain('drafts');
+    expect(ids(mainNav(all, { drafts: 2, path: '/t/eng/threads' }))).toContain('drafts');
+    expect(ids(mainNav(all, { drafts: 0, path: '/t/eng/drafts' }))).toContain('drafts');
   });
-  it('leaves the other entries and their order alone', () => {
-    expect(ids(mainNav(all, [], { drafts: 0, path: '/' }))).toEqual(['summaries', 'chat', 'schedule', 'files', 'boards', 'threads', 'approvals', 'channels', 'direct-messages', 'projects', 'bots']);
+  it('keeps the order of the contract', () => {
+    expect(ids(mainNav(all, { drafts: 0, path: '/' }))).toEqual(['summaries', 'chat', 'schedule', 'files', 'boards', 'org', 'jobs', 'deliveries', 'threads', 'approvals', 'channels', 'direct-messages', 'projects', 'bots']);
   });
 });

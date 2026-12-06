@@ -1,10 +1,11 @@
-import { Link, NavLink, useLocation } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 import type { NavContribution } from '@manythreads/shared';
 import { useQuery } from '../app/useQuery';
 import { fetchBots } from '../screens/bots/api';
 import { botAvailability, useAgentConnections, useTeamRunners } from '../screens/bots/availability';
 import { useSession } from '../app/session';
-import { FoldButton } from './FoldButton';
+import { SectionHead } from './SectionHead';
+import { BotsNavIcon } from './icons';
 import { navHref } from './nav';
 import { useFold } from './sectionFold';
 
@@ -29,18 +30,16 @@ export function BotsSection({ item, slug }: { item: NavContribution; slug: strin
   const [folded, toggleFolded] = useFold(session.person.id, slug, 'bots', bots.length > BOTS_FOLD_AT);
   const href = navHref(item, slug);
   const empty = q.status !== 'loading' && bots.length === 0;
-  const heading = (
-    <>
-      <span>{item.label}</span>
-      {empty && item.emptyState ? <span className="hint">{item.emptyState}</span> : null}
-    </>
-  );
   return (
     <>
-      <div className="sec-row">
-        {bots.length > 0 ? <FoldButton folded={folded} label={item.label} onToggle={toggleFolded} /> : null}
-        {href ? <Link className="sec sec-link" to={href}>{heading}</Link> : <div className="sec">{heading}</div>}
-      </div>
+      <SectionHead
+        label={item.label}
+        icon={BotsNavIcon}
+        href={href}
+        hint={empty && item.emptyState ? <span className="hint">{item.emptyState}</span> : null}
+        folded={folded}
+        onToggle={bots.length > 0 ? toggleFolded : undefined}
+      />
       {bots.length > 0 ? (
         <div className="bot-list" data-slot="bots">
           {bots.filter((b) => !folded || isBotPath(path, slug, b.slug)).map((b) => {

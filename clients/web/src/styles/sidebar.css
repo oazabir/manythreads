@@ -48,43 +48,13 @@
   box-shadow: 0 2px 0 var(--human);
 }
 
-.channel-groups {
-  position: relative;
-}
-
-/*
- * the options control sits over the right end of the first heading; it stays mounted when the groups are moved, so an open menu keeps its place.
- * The pin spans the width of the list and the button sits at its right end, so the menu is anchored to the list (inside the sidebar on both sides),
- * not to the button: the sidebar clips whatever goes past its edge.
- */
-.sb-opts-pin {
-  position: absolute;
-  top: 8px;
-  right: 0;
-  left: 0;
-  z-index: 2;
-  height: 23px;
-  pointer-events: none;
-}
-
 .sb-opts-btn {
   width: 24px;
   height: 22px;
 }
 
-.sb-opts-pin .sb-opts-btn {
-  position: absolute;
-  top: 0;
-  right: 4px;
-}
-
-.sb-opts-pin + .group .grp {
-  padding-right: 34px;
-}
-
 .sb-opts {
   flex: none;
-  pointer-events: auto;
 }
 
 .sb-row {

@@ -1,4 +1,3 @@
-import { Fragment, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import type { NavContribution } from '@manythreads/shared';
 import { isAdmin, useSession } from '../app/session';
@@ -10,12 +9,8 @@ import { DirectMessages } from './DirectMessages';
 import { NAV_ICONS } from './icons';
 import { ProjectsSection } from './ProjectsSection';
 import { GUEST_SLUG } from './messageLink';
-import { CORE_NAV, MORE_NAV, mainNav, moreNav, navCount, navHref, navTone, visibleNav } from './nav';
+import { CORE_NAV, mainNav, navCount, navHref, navTone, visibleNav } from './nav';
 import { useDraftPlaces } from '../channels/draftPlaces';
-import { FoldButton } from './FoldButton';
-import { useFold } from './sectionFold';
-import { sidebarPrefsStore, useSidebarPrefs } from './sidebarPrefsStore';
-import { PinChatIcon, UnpinChatIcon } from './icons';
 import { Pill } from './Pill';
 import { ThreadsBadges, threadsLabel } from './ThreadsBadges';
 
@@ -46,51 +41,6 @@ function NavItem({ item, slug }: { item: NavContribution; slug: string }) {
   );
 }
 
-/**
- * A "More" entry (Org chart, Jobs, Deliveries) with its pin: pinned, it sits in the main list and the button puts it back; not pinned, it is under "More" and the button pins it (P42-08).
- * The choice is the person's own, kept on the server with the rest of their view, so it follows them to another device.
- */
-function PinnableItem({ item, slug, pinned }: { item: NavContribution; slug: string; pinned: boolean }) {
-  const [problem, setProblem] = useState<string | null>(null);
-  const toggle = (): void => {
-    setProblem(null);
-    sidebarPrefsStore.update(slug, pinned ? { pinRemove: [item.id] } : { pinAdd: [item.id] }).catch((e: unknown) => setProblem(e instanceof Error ? e.message : 'Could not save your sidebar. Try again.'));
-  };
-  const Icon = pinned ? UnpinChatIcon : PinChatIcon;
-  return (
-    <div className="it-pinnable" data-testid="nav-pinnable" data-nav={item.id} data-pinned={pinned ? 'true' : 'false'}>
-      <NavItem item={item} slug={slug} />
-      <button type="button" className="it-pin" aria-label={pinned ? `Put ${item.label} back under More` : `Pin ${item.label} to the sidebar`} title={pinned ? 'Put back under More' : 'Pin to the sidebar'} aria-pressed={pinned} onClick={toggle} data-testid="nav-pin">
-        <Icon />
-      </button>
-      {problem !== null ? <p className="it-pin-problem" role="alert">{problem}</p> : null}
-    </div>
-  );
-}
-
-/** The "More" row: the entries a person has not pinned, folded away until they open it. The page they are on keeps it open, so where they are is always in sight. */
-function MoreRow({ items, slug, pinned }: { items: NavContribution[]; slug: string; pinned: readonly string[] }) {
-  const session = useSession();
-  const path = useLocation().pathname;
-  const [folded, toggle] = useFold(session.person.id, slug, 'more', true);
-  const here = items.some((i) => {
-    const href = navHref(i, slug);
-    return href !== null && (path === href || path.startsWith(`${href}/`));
-  });
-  const open = !folded || here;
-  return (
-    <div className="nav-more" data-testid="nav-more" data-open={open ? 'true' : 'false'}>
-      <div className="sec-row nav-more-head">
-        <button type="button" className="it nav-more-toggle" aria-expanded={open} onClick={() => { if (!here) toggle(); }} data-testid="nav-more-toggle">
-          <span className="it-label">More</span>
-        </button>
-        {here ? null : <FoldButton folded={!open} label="More" onToggle={toggle} />}
-      </div>
-      {open ? items.map((item) => <PinnableItem key={item.id} item={item} slug={slug} pinned={pinned.includes(item.id)} />) : null}
-    </div>
-  );
-}
-
 /** A section heading (Direct messages, Bots); with a path it opens the section's page. */
 function NavHeader({ item, slug }: { item: NavContribution; slug: string }) {
   const href = navHref(item, slug);
@@ -100,7 +50,7 @@ function NavHeader({ item, slug }: { item: NavContribution; slug: string }) {
       {item.emptyState ? <span className="hint">{item.emptyState}</span> : null}
     </>
   );
-  return href ? <Link className="sec sec-link" to={href}>{body}</Link> : <div className="sec">{body}</div>;
+  return href ? <Link className="it sec sec-link" to={href}>{body}</Link> : <div className="it sec">{body}</div>;
 }
 
 /** The sidebar contract, drawn from the `surface.nav` contributions in order. */
@@ -111,11 +61,7 @@ export function Sidebar() {
   const items = visibleNav(CORE_NAV, { guest }, counts);
   const path = useLocation().pathname;
   const drafts = useDraftPlaces().length;
-  // the person's own pins (on the server, so they follow them to another device); a guest has none
-  const prefs = useSidebarPrefs(guest ? null : slug, !guest);
-  const pinned = guest ? [] : prefs.prefs.pinnedNav;
-  const main = mainNav(items, pinned, { drafts, path });
-  const more = moreNav(items, pinned);
+  const main = mainNav(items, { drafts, path });
 
   if (!slug) {
     if (teamsLoading) return null;
@@ -129,14 +75,7 @@ export function Sidebar() {
   return (
     <>
       {main.map((item) =>
-        item.id === 'boards' ? (
-          <Fragment key={item.id}>
-            <NavItem item={item} slug={slug} />
-            {more.length > 0 ? <MoreRow items={more} slug={slug} pinned={pinned} /> : null}
-          </Fragment>
-        ) : MORE_NAV.includes(item.id) ? (
-          <PinnableItem key={item.id} item={item} slug={slug} pinned />
-        ) : item.kind === 'group-list' ? (
+        item.kind === 'group-list' ? (
           <ChannelGroups key={item.id} slug={slug} guest={guest} />
         ) : item.id === 'direct-messages' ? (
           <DirectMessages key={item.id} item={item} slug={slug} />

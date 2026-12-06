@@ -7,7 +7,9 @@ import { useUnread } from '../channels/hooks';
 import { levelsStore } from '../notifications/levelsStore';
 import { useShell } from './context';
 import { useChannelFeed } from './channelFeed';
-import { AddIcon, ArrowDownIcon, ArrowUpIcon, CaretIcon, LockIcon, OptionsIcon, StarIcon } from './icons';
+import { AddIcon, ArrowDownIcon, ArrowUpIcon, CaretIcon, ChannelsNavIcon, LockIcon, OptionsIcon, StarIcon } from './icons';
+import { SectionHead } from './SectionHead';
+import { useFold } from './sectionFold';
 import { channelPath } from './nav';
 import { NewChannelDialog } from './NewChannel';
 import { canCreateChannel } from './newChannel';
@@ -234,9 +236,11 @@ type GroupProps = {
   /** The hidden channels are shown. */
   revealed: boolean;
   onReveal: () => void;
+  /** The team keeps one group: its heading would only say "Channels" again under the Channels row, so it is not drawn. */
+  bare?: boolean;
 };
 
-function Group({ group, open, onToggle, drag, rowProps, revealed, onReveal }: GroupProps) {
+function Group({ group, open, onToggle, drag, rowProps, revealed, onReveal, bare = false }: GroupProps) {
   const over = drag?.state.over?.id === group.id ? drag.state.over : null;
   const hiddenCount = group.hidden.length;
   return (
@@ -246,6 +250,7 @@ function Group({ group, open, onToggle, drag, rowProps, revealed, onReveal }: Gr
       onDragOver={drag ? (e) => drag.over(group.id, e) : undefined}
       onDrop={drag ? (e) => drag.drop(group.id, e) : undefined}
     >
+      {bare ? null : (
       <div className="sb-ghead">
         {drag ? (
           <span
@@ -282,7 +287,8 @@ function Group({ group, open, onToggle, drag, rowProps, revealed, onReveal }: Gr
           {group.name}
         </button>
       </div>
-      {open ? (
+      )}
+      {open || bare ? (
         <>
           {group.channels.map((c) => {
             const p = rowProps(c);
@@ -435,18 +441,24 @@ export function ChannelGroups({ slug, guest }: { slug: string; guest: boolean })
     };
   };
 
+  // The Channels row folds the whole list: folded, only what has something unread (and the channel that is open) stays.
+  const [folded, toggleFolded] = useFold(session.person.id, slug, 'channels');
+  const keep = (c: NavChannel): boolean => (unread[c.id] ?? c.unread) > 0 || (open !== null && c.name.replace(/^#/, '').toLowerCase() === open.toLowerCase());
+  const shownStarred = folded ? arranged.starred.filter(keep) : arranged.starred;
+  const shownGroups = folded ? arranged.groups.map((g) => ({ ...g, channels: g.channels.filter(keep), hidden: [] })).filter((g) => g.channels.length > 0) : arranged.groups;
+
   // The list draws at once with what is known (the defaults until the person's own view arrives, which only changes the order and adds the
   // controls); it never waits on the request.
-  const starredGroup: ArrangedGroup | null = arranged.starred.length > 0 ? { id: 'starred', name: 'Starred', channels: arranged.starred, hidden: [] } : null;
-  const hasGroups = starredGroup !== null || arranged.groups.length > 0;
+  const starredGroup: ArrangedGroup | null = shownStarred.length > 0 ? { id: 'starred', name: 'Starred', channels: shownStarred, hidden: [] } : null;
+  const hasGroups = arranged.starred.length > 0 || arranged.groups.length > 0;
+  // one group, nothing starred: the channels are listed under the Channels row without a heading of their own
+  const bare = !folded && starredGroup === null && shownGroups.length === 1;
   return (
-    <div className={`channel-groups ${personal && hasGroups ? 'sb-has-opts' : ''}`} data-slot="channel-groups" ref={root}>
+    <div className="channel-groups" data-slot="channel-groups" ref={root}>
+      <SectionHead label="Channels" icon={ChannelsNavIcon} folded={folded} onToggle={toggleFolded}>
+        {personal && hasGroups ? <ListOptions slug={slug} prefs={prefs} groups={arranged.groups.map((g) => ({ id: g.id, name: g.name }))} report={report} notify={notify} onMove={moveGroup} /> : null}
+      </SectionHead>
       {guest && feed.status !== 'loading' && feed.groups.length === 0 ? <p className="side-note">Nothing has been shared with you yet.</p> : null}
-      {personal && hasGroups ? (
-        <div className="sb-opts-pin">
-          <ListOptions slug={slug} prefs={prefs} groups={arranged.groups.map((g) => ({ id: g.id, name: g.name }))} report={report} notify={notify} onMove={moveGroup} />
-        </div>
-      ) : null}
       {starredGroup ? (
         <Group
           group={starredGroup}
@@ -459,20 +471,21 @@ export function ChannelGroups({ slug, guest }: { slug: string; guest: boolean })
           onReveal={() => undefined}
         />
       ) : null}
-      {arranged.groups.map((g) => (
+      {shownGroups.map((g) => (
         <Group
           key={g.id}
           group={g}
           slug={slug}
           open={!collapsed.has(g.id)}
           onToggle={() => setCollapsed((c) => flip(c, g.id))}
-          drag={dragApi}
+          drag={folded ? null : dragApi}
           rowProps={rowProps}
           revealed={revealed.has(g.id)}
           onReveal={() => setRevealed((r) => flip(r, g.id))}
+          bare={bare}
         />
       ))}
-      {mayCreate ? (
+      {mayCreate && !folded ? (
         <div className="nc-row">
           <button type="button" className="it nc-btn" aria-haspopup="dialog" data-testid="new-channel" onClick={() => setCreatingIn(slug)}>
             <span className="h" aria-hidden="true"><AddIcon size={14} /></span>

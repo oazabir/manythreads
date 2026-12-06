@@ -40,7 +40,7 @@ export const ThreadGridCard = memo(function ThreadGridCard({
     <li className={`thg ${needs.needs ? 'needs' : ''} ${unread ? 'unread' : ''}`} data-testid="thread-card" data-root-id={item.rootMessageId}>
       <div className="thg-head">
         <b className="thc-who" data-vt-mask>{rootName}</b>
-        <span className="thc-place" title={channelLabel(item.channel)}><Hl text={channelLabel(item.channel)} words={words} /></span>
+        <span className="thc-place" title={channelLabel(item.channel, item)}><Hl text={channelLabel(item.channel, item)} words={words} /></span>
         <NeedsChip needs={needs} />
         <time className="thc-time thg-time" dateTime={item.lastReplyAt} data-vt-mask>{ago(item.lastReplyAt)}</time>
       </div>

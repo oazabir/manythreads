@@ -146,8 +146,8 @@ test('starring from the row menu lists the channel once, in a Starred group at t
     // not twice: it left its own group
     await expect(row(page, 'dev')).toHaveCount(1);
     expect(await listed(group(page, mainGroup))).not.toContain('dev');
-    // the list options are one button above the groups, whatever the groups are
-    await expect(sidebar(page).locator('.channel-groups > .sb-opts-pin').getByTestId('sidebar-options')).toBeVisible();
+    // the list options are one button in the Channels row above the groups, whatever the groups are
+    await expect(sidebar(page).locator('.channel-groups > .sec-row').getByTestId('sidebar-options')).toBeVisible();
     await expect(sidebar(page).getByTestId('sidebar-options')).toHaveCount(1);
     await expect(sidebar(page).locator('.group').getByTestId('sidebar-options')).toHaveCount(0);
     await expect.poll(async () => (await prefsOf(nadia)).starred).toEqual([ids['dev']]);

@@ -5,7 +5,7 @@ import type { PersonaKey } from '../support/env.ts';
 
 /**
  * PLAN phase 3 criterion 10, second half and the exit line "the sidebar matches the contract for every persona including Lena":
- * Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · More (Org chart 23 · Jobs 26 · Deliveries 27, pinnable) · Threads (30) · Drafts (32, only with a draft) · Approvals (35) · channel groups (40) ·
+ * Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Deliveries (27) · Threads (30) · Drafts (32, only with a draft) · Approvals (35) · channel groups (40) ·
  * Direct messages (45) · Projects (48) · Bots (50) (clients/web/src/shell/nav.ts, test/shell-nav.test.ts; no Meetings entry since P37-07 and no Bookmarks entry since P37-08), in exactly that
  * order for each of the seven people (a guest sees the one entry that allows guests: the channels she was granted). The sections are
  * read from the page, in DOM order, on a stack with the seed's channels.
@@ -21,8 +21,8 @@ test.afterAll(async () => {
   await stack?.stop();
 });
 
-// Org chart, Jobs and Deliveries sit under the "More" row until pinned, and Drafts shows only while there is a draft (P42-08)
-const ITEMS = ['Summaries', 'Chat', 'Schedule', 'Files', 'Boards', 'More', 'Threads', 'Approvals'];
+// every page is listed (there is no "More" row, owner 2026-12-06); Drafts shows only while there is a draft
+const ITEMS = ['Summaries', 'Chat', 'Schedule', 'Files', 'Boards', 'Org chart', 'Jobs', 'Deliveries', 'Threads', 'Approvals'];
 const CONTRACT = [...ITEMS, 'channel groups', 'Direct messages', 'Projects', 'Bots'];
 
 const PEOPLE: ReadonlyArray<[PersonaKey, string[]]> = [
@@ -46,7 +46,6 @@ for (const [key, expected] of PEOPLE) {
       const sections = await sidebar.locator(':scope > *').evaluateAll((children) =>
         children.flatMap((el) => {
           if (el.classList.contains('channel-groups')) return ['channel groups'];
-          if (el.classList.contains('nav-more')) return ['More'];
           if (el.classList.contains('sec-row')) return [(el.querySelector('.sec')?.textContent ?? '').trim().replace(/\s+/g, ' ').replace(/(No conversations yet|No projects yet|No bots yet)$/, '').trim()];
           if (el.classList.contains('it') && !el.classList.contains('dm-new-btn')) return [(el.querySelector('.it-label')?.textContent ?? '').trim()];
           return []; // the rows and the "New message" button that belong to Direct messages; the Bots rows
@@ -67,7 +66,7 @@ test('priya (two teams): the second team has the same contract', async ({ browse
   try {
     const sidebar = page.locator('[data-landmark="sidebar"]');
     await expect(sidebar.locator('.channel-groups .group').first()).toBeVisible();
-    const labels = await sidebar.locator(':scope > .it, :scope > .nav-more').evaluateAll((els) => els.filter((e) => !e.classList.contains('dm-new-btn')).map((e) => (e.classList.contains('nav-more') ? 'More' : (e.querySelector('.it-label')?.textContent ?? '').trim())));
+    const labels = await sidebar.locator(':scope > .it').evaluateAll((els) => els.filter((e) => !e.classList.contains('dm-new-btn')).map((e) => ((e.querySelector('.it-label')?.textContent ?? '').trim())));
     expect(labels).toEqual(ITEMS);
     await expect(sidebar.locator(':scope > .sec-row > .sec')).toHaveText([/^Direct messages/, /^Projects/, /^Bots/]);
     // this seed has no bot of its own: the Bots section lists the workspace Brain alone (the roster spec covers a team that has one of its own)
@@ -78,29 +77,46 @@ test('priya (two teams): the second team has the same contract', async ({ browse
   }
 });
 
-test('a person pins Jobs out of More, it stays after a reload, and Org chart opens the More row (P42-08)', async ({ browser, playwright }) => {
+test('there is no More row, and every top-level row (page or section) has an icon in one column and one text size', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'nadia', '/t/engineering/threads');
   try {
     const sidebar = page.locator('[data-landmark="sidebar"]');
-    await expect(sidebar.getByTestId('nav-more')).toBeVisible();
-    await expect(sidebar.getByTestId('nav-more')).toHaveAttribute('data-open', 'false');
-    await sidebar.getByTestId('nav-more-toggle').click();
-    await expect(sidebar.getByTestId('nav-more')).toHaveAttribute('data-open', 'true');
-    await expect(sidebar.getByTestId('nav-pinnable')).toHaveCount(3);
-    await sidebar.locator('[data-nav="jobs"]').hover();
-    await sidebar.locator('[data-nav="jobs"] [data-testid="nav-pin"]').click();
-    // pinned: Jobs is in the main list after Boards, and the person's choice is on the server, so a reload keeps it
-    await expect(sidebar.locator(':scope > [data-nav="jobs"]')).toHaveAttribute('data-pinned', 'true');
-    await page.reload();
-    await expect(sidebar.locator(':scope > [data-nav="jobs"]')).toHaveAttribute('data-pinned', 'true');
-    // put it back
-    await sidebar.locator(':scope > [data-nav="jobs"]').hover();
-    await sidebar.locator(':scope > [data-nav="jobs"] [data-testid="nav-pin"]').click();
-    await expect(sidebar.locator(':scope > [data-nav="jobs"]')).toHaveCount(0);
-    // the page they are on keeps its entry in sight: Org chart is under More, and its page opens the row
-    await page.goto('/t/engineering/org');
-    await expect(sidebar.getByTestId('nav-more')).toHaveAttribute('data-open', 'true');
-    await expect(sidebar.locator('[data-nav="org"] a.it.on')).toBeVisible();
+    await expect(sidebar.locator('.channel-groups .group').first()).toBeVisible();
+    await expect(sidebar.getByTestId('nav-more')).toHaveCount(0);
+    for (const label of ['Org chart', 'Jobs', 'Deliveries']) await expect(sidebar.locator(':scope > a.it', { hasText: label })).toBeVisible();
+    // the rows: pages and the four sections; each has an `.ic` and the same font size, and the icons share one x
+    const rows = await sidebar.locator(':scope > a.it, :scope > .sec-row > .sec, :scope > .channel-groups > .sec-row > .sec').evaluateAll((els) =>
+      els.map((e) => ({
+        text: (e.querySelector('.it-label')?.textContent ?? '').trim(),
+        size: getComputedStyle(e).fontSize,
+        icon: e.querySelector('.ic svg') ? Math.round(e.querySelector('.ic')!.getBoundingClientRect().left) : null,
+      })),
+    );
+    expect(rows.map((r) => r.text)).toEqual(expect.arrayContaining(['Summaries', 'Channels', 'Direct messages', 'Projects', 'Bots']));
+    expect(new Set(rows.map((r) => r.size)).size).toBe(1);
+    expect(rows.filter((r) => r.icon === null).map((r) => r.text)).toEqual([]);
+    expect(new Set(rows.map((r) => r.icon)).size).toBe(1);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Direct messages lists the people already talked to, and "More" lists the rest of the team', async ({ browser, playwright }) => {
+  const { page, context } = await openOn(browser, playwright, stack, 'nadia', '/t/engineering/threads');
+  try {
+    const sidebar = page.locator('[data-landmark="sidebar"]');
+    const more = sidebar.getByTestId('dm-more');
+    await expect(more).toBeVisible();
+    const toggle = sidebar.getByTestId('dm-more-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(sidebar.getByTestId('dm-contact')).toHaveCount(0);
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // a colleague with no conversation yet is listed, and a click opens the conversation with them
+    const first = sidebar.getByTestId('dm-contact').first();
+    await expect(first).toBeVisible();
+    await first.click();
+    await expect(page).toHaveURL(/\/t\/engineering\/dm\//);
   } finally {
     await context.close();
   }

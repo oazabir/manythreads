@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, NavLink, useMatch, useNavigate } from 'react-router';
+import { NavLink, useMatch, useNavigate } from 'react-router';
 import type { NavContribution } from '@manythreads/shared';
 import { useSession } from '../app/session';
 import { useUnread, usePeople } from '../channels/hooks';
@@ -7,10 +7,10 @@ import { Avatar } from '../components/ui';
 import { levelsStore } from '../notifications/levelsStore';
 import { dmLabel, openConversation, useDms } from '../dms/store';
 import { navHref } from './nav';
-import { AddIcon } from './icons';
+import { AddIcon, CaretIcon, DirectMessagesNavIcon } from './icons';
+import { SectionHead } from './SectionHead';
 import { useDismiss } from './useDismiss';
 import { unreadLook } from './unreadLook';
-import { FoldButton } from './FoldButton';
 import { RowMenu } from './RowMenu';
 import { Pill } from './Pill';
 import { useFold } from './sectionFold';
@@ -139,21 +139,67 @@ export function NewMessageButton({ slug, asked = false, onAsked }: { slug: strin
   );
 }
 
-/** The "Direct messages" section of the sidebar contract: the heading, one row per conversation (unread count), "+ New". */
+/**
+ * The rest of the team under the conversations: the people the person has no one-to-one conversation with yet, behind a "More" row. A click opens the conversation
+ * with them (made on the spot, as the "New message" picker does), so every colleague is one click away without a long list of rows that are not conversations.
+ */
+function MoreContacts({ slug }: { slug: string }) {
+  const session = useSession();
+  const people = usePeople();
+  const feed = useDms();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const talking = useMemo(() => {
+    const ids = new Set<string>();
+    for (const d of feed.items) {
+      const others = d.participants.filter((p) => p.personId !== session.person.id);
+      if (others.length === 1 && others[0]) ids.add(others[0].personId);
+    }
+    return ids;
+  }, [feed.items, session.person.id]);
+  const rest = useMemo(() => people.list.filter((p) => p.personId !== session.person.id && !talking.has(p.personId)), [people.list, session.person.id, talking]);
+  if (rest.length === 0) return null;
+  const start = (personId: string): void => {
+    setError(null);
+    openConversation([personId]).then(
+      (dm) => navigate(dmPath(slug, dm.channel.id)),
+      (e: unknown) => setError(e instanceof Error ? e.message : 'Could not open the conversation.'),
+    );
+  };
+  return (
+    <div className="dm-more" data-testid="dm-more">
+      <button type="button" className="it sb-hidden-row" aria-expanded={open} data-testid="dm-more-toggle" onClick={() => setOpen((o) => !o)}>
+        <span className="h"><CaretIcon open={open} /></span>
+        <span className="it-label">More</span>
+        <span className="hint">{rest.length}</span>
+      </button>
+      {open
+        ? rest.map((p) => (
+            <button key={p.personId} type="button" className="it dm-contact" data-testid="dm-contact" onClick={() => start(p.personId)}>
+              <span className="h" aria-hidden="true" />
+              <span className="it-label">{p.name}</span>
+              <PresenceDot personId={p.personId} status />
+            </button>
+          ))
+        : null}
+      {error ? <p className="sb-problem" role="alert">{error}</p> : null}
+    </div>
+  );
+}
+
+/** The "Direct messages" section of the sidebar contract: the heading, one row per conversation (unread count), "More" for the rest of the team, "+ New". */
 export function DirectMessages({ item, slug }: { item: NavContribution; slug: string }) {
   const session = useSession();
   const feed = useDms();
   const [folded, toggleFolded] = useFold(session.person.id, slug, 'dm');
   const href = navHref(item, slug);
-  const heading = href ? <Link className="sec sec-link" to={href}>{item.label}</Link> : <div className="sec"><span>{item.label}</span></div>;
   return (
     <>
-      <div className="sec-row">
-        <FoldButton folded={folded} label={item.label} onToggle={toggleFolded} />
-        {heading}
-      </div>
+      <SectionHead label={item.label} icon={DirectMessagesNavIcon} href={href} folded={folded} onToggle={toggleFolded} />
       <DmRows slug={slug} folded={folded} />
       {feed.status === 'ok' && feed.items.length === 0 ? <p className="side-note dm-empty">{item.emptyState ?? 'No conversations yet'}</p> : null}
+      {folded ? null : <MoreContacts slug={slug} />}
       <NewMessageButton slug={slug} />
     </>
   );

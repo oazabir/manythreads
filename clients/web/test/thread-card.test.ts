@@ -7,6 +7,10 @@ describe('the words of a Threads row', () => {
     expect(channelLabel({ kind: 'channel', name: '#dev' })).toBe('dev');
     expect(channelLabel({ kind: 'dm', name: 'x' })).toBe('Direct message');
     expect(channelLabel({ kind: 'bot_conversation', name: 'x' })).toBe('Conversation with a bot');
+    const person = { actorId: 'a1', displayName: 'Omar', kind: 'person' } as const;
+    const brain = { actorId: 'a2', displayName: 'Brain', kind: 'bot' } as const;
+    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: person, participants: [person, brain] } as never)).toBe('Conversation with Brain');
+    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: brain, participants: [] } as never)).toBe('Conversation with Brain');
   });
 
   it('counts new replies when there are some, all replies when there are none', () => {

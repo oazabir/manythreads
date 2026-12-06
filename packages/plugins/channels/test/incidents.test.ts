@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createWorld, personas, type FilesWorld } from '../../files/test/world.ts';
 import { incidentChannelName, incidentRhythmPass, incidentSlug, postmortemDraft } from '../src/incidents.ts';
 
-// P35-07 through the real server: a member (not a lead) opens an incident from #general; it gets its own channel in the "Incidents" group, an opening
+// P35-07 through the real server: a member (not a lead) opens an incident from #general; it gets its own channel in the team's Channels group, an opening
 // message that names @on-call, a line in #general and the `opened` event; the same title again gets the next name; a person off the team and a guest are
 // refused; the rhythm raises `update_due` when an update is due and moves the next one on; resolving drafts the post-mortem page with the timeline and
 // raises `resolved`; a second resolve and a channel that is no incident are refused.
@@ -79,7 +79,7 @@ describe('incidents (P35-07)', () => {
         tx.query<{ private: boolean; group_name: string; purpose: string }>('SELECT c.private, g.name AS group_name, c.purpose FROM app.channels c JOIN app.channel_groups g ON g.id = c.group_id WHERE c.id = $1', [first.channelId]),
       )
     ).rows[0]!;
-    expect(ch).toEqual({ private: false, group_name: 'Incidents', purpose: 'Incident: Checkout errors on payment' });
+    expect(ch).toEqual({ private: false, group_name: 'Channels', purpose: 'Incident: Checkout errors on payment' });
     const inside = await messagesIn(first.channelId);
     expect(inside).toHaveLength(1);
     expect(inside[0]!.body).toContain('@on-call');

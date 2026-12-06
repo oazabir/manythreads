@@ -293,70 +293,6 @@ a.it:hover {
   background: var(--nav-on);
 }
 
-/* an entry that can be pinned out of "More" (P42-08): its pin shows on hover or focus, and always on a touch screen */
-.it-pinnable {
-  position: relative;
-}
-
-.it-pinnable > a.it {
-  padding-right: 32px;
-}
-
-.it-pin {
-  position: absolute;
-  top: 50%;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--faint);
-  cursor: pointer;
-  opacity: 0;
-  transform: translateY(-50%);
-}
-
-.it-pin:hover {
-  color: var(--ink);
-}
-
-.it-pin:focus-visible,
-.it-pinnable:hover .it-pin {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .it-pin {
-    opacity: 1;
-  }
-}
-
-.it-pin-problem {
-  margin: 0;
-  padding: 2px 8px;
-  color: var(--alert-ink);
-  font-size: var(--fs-caption);
-}
-
-.nav-more-head {
-  align-items: center;
-}
-
-.nav-more-toggle {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-
 .it .ic {
   display: grid;
   place-items: center;
@@ -427,46 +363,43 @@ a.it:hover {
 }
 
 /*
- * The sidebar's section headings, one style (P34-06): a channel group ("Channels", a group the person made) and a section ("Direct messages",
- * "Projects", "Bots") have the same size, weight, colour, casing and spacing; only the group's caret and the section's fold button differ.
+ * The sidebar's top level is one style (owner, 2026-12-06): a page row (Summaries, Threads) and a section row (Channels, Direct messages, Projects, Bots) are both
+ * an `.it`: an icon in the icon column and the label in the same size and colour; the section's fold button sits at the right end. Only a channel group's own
+ * heading (`.grp`, a sub-heading under Channels when a team keeps more than one group) is smaller.
  */
-.grp,
-.sec {
-  padding: 12px 8px 4px;
-  color: var(--faint);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-caption);
-  letter-spacing: normal;
-  line-height: 1.4;
-  text-transform: none;
-}
-
 .grp {
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
+  padding: 10px 8px 4px 12px;
   border: 0;
   background: none;
+  color: var(--faint);
   font-family: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-caption);
+  letter-spacing: normal;
+  line-height: 1.4;
   text-align: left;
+  text-transform: none;
   cursor: pointer;
-}
-
-.sec {
-  display: flex;
-  align-items: baseline;
-  text-decoration: none;
 }
 
 .sec-row {
   display: flex;
   align-items: center;
+  position: relative;
 }
 
 .sec-row .sec {
   flex: 1;
   min-width: 0;
+}
+
+.sec-row a.sec:hover {
+  background: var(--nav-on);
+  color: var(--ink);
 }
 
 .sec-fold {
@@ -475,7 +408,7 @@ a.it:hover {
   place-items: center;
   width: 22px;
   height: 22px;
-  margin: 8px 0 0 4px;
+  margin: 0 4px 0 2px;
   padding: 0;
   border: 0;
   background: none;
@@ -487,12 +420,18 @@ a.it:hover {
   color: var(--ink);
 }
 
-.nav-more-head .sec-fold {
-  margin-top: 0;
+.dm-contact {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
 }
 
-a.sec:hover {
-  color: var(--ink);
+.dm-contact:hover {
+  background: var(--nav-on);
 }
 
 .side-note {
@@ -603,11 +542,17 @@ a.sec:hover {
 
 /* ---- centre ---- */
 .center {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
 }
+
+/*
+ * `position: relative` keeps what is placed absolutely inside the page (the hidden text a screen reader reads, `.sr-only`) inside the centre. Without it such a
+ * piece sat below the window, outside every scroll area, and the whole page grew a second scroll bar next to the content's own (Summaries, owner 2026-12-06).
+ */
 
 .chead {
   display: flex;

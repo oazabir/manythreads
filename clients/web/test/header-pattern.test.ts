@@ -212,16 +212,14 @@ describe('the thread pane controls', () => {
 });
 
 describe('the sidebar section headings', () => {
-  it('a channel group and a section heading share one rule', () => {
+  it('a section row is a page row: it takes the size and colour of `.it` and sets none of its own', () => {
     const css = readFileSync(join(__dirname, '../src/styles/shell.css'), 'utf8');
-    const shared = /\.grp,\n\.sec \{([^}]*)\}/.exec(css)?.[1] ?? '';
-    for (const prop of ['font-size', 'font-weight', 'color', 'padding', 'letter-spacing', 'text-transform']) expect(shared, prop).toContain(`${prop}:`);
-    // and neither sets its own size, weight or colour after it
-    for (const sel of ['.grp', '.sec']) {
-      const own = new RegExp(`\\}\\n\\n\\${sel} \\{([^}]*)\\}`).exec(css)?.[1];
-      expect(own, sel).toBeDefined();
-      expect(own, sel).not.toMatch(/font-size|font-weight|\bcolor:|letter-spacing/);
-    }
+    const rows = /\.sec-row \.sec \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rows).not.toMatch(/font-size|font-weight|\bcolor:|padding/);
+    const it = /\n\.it \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(it).toContain('font-size: var(--fs-small)');
+    // the rule that sets a section's own look is gone: no `.sec { font-size ... }`
+    expect(/\n\.sec \{[^}]*(font-size|font-weight)/.test(css)).toBe(false);
   });
 });
 
