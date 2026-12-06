@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createWorld, ensureChannels, personas, type World } from '../../channels/test/world.ts';
 import { OPERATIONS } from '../src/index.ts';
+import { createAppApiSource } from '../src/source.ts';
 
 // What a bot can ask the app to do for the person it is talking to (PLAN P46-02): each operation is the app's own route, called AS the person who asked.
 
@@ -80,6 +81,17 @@ afterAll(async () => {
 });
 
 describe('who is offered the operations', () => {
+  it('offers them in the one list a Hermes profile reads per bot (no run, no asker), but never to a real run nobody asked', async () => {
+    const source = createAppApiSource({ call: async () => ({ status: 500, body: null }) });
+    const base = { botId: bot.botId, botActorId: bot.actorId, teamId, workspaceId: omar.workspaceId, expiresAt: new Date(0).toISOString() };
+    const listing = { ...base, runId: '00000000-0000-0000-0000-000000000000', trigger: 'conversation', askerActorId: null };
+    expect(await source.offered(null as never, listing as never)).toHaveLength(OPERATIONS.length);
+    const unasked = { ...base, runId: '01a248aa-0000-7000-8000-000000000001', trigger: 'webhook', askerActorId: null };
+    expect(await source.offered(null as never, unasked as never)).toEqual([]);
+    // and a call in a run nobody asked is still refused
+    await expect(source.call(null as never, unasked as never, 'people.list', {})).rejects.toThrow(/nobody asked/);
+  });
+
   it('offers every granted operation to a run a person started, and none to a run nobody asked', async () => {
     const asked = await openRun('conversation', omar);
     const listed = (await rpc(asked, 'tools/list', {})).result.tools!.map((t) => t.name);

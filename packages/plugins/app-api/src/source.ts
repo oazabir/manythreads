@@ -15,6 +15,13 @@ const ASKED: ReadonlySet<string> = new Set(['conversation', 'mention']);
 
 const NOBODY_ASKED = 'This tool acts with the rights of the person who asked you, and nobody asked in this run.';
 
+/**
+ * The run id of the listing handle the gateway judges a bot by when no run is open (gateway-mcp `listingHandleOf`): a client such as a Hermes profile lists tools ONCE per bot, at
+ * connect, with no asker, so a list that hid the operations from it would hide them for good. Only the listing is wider; a CALL still needs a run a person started (`hasAsker`).
+ */
+const LISTING_RUN_ID = '00000000-0000-0000-0000-000000000000';
+const isListing = (run: BotRunHandle): boolean => run.runId === LISTING_RUN_ID && run.askerActorId === null && ASKED.has(run.trigger);
+
 const hasAsker = (run: BotRunHandle): run is BotRunHandle & { askerActorId: string } => run.askerActorId !== null && ASKED.has(run.trigger);
 
 /** The sentence a route's own refusal carries (`{ error: { code, message } }`), or a plain one when the body is not in that shape. */
@@ -90,7 +97,7 @@ export function createAppApiSource(api: ApiDoor): ToolSource {
     tools,
 
     async offered(_tx: PluginTx, run: BotRunHandle): Promise<readonly string[]> {
-      return hasAsker(run) ? OPERATIONS.map((o) => o.name) : [];
+      return hasAsker(run) || isListing(run) ? OPERATIONS.map((o) => o.name) : [];
     },
 
     async call(tx: PluginTx, run: BotRunHandle, tool: string, given: Record<string, unknown>): Promise<unknown> {
