@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { ChannelMessage, ChatThreadState, ChatVote } from '@manythreads/shared';
+import type { ChannelMessage, ChatThreadState } from '@manythreads/shared';
 import { isApiError } from '../../api/client';
 import { AnswerMessage } from '../../channels/AnswerMessage';
 import type { AnswerTools } from '../../channels/AnswerShare';
@@ -14,8 +14,9 @@ import { RunCard, RunEnd } from '../../channels/run-card/RunCard';
 import { Avatar } from '../../components/ui';
 import { useThreadRuns } from '../../runs/useThreadRuns';
 import { sayToast } from '../../kernel/toast';
-import { RegenerateIcon, StopIcon } from '../../shell/icons';
-import { chooseVariant, giveFeedback, regenerateTurn } from './api';
+import { CopyTextIcon, PencilIcon, RegenerateIcon, ShareChatIcon, StopIcon } from '../../shell/icons';
+import { messageLinkUrl } from '../../channels/messageActions';
+import { chooseVariant, regenerateTurn } from './api';
 import { LookedAt } from './LookedAt';
 import { answerStatus, awaitingAnswer, buildRows, neighbourVariant, previewLive, retryOf, variantPosition, type ChatRow, type Preview } from './model';
 import { ReplyActions } from './ReplyActions';
@@ -47,13 +48,22 @@ export function PersonMessage({ message, editable, onEdit, highlight }: { messag
         <MessageImages files={attached.images} />
         {attached.files.length > 0 ? <div className="atts">{attached.files.map((f) => <AttachmentCard key={f.id} file={f} />)}</div> : null}
       </div>
-      {/* the person's own message: its actions show on hover and focus (always on a phone) */}
-      {editable || canBookmark ? (
-        <div className="ch-person-acts" role="group" aria-label="Message actions">
-          {editable ? <button type="button" className="link-btn ch-edit" onClick={onEdit} data-testid="chat-edit">Edit and ask again</button> : null}
-          <BookmarkButton messageId={message.id} className="ch-act" label="Bookmark your message" testId="chat-bookmark-own" />
-        </div>
-      ) : null}
+      {/* the person's own message: copy, share (its link) and edit, as icons; they show on hover and focus (always on a phone) */}
+      <div className="ch-person-acts" role="group" aria-label="Message actions">
+        <button type="button" className="ch-act" aria-label="Copy your message" title="Copy" onClick={() => void copyText(message.body).then((ok) => sayToast(ok ? 'Copied.' : 'Could not copy. Select the text and copy it.'))} data-testid="chat-copy-own"><CopyTextIcon /></button>
+        <button
+          type="button"
+          className="ch-act"
+          aria-label="Copy the link to your message"
+          title="Share"
+          onClick={() => void copyText(messageLinkUrl(window.location.origin, { channelId: message.channelId, messageId: message.id, threadRootId: message.threadRootId ?? null })).then((ok) => sayToast(ok ? 'Link copied.' : 'Could not copy the link.'))}
+          data-testid="chat-share-own"
+        >
+          <ShareChatIcon />
+        </button>
+        {editable ? <button type="button" className="ch-act ch-edit" aria-label="Edit and ask again" title="Edit and ask again" onClick={onEdit} data-testid="chat-edit"><PencilIcon /></button> : null}
+        {canBookmark ? <BookmarkButton messageId={message.id} className="ch-act" label="Bookmark your message" testId="chat-bookmark-own" /> : null}
+      </div>
     </div>
   );
 }
@@ -107,7 +117,7 @@ function EditBox({ initial, onSave, onCancel }: { initial: string; onSave: (body
  * One conversation: the person's messages as bubbles on the right, the bot's answers as plain text with the actions under them, the answer being written
  * (from the live frames) at the end, and the message box. The column is at most 760 px wide. Only the chosen answer of a turn is drawn.
  */
-export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, state, reloadState, patchState, preview, stopping, onStop, composer, selfActor, pendingText, onChanged, editSignal, jumpTo = null }: {
+export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, state, reloadState, preview, stopping, onStop, composer, selfActor, pendingText, onChanged, editSignal, jumpTo = null }: {
   team: string;
   bot: string;
   botName: string;
@@ -116,7 +126,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
   channelId: string;
   state: ChatThreadState | null;
   reloadState: () => void;
-  patchState: (fn: (s: ChatThreadState) => ChatThreadState) => void;
   preview: Preview;
   stopping: boolean;
   onStop: () => void;
@@ -199,7 +208,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
   // (channels/stickToBottom.ts, the same rule as a thread)
   const { onScroll: stickOnScroll } = useStickToBottom(scroller, stuck, { active: true, threshold: 60 });
 
-  const votes = useMemo(() => new Map((state?.feedback ?? []).map((f) => [f.messageId as string, f])), [state?.feedback]);
   const address = { team, bot, root };
   const answerTools: AnswerTools = useMemo(() => ({ channelId, threadRootId: root, team }), [channelId, root, team]);
 
@@ -230,16 +238,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
       fail(e, 'Could not switch the answer. Try again.');
     }
   };
-  const vote = async (messageId: string, v: ChatVote | null, reason: string): Promise<void> => {
-    const before = state;
-    patchState((s) => ({ ...s, feedback: [...s.feedback.filter((f) => f.messageId !== messageId), ...(v ? [{ messageId: messageId as never, vote: v, reason }] : [])] }));
-    try {
-      await giveFeedback({ team, bot }, messageId, v, reason);
-    } catch (e) {
-      if (before) patchState(() => before);
-      fail(e, 'Could not save your vote. Try again.');
-    }
-  };
   const saveEdit = async (m: ChannelMessage, body: string): Promise<void> => {
     await channelStore.edit(channelId, m.id === root ? null : root, m.id, body);
     await regenerateTurn(address, m.id, state?.modelAlias ? { modelAlias: state.modelAlias } : {});
@@ -268,7 +266,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
     const justPosted = row.turn === null && row === lastRow && m.meta.runFailure === undefined;
     const turnId = row.turn?.turnMessageId ?? (justPosted ? (lastPerson?.message.id ?? null) : null);
     const settled = !waitingOnBot;
-    const f = votes.get(m.id);
     const position = variantPosition(row);
     const own = m.meta.answer?.answeredFor.personId === people.me?.personId;
     return (
@@ -290,8 +287,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
           {turnId !== null && settled ? (
             <ReplyActions
               position={position}
-              vote={f?.vote ?? null}
-              reason={f?.reason ?? ''}
               canRegenerate={!waitingOnBot && busyTurn === null}
               onCopy={() => {
                 void copyText(m.body).then((ok) => void sayToast(ok ? 'Copied.' : 'Could not copy. Select the text and copy it.'));
@@ -299,7 +294,6 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
               onRegenerate={() => void regenerate(turnId)}
               onPrevious={!waitingOnBot && neighbourVariant(row, -1) ? () => void pick(turnId, neighbourVariant(row, -1)) : null}
               onNext={!waitingOnBot && neighbourVariant(row, 1) ? () => void pick(turnId, neighbourVariant(row, 1)) : null}
-              onVote={(v, reason) => void vote(m.id, v, reason)}
               bookmark={<BookmarkButton messageId={m.id} className="ch-act" label="Bookmark the answer" testId="chat-bookmark" />}
             />
           ) : null}

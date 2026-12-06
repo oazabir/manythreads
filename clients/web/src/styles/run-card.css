@@ -250,6 +250,21 @@
   color: var(--ink);
 }
 
+/* a run with no work to show is the bot's plain "Thinking…" reply: a line in its name and picture, with no box (owner, 2026-12-06) */
+.rc.rcThinking {
+  border-color: transparent;
+  background: transparent;
+}
+
+.rcThinking .rcNow {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--mute);
+}
+
 .rcNowText {
   min-width: 0;
   flex: 0 1 auto;
@@ -364,7 +379,7 @@
 
 .rcStep {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  grid-template-columns: 16px 16px minmax(0, 1fr) auto;
   align-items: center;
   column-gap: 8px;
   min-height: 26px;
@@ -378,19 +393,19 @@
 }
 
 .rcStep > .rcFold {
-  grid-column: 2 / 4;
+  grid-column: 3 / 5;
   gap: 8px;
 }
 
 .rcInner,
 .rcStep > .rcNone {
-  grid-column: 2 / -1;
+  grid-column: 3 / -1;
 }
 
 /* a helper's steps, and a folded group's, sit under it, indented behind a thin line */
 .rcInner {
   margin-block: 2px;
-  margin-inline-start: -16px;
+  margin-inline-start: -40px;
   padding-inline-start: 14px;
   border-inline-start: 2px solid var(--run-border);
 }
@@ -580,6 +595,11 @@
   color: var(--mute);
   font-size: var(--fs-caption);
   font-variant-numeric: tabular-nums;
+}
+
+/* in a conversation the answer's own column already sits beside the picture: the line under it starts where the answer's words do */
+.ch-body .rcEnd {
+  margin-inline-start: 0;
 }
 
 .rcEndLine {

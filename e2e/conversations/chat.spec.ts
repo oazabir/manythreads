@@ -377,38 +377,15 @@ test('Edit and ask again changes the last message and asks again', async ({ brow
   }
 });
 
-test('thumbs: a vote is saved and kept, "poor" asks why, and pressing again takes it back', async ({ browser, playwright, isMobile }) => {
+test('an answer has no thumbs (owner, 2026-12-06): copy, ask again and bookmark only', async ({ browser, playwright, isMobile }) => {
   const api = await apiOn(playwright, stack, 'priya');
   const sent = await sendChat(api, 'Rate me');
-  const done = await waitAnswered(api, sent.messageId);
-  const answerId = done.turns[0]?.variants[0]?.messageId ?? '';
+  await waitAnswered(api, sent.messageId);
   const { page, close } = await openChatScreen(browser, playwright, stack, 'priya', isMobile, `${CHAT_URL}&c=${sent.messageId}`);
   try {
-    const up = page.getByTestId('chat-thumb-up');
-    const down = page.getByTestId('chat-thumb-down');
-    await expect(up).toHaveAttribute('aria-pressed', 'false');
-    await up.click();
-    await expect(up).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(async () => (await stateOf(api, sent.messageId) as unknown as { feedback: Array<{ messageId: string; vote: string }> }).feedback.find((f) => f.messageId === answerId)?.vote).toBe('up');
-
-    await down.click();
-    await expect(down).toHaveAttribute('aria-pressed', 'true');
-    await expect(up).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('chat-reason')).toBeFocused();
-    await page.getByTestId('chat-reason').fill('Too long');
-    await page.getByTestId('chat-reason-save').click();
-    await expect(page.getByTestId('chat-reason')).toHaveCount(0);
-    await expect
-      .poll(async () => (await stateOf(api, sent.messageId) as unknown as { feedback: Array<{ messageId: string; vote: string; reason: string }> }).feedback.find((f) => f.messageId === answerId))
-      .toMatchObject({ vote: 'down', reason: 'Too long' });
-
-    // kept after a reload; nobody else sees it
-    await page.reload();
-    await expect(page.getByTestId('chat-thumb-down')).toHaveAttribute('aria-pressed', 'true');
-    // pressing the pressed one takes the vote back
-    await page.getByTestId('chat-thumb-down').click();
-    await expect(page.getByTestId('chat-thumb-down')).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(async () => (await stateOf(api, sent.messageId) as unknown as { feedback: unknown[] }).feedback.length).toBe(0);
+    await expect(page.getByTestId('chat-copy').first()).toBeVisible();
+    await expect(page.getByTestId('chat-thumb-up')).toHaveCount(0);
+    await expect(page.getByTestId('chat-thumb-down')).toHaveCount(0);
   } finally {
     await close();
     await api.ctx.dispose();

@@ -256,15 +256,14 @@ describe('the pieces of the screen', () => {
     expect(html).toContain('inert');
     expect(html).toContain('data-testid="chat-history-empty"');
   });
-  it('shows the ‹ 2 / 3 › control only when there is more than one answer, and the thumbs as pressed buttons', () => {
-    const base = { vote: null, reason: '', canRegenerate: true, onCopy: noop, onRegenerate: noop, onPrevious: null, onNext: noop, onVote: noop } as const;
+  it('shows the ‹ 2 / 3 › control only when there is more than one answer, and no thumbs', () => {
+    const base = { canRegenerate: true, onCopy: noop, onRegenerate: noop, onPrevious: null, onNext: noop } as const;
     const one = renderToStaticMarkup(createElement(ReplyActions, { ...base, position: null }));
     expect(one).not.toContain('chat-variants');
-    const many = renderToStaticMarkup(createElement(ReplyActions, { ...base, position: { at: 2, of: 3 }, vote: 'up' }));
+    const many = renderToStaticMarkup(createElement(ReplyActions, { ...base, position: { at: 2, of: 3 } }));
     expect(many).toContain('2 / 3');
     expect(many).toContain('aria-label="Previous answer"');
-    expect(many).toMatch(/data-testid="chat-thumb-up"/);
-    expect(many).toMatch(/aria-pressed="true"[^>]*title="Good answer"/);
+    expect(many).not.toContain('chat-thumb');
   });
   it('offers at most four things to ask and says why nobody can ask when the bot is off', () => {
     const chips = renderToStaticMarkup(createElement(EmptyChat, { name: 'Nadia', botName: 'Brain', prompts: ['a', 'b', 'c', 'd', 'e'], disabled: false, onPick: noop, blocked: null, children: 'BOX' }));

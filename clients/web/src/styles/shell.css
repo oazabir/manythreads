@@ -846,6 +846,11 @@ a.it:hover {
     margin-left: -8px;
   }
 
+  /* the drawer opened (an edge swipe does not press anywhere, so the bell's popover stayed open) and the popover would sit under it: it waits until the drawer is shut */
+  .frame[data-drawer="open"] .ntf-pop {
+    display: none;
+  }
+
   .chead {
     padding: 6px 12px;
   }

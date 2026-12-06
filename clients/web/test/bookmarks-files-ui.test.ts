@@ -92,13 +92,14 @@ describe('a Files row', () => {
 
 describe('the person’s own message in a chat with a bot', () => {
   const message = { id: MSG, body: 'hello', attachments: [] } as never;
-  it('has no empty row of actions on a server without bookmarks, nor until the keys are in', async () => {
+  it('has copy and share always, the bookmark only once the server has bookmarks and the keys are in, and edit only on the last message', async () => {
     api.fetchBookmarkKeys.mockRejectedValue(new ApiError({ code: 'not_found', message: 'gone', status: 404 } as never));
     draw(createElement(PersonMessage, { message, editable: false, onEdit: () => undefined, highlight: false }));
-    expect(host.querySelector('.ch-person-acts')).toBeNull();
+    const only = (): string[] => [...host.querySelectorAll('.ch-person-acts [data-testid]')].map((e) => e.getAttribute('data-testid') ?? '');
+    expect(only()).toEqual(['chat-copy-own', 'chat-share-own']);
     await act(async () => bookmarksStore.load());
-    expect(host.querySelector('.ch-person-acts')).toBeNull();
-    // the edit of the last message alone still draws it
+    expect(only()).toEqual(['chat-copy-own', 'chat-share-own']);
+    // the edit of the last message comes after them
     draw(createElement(PersonMessage, { message, editable: true, onEdit: () => undefined, highlight: false }));
     expect(host.querySelector('.ch-person-acts [data-testid="chat-edit"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="chat-bookmark-own"]')).toBeNull();

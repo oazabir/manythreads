@@ -492,12 +492,6 @@
   opacity: 0.7;
 }
 
-.ch-edit {
-  color: var(--mute);
-  font-size: var(--fs-caption);
-  font-weight: 400;
-}
-
 .ch-avatar {
   flex: none;
 }
@@ -623,7 +617,7 @@
   color: var(--human);
 }
 
-/* the actions of the person's own message (Edit and ask again, Bookmark) */
+/* the actions of the person's own message (copy, share, edit and ask again, bookmark: icons) */
 .ch-person-acts {
   display: flex;
   align-items: center;

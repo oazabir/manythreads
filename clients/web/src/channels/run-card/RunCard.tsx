@@ -319,6 +319,29 @@ function EndIcon({ tone }: { tone: EndLine['tone'] }) {
  * What stays under the bot's last message when its run is over: "Worked 4 min · 14 steps · 2 helpers", or who stopped it, or that it failed. It opens the record (read from the
  * server, so it is there after a reload and for someone who joined later). A run that did no steps and went well shows nothing.
  */
+/**
+ * A run that is going and that has nothing of its work to show: the bot's plain reply, "Thinking…", in its own name and picture (owner, 2026-12-06). The bot puts a run
+ * card up in its place (`wantsRunCard`) by making a plan, starting helpers or asking a question. Stop stays, for whoever may press it.
+ */
+export function ThinkingReply({ head, rootId, people }: { head: RunHead; rootId: string; people: People }) {
+  const avatar = head.botActorId !== null ? people.botAvatar(head.botActorId) : undefined;
+  const stop = useCallback(() => void threadRunsStore.stop(rootId, head.runId).catch(() => undefined), [rootId, head.runId]);
+  return (
+    <div className="rc rcThinking" data-testid="run-thinking" data-run-id={head.runId} role="group" aria-label={head.botName}>
+      <header className="rcHead">
+        <Avatar name={head.botName} kind="agent" avatar={avatar ?? null} />
+        <b className="rcName" dir="auto">{head.botName}</b>
+        <span className="rcNow" role="status" aria-live="polite"><Pulse /><span className="rcNowText">Thinking…</span></span>
+        {head.canStop ? (
+          <span className="rcActs">
+            <button type="button" className="rcStop" onClick={stop} data-testid="run-stop"><StopIcon size={12} /><span>Stop</span></button>
+          </span>
+        ) : null}
+      </header>
+    </div>
+  );
+}
+
 export function RunEnd({ head, noticeShown = false }: { head: RunHead; noticeShown?: boolean }) {
   const view = useRunView();
   const [handoff] = useState(() => takeHandoff(head.runId));

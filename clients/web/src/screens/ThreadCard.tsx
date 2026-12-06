@@ -152,17 +152,20 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
           </span>
           <span className="thc-text" data-vt-mask>{withHandles(item.title).map((p, i) => (p.handle ? <span key={i} className="thc-handle">{p.text}</span> : <Hl key={i} text={p.text} words={words} />))}</span>
           {progress ? <ProgressLine progress={progress} /> : null}
-          <span className="thc-foot">
-            {item.participants.length > 0 ? (
-              <span className="thc-faces">
-                {item.participants.map((a) => <Who key={a.actorId} author={a} size="stack" />)}
-                {extra > 0 ? <span className="thc-more" data-vt-mask>{`+${extra}`}</span> : null}
-              </span>
-            ) : null}
-            <span className={`thc-replies ${unread ? 'new' : ''}`} data-testid="thread-replies" data-vt-mask>{repliesLine(item)}</span>
-            {note ? <span className="thc-note" role="status">{note}</span> : null}
+          {/* the people in the thread and the reply count sit at the right, on the line of the last reply, which is drawn at the left (owner, 2026-12-06) */}
+          <span className="thc-lower">
+            <span className="thc-blocks"><ReplyBlocks item={item} words={words} /></span>
+            <span className="thc-foot">
+              {item.participants.length > 0 ? (
+                <span className="thc-faces">
+                  {item.participants.map((a) => <Who key={a.actorId} author={a} size="stack" />)}
+                  {extra > 0 ? <span className="thc-more" data-vt-mask>{`+${extra}`}</span> : null}
+                </span>
+              ) : null}
+              <span className={`thc-replies ${unread ? 'new' : ''}`} data-testid="thread-replies" data-vt-mask>{repliesLine(item)}</span>
+              {note ? <span className="thc-note" role="status">{note}</span> : null}
+            </span>
           </span>
-          <ReplyBlocks item={item} words={words} />
         </span>
       </button>
       <div className="thc-actions" ref={wrap}>

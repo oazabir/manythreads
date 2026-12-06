@@ -353,3 +353,19 @@ describe('what real runs titled their steps (P25-16 threads)', () => {
     expect(workParts(counts({ steps: 39, filesChanged: 5, failed: 2 }), { compact: true })).toEqual(['39 steps', '5 files changed', '2 steps failed']);
   });
 });
+
+describe('wantsRunCard: the bot decides whether a run is a card or a plain "Thinking…" reply (owner, 2026-12-06)', () => {
+  const base = { state: 'working' as const, plan: { done: 0, total: 0, current: null }, helpers: [] as never[] };
+  it('a run that only thinks stays a plain reply', async () => {
+    const { wantsRunCard } = await import('../src/channels/run-card/words');
+    expect(wantsRunCard(base)).toBe(false);
+    expect(wantsRunCard({ ...base, state: 'starting' })).toBe(false);
+  });
+  it('a plan, a helper, a question for a person or a stop puts the card up', async () => {
+    const { wantsRunCard } = await import('../src/channels/run-card/words');
+    expect(wantsRunCard({ ...base, plan: { done: 0, total: 3, current: 'Write it' } })).toBe(true);
+    expect(wantsRunCard({ ...base, helpers: [{ id: 'h', name: 'Helper', status: 'working', steps: 0 }] })).toBe(true);
+    expect(wantsRunCard({ ...base, state: 'waiting' })).toBe(true);
+    expect(wantsRunCard({ ...base, state: 'stopping' })).toBe(true);
+  });
+});

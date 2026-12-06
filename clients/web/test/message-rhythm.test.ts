@@ -182,10 +182,10 @@ describe('the CSS the rhythm rests on', () => {
     expect(tokens).toMatch(/:root\[data-density="compact"\][^}]*--run-gap: 0px;/);
   });
 
-  it('the floating day pill sits on a solid band; Show more is a block; the fade covers one line; prose breaks words only when it must', () => {
+  it('the floating day pill sits on a solid band; Show more is a block; a cut message ends in an ellipsis; prose breaks words only when it must', () => {
     expect(rule(css, '.day-float')).toMatch(/background: var\(--surface\)/);
     expect(rule(css, '.link-btn.show-more')).toMatch(/display: block/);
-    expect(rule(css, '.txt.clamp')).toMatch(/calc\(100% - var\(--lh\)\)/);
+    expect(rule(css, '.txt.clamp')).toMatch(/-webkit-line-clamp: 4/);
     expect(rule(css, '.md')).toMatch(/overflow-wrap: break-word/);
     expect(rule(css, '.md code')).toMatch(/overflow-wrap: anywhere/);
   });

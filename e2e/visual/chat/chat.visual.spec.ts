@@ -86,7 +86,6 @@ for (const [size, viewport, mobile] of [
       await keepUnread(page);
       await page.goto(`${CHAT_URL}&c=${rootId}`);
       await expect(page.getByTestId('chat-variant-pos')).toHaveText('2 / 2');
-      await expect(page.getByTestId('chat-thumb-up')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('chat-title')).toContainText('Release blockers');
       await expectWireframe(page, `chat-conversation-${size}`, mobile ? ['chat-main'] : [['chat-history', 'chat-main']]);
     } finally {

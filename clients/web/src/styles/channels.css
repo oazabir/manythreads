@@ -268,11 +268,13 @@
   overflow-wrap: break-word;
 }
 
-/* a long text shows four lines with "Show more" under it (P21-03); only the last line fades, so three are whole (P34-01) */
+/* a long text shows four lines with "Show more" under it (P21-03); the fourth ends in an ellipsis where the text is cut */
 .txt.clamp {
-  max-height: calc(4 * var(--lh));
+  display: -webkit-box;
   overflow: hidden;
-  mask-image: linear-gradient(to bottom, black calc(100% - var(--lh)), transparent);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4; /* four lines, then an ellipsis where the text is cut (owner, 2026-12-06; it was a fade) */
+  line-clamp: 4;
 }
 
 /* "Show more" under a cut message: small and quiet (owner, 2026-11-19), a muted word that underlines only under the pointer, not a bold link.

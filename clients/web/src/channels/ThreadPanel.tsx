@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useMatch, useSearchParams } from 'react-router';
-import type { GetChannelResponse } from '@manythreads/shared';
+import type { GetChannelResponse, RunHead } from '@manythreads/shared';
 import { fetchChannel, fetchLinks, followThread, joinChannel, unfollowThread } from '../api/endpoints';
 import { readOnlyReason } from './readOnly';
 import { useQuery } from '../app/useQuery';
@@ -20,11 +20,11 @@ import { ReviewLine } from '../taskview/ReviewLine';
 import { ThreadDock } from '../taskview/ThreadDock';
 import { ThreadRail } from '../taskview/ThreadRail';
 import { attachmentKey, readRailOpen, writeRailOpen } from '../taskview/railRules';
-import { runEnded } from './run-card/words';
+import { runEnded, wantsRunCard } from './run-card/words';
 import { useThreadRunHeads } from '../runs/useThreadRuns';
 import { useThreadTodo } from '../todo/useThreadTodo';
 import { placeRuns } from './run-card/place';
-import { RunCard, RunEnd } from './run-card/RunCard';
+import { RunCard, RunEnd, ThinkingReply } from './run-card/RunCard';
 import { useShownQuestions } from './run-card/shownQuestions';
 import { ArrowDownIcon, ArrowUpIcon, FilesIcon, ThreadsIcon } from '../shell/icons';
 import { ThreadTools, threadTools } from './ThreadTools';
@@ -78,6 +78,12 @@ function Linked({ rootId }: { rootId: string }) {
  * A thread: the root message, whether the person follows it, the replies and a composer. In the right panel (beside the channel) and
  * in the main area of the Threads inbox. Opened from a link it needs no channel in view: the threads API says where the thread lives.
  */
+/**
+ * A run that is going is drawn once in a thread: its card under the last message, where its answer will land. The dock above the composer keeps the to-do list and the
+ * questions and is given no run (owner, 2026-12-06: the same "Engineer — Starting…" card was drawn above the box as well, two of them on one screen).
+ */
+const NO_RUNS: readonly RunHead[] = [];
+
 export function ThreadBody({ rootId, variant, channelId: channelHint = null, awaiting = null, replyBlocked = null, answerTools, jumpParam = REPLY_PARAM, onBack }: {
   rootId: string;
   variant: 'panel' | 'main';
@@ -347,7 +353,9 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
           {(placed.after.get(m.id) ?? []).map((r) => <RunEnd key={r.runId} head={r} noticeShown={placed.noticed.has(r.runId)} />)}
         </Fragment>
       ))}
-      {placed.live.map((r, i) => (
+      {placed.live.map((r, i) => !wantsRunCard(r) ? (
+        <ThinkingReply key={r.runId} head={r} rootId={rootId} people={people} />
+      ) : (
         <RunCard
           key={r.runId}
           head={r}
@@ -427,7 +435,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     </div>
     {/* the to-do, the run and the question a bot waits on, always in sight above the composer (P29-12) */}
     <ReviewLine rootId={rootId} revision={runState.runs.map((r) => `${r.runId}:${r.state}`).join(',')} />
-    <ThreadDock rootId={rootId} railOpen={kind === 'main' && railOpen} slug={slug ?? null} people={people} runs={runState.runs} todo={todoState.todo} approvals={approvals.items} reloadApprovals={approvals.reload} />
+    <ThreadDock rootId={rootId} railOpen={kind === 'main' && railOpen} slug={slug ?? null} people={people} runs={NO_RUNS} todo={todoState.todo} approvals={approvals.items} reloadApprovals={approvals.reload} />
     {info.status === 'ok' && info.data !== null && !canReply ? <ReadOnlyNote info={info.data} onJoined={info.reload} /> : null}
     {canReply && replyBlocked !== null ? (
       <p className="read-only" data-testid="reply-blocked">{replyBlocked}</p>

@@ -554,7 +554,6 @@ export function ChatScreen() {
             channelId={channelId}
             state={state}
             reloadState={reloadState}
-            patchState={patchState}
             preview={preview}
             stopping={stopping}
             onStop={() => void stop()}

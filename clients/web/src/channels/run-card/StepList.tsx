@@ -41,6 +41,7 @@ function Step({ row }: { row: StepRow }) {
   if (row.seconds !== null && row.seconds >= 1) meta.push(elapsedText(row.seconds * 1000));
   return (
     <li className="rcStep" data-status={row.status} data-kind={row.kind}>
+      <Status status={row.status} outOfMemory={row.outOfMemory} />
       <Kind kind={row.kind} />
       <span className="rcText" dir="auto">
         {row.text}
@@ -54,7 +55,6 @@ function Step({ row }: { row: StepRow }) {
           {meta.join(' · ')}
         </span>
       ) : null}
-      <Status status={row.status} outOfMemory={row.outOfMemory} />
     </li>
   );
 }
@@ -63,6 +63,7 @@ function Group({ row }: { row: GroupRow }) {
   const [open, setOpen] = useState(false);
   return (
     <li className="rcStep rcGroup" data-kind={row.kind}>
+      <span className="rcSt" aria-hidden="true" />
       <Kind kind={row.kind} />
       <button type="button" className="rcFold" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="rcText" dir="auto">{row.text}</span>
@@ -83,13 +84,13 @@ function Helper({ row, defaultOpen }: { row: HelperRow; defaultOpen: boolean }) 
   useEffect(() => setOpen(defaultOpen), [defaultOpen]);
   return (
     <li className="rcStep rcHelper" data-status={row.status}>
+      <Status status={row.status} />
       <span className="rcIc" data-kind="helper"><StepHelperIcon /></span>
       <button type="button" className="rcFold" aria-expanded={open} onClick={() => setOpen((o) => !o)} title={row.name}>
         <span className="rcText"><span className="rcTag">Helper</span> <bdi>{row.name}</bdi></span>
         <span className="rcMeta">{helperSteps(row.stepCount)}</span>
         <span className="rcChev" aria-hidden="true">{open ? <DownIcon /> : <NextIcon />}</span>
       </button>
-      <Status status={row.status} />
       {open ? (
         row.rows.length > 0 ? <ul className="rcList rcInner rcHelperRows">{row.rows.map((r) => <RowView key={r.id} row={r} defaultOpen={false} />)}</ul> : <p className="rcNone">No steps shown yet.</p>
       ) : null}
@@ -100,6 +101,7 @@ function Helper({ row, defaultOpen }: { row: HelperRow; defaultOpen: boolean }) 
 function Thinking({ row }: { row: ThinkingRow }) {
   return (
     <li className="rcStep rcThought">
+      <span className="rcSt" aria-hidden="true" />
       <Kind kind="think" />
       <span className="rcText">Thought for {elapsedText(row.seconds * 1000)}</span>
     </li>
@@ -114,6 +116,7 @@ function Question({ row }: { row: QuestionRow }) {
   const word = ANSWER_WORD[row.outcome];
   return (
     <li className="rcStep rcAsk" data-outcome={row.outcome}>
+      <span className="rcSt" aria-hidden="true" />
       <span className="rcIc" data-kind="ask"><StepAskIcon /></span>
       <span className="rcText" dir="auto">
         <span className="rcAskLead">Asked to</span> {row.text.charAt(0).toLowerCase()}{row.text.slice(1)}

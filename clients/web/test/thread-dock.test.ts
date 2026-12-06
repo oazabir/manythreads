@@ -212,3 +212,14 @@ describe('review round', () => {
     expect((q('[data-testid="tv-question"]')?.getAttribute('aria-label') ?? '').length).toBeLessThan(340);
   });
 });
+
+describe('a run that is going is drawn once in a thread (owner, 2026-12-06)', () => {
+  it('the thread draws the run card under its messages and gives the dock above the composer no run', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const src = readFileSync(join(__dirname, '../src/channels/ThreadPanel.tsx'), 'utf8');
+    expect(src).toMatch(/placed\.live\.map\(/);
+    expect(src).toMatch(/<ThreadDock [^>]*runs=\{NO_RUNS\}/);
+    expect(src).not.toMatch(/<ThreadDock [^>]*runs=\{runState\.runs\}/);
+  });
+});

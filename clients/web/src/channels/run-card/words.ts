@@ -291,3 +291,12 @@ export const STEP_VERB: Record<string, string> = {
   switch_mode: 'Made a plan',
   other: 'Did a step',
 };
+
+/**
+ * Whether a run that is going is drawn as a run card or only as the bot's plain "Thinking…" reply (owner, 2026-12-06: not every reply is a run card). The bot decides by
+ * what it shows of its work: a plan, helpers it started, or a question for a person puts the card up; a run that only thinks and answers stays a plain reply. A run
+ * that is stopping or has ended its own line (`RunEnd`) is not affected.
+ */
+export function wantsRunCard(head: Pick<RunHead, 'state' | 'plan' | 'helpers'>): boolean {
+  return head.plan.total > 0 || head.helpers.length > 0 || head.state === 'waiting' || head.state === 'stopping';
+}
