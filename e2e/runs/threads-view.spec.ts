@@ -203,6 +203,53 @@ test('the grid: remembered, a card carries the question and its buttons, and ope
   }
 });
 
+test('the columns: three thread views across, the rest loaded as the strip is scrolled right, remembered, and gone on a phone', async ({ browser, playwright }) => {
+  // enough threads of Nadia's own that there is more than one screenful of columns (her own replies: nothing new for the badge counts)
+  for (const text of ['Columns check one', 'Columns check two', 'Columns check three', 'Columns check four']) {
+    const root = await postAs(nadia, dev, text);
+    await postAs(nadia, dev, 'Started on this, notes to follow.', root.id);
+  }
+  await look('graphite', 'light');
+  const opened = await openOn(browser, playwright, world.stack, 'nadia', '/t/engineering/threads');
+  const page = opened.page;
+  try {
+    await page.getByTestId('threads-layout-columns').click();
+    const strip = page.getByTestId('thread-columns');
+    await expect(strip).toBeVisible({ timeout: 60_000 });
+    // three whole thread views (header, messages, composer) are loaded, the others wait as placeholders
+    await expect(page.getByTestId('thread-column')).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByTestId('thread-column').first().getByTestId('thread-view')).toBeVisible();
+    await expect(page.getByTestId('thread-column-pending').first()).toBeAttached();
+    const widths = await page.getByTestId('thread-column').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+    expect(new Set(widths).size, 'the columns are one width').toBe(1);
+    expect(widths[0]! * 3, 'three fill the strip').toBeLessThanOrEqual(1440);
+    const bounds = await strip.evaluate((el) => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+    expect(bounds.scroll, 'more columns to the right').toBeGreaterThan(bounds.client);
+    await page.screenshot({ path: join(SHOTS, 'threads-columns.graphite.light.png') });
+    // scrolling right loads the next thread views
+    await strip.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await expect.poll(() => page.getByTestId('thread-column').count(), { timeout: 60_000 }).toBeGreaterThan(3);
+    expect(await noSidewaysScroll(page), 'the page itself does not scroll sideways, only the strip').toBe(true);
+    // remembered across a reload; the list layout brings the list back
+    await page.reload();
+    await expect(page.getByTestId('thread-columns')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('threads-layout-columns')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('threads-layout-list').click();
+    await expect(page.getByTestId('thread-columns')).toHaveCount(0);
+    await expect(rowOf(page, rootA)).toBeVisible();
+  } finally {
+    await opened.context.close();
+  }
+  // a phone has the list only
+  const phone = await openOn(browser, playwright, world.stack, 'nadia', '/t/engineering/threads', { viewport: PHONE, mobile: true });
+  try {
+    await expect(rowOf(phone.page, rootA)).toBeVisible({ timeout: 60_000 });
+    await expect(phone.page.getByTestId('thread-columns')).toHaveCount(0);
+  } finally {
+    await phone.context.close();
+  }
+});
+
 test('read in every look, light and dark, at 1440 and 390 px', async ({ browser, playwright }) => {
   // a few more threads of Nadia's own, so each group of the grid has cards to flow across the columns (her own replies: nothing new for the badge counts)
   for (const text of ['Write up the canary checklist', 'Rota for the Friday pager', 'Rename the legacy-search flag', 'Collect the dashboard links']) {

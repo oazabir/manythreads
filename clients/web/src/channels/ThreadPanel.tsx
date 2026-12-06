@@ -44,9 +44,10 @@ import { ScheduledStrip } from './ScheduledStrip';
 import { channelStore, threadKey } from './store';
 import { useCallCard } from '../meetings/callCards';
 import { startLine } from '../meetings/roomCard';
-import { atBottom, jumpAriaLabel, jumpLabel, newReplyCount } from './threadJump';
+import { AT_BOTTOM_PX, jumpAriaLabel, jumpLabel, newReplyCount } from './threadJump';
 import { useJumpHighlight } from './useJumpHighlight';
 import { REPLY_PARAM } from '../shell/messageLink';
+import { useStickToBottom } from './stickToBottom';
 
 /** The right-panel entry `thread:<root message id>`. */
 export function ThreadPanel({ entry }: { entry: PanelEntry }) {
@@ -106,13 +107,6 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
   const names = useMemo(() => feed.groups.flatMap((g) => g.channels.map((c) => c.name.replace(/^#/, ''))), [feed.groups]);
   const typing = useTyping(threadKey(rootId));
   const scroller = useRef<HTMLDivElement>(null);
-  // Where the last pin to the newest reply left the list: the scroll event that pin causes carries this position. If the replies grew after the pin (a row drawn a
-  // moment later), that event finds the list a little above the bottom; it is ours, not the reader leaving, so the list is pinned again instead of showing the pill.
-  const pinnedTop = useRef(-1);
-  const pin = useCallback((el: HTMLElement) => {
-    el.scrollTop = el.scrollHeight;
-    pinnedTop.current = el.scrollTop;
-  }, []);
   // Whether the reader is at the newest reply. The ref is read by the pin effect; the state draws the "Jump to latest" pill. One setter
   // keeps them together and bails out when nothing changed, so scrolling does not re-render the thread per frame.
   const stuckRef = useRef(true);
@@ -149,6 +143,9 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
   }, [rootId, hint]);
 
   const root = tl.root;
+  // Stay at the newest reply while the reader is there (channels/stickToBottom.ts: after every render and whenever a row changes size).
+  const listDrawn = root !== null;
+  const { onScroll: stickOnScroll } = useStickToBottom(scroller, stuckRef, { active: listDrawn, threshold: AT_BOTTOM_PX, onStuck: setStuck });
   const channelId = root?.channelId ?? tl.channel?.id ?? hint;
   const channelRow = channelId ? feed.groups.flatMap((g) => g.channels).find((c) => c.id === channelId) : undefined;
   const channelName = (tl.channel?.name ?? channelRow?.name ?? '').replace(/^#/, '');
@@ -213,15 +210,11 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
   // leaving the thread: a "Mark unread from here" stops holding it unread
   useEffect(() => () => channelStore.releaseUnreadHold('thread', rootId), [rootId]);
 
-  // Stay at the newest reply while the reader is there; the watermark follows it until they scroll away.
+  // the watermark of the "Jump to latest" pill follows the newest reply until the reader scrolls away
   useLayoutEffect(() => {
     if (stuckRef.current) newestRef.current = newestReply;
-    const el = scroller.current;
-    if (el && stuckRef.current) pin(el);
   });
 
-  // the dock above the composer appears and folds, which resizes the list: a reader at the newest reply stays there
-  const listDrawn = root !== null;
   // opened at one reply (a bookmark): scrolled to it and highlighted for a moment, once it is drawn (older pages are loaded until it is); the thread lets go
   // of the newest reply, and takes it back when the reader scrolls to the bottom
   const [params] = useSearchParams();
@@ -231,27 +224,6 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     loading: tl.loadingOlder === true,
     load: () => void (channelId && channelStore.loadOlder(threadKey(rootId), channelId, rootId)),
   });
-  useEffect(() => {
-    if (!listDrawn) return;
-    const el = scroller.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    // the list's own size (the dock folds) and its rows' sizes (a row drawn taller a moment after the pin)
-    const ro = new ResizeObserver(() => {
-      if (stuckRef.current) pin(el);
-    });
-    ro.observe(el);
-    const watchRows = (): void => {
-      for (const row of el.children) ro.observe(row);
-    };
-    watchRows();
-    const rows = new MutationObserver(watchRows);
-    rows.observe(el, { childList: true });
-    return () => {
-      ro.disconnect();
-      rows.disconnect();
-    };
-  }, [listDrawn, pin]);
-
   const rootActions = useMemo<RowActions | null>(
     () =>
       channelId
@@ -355,12 +327,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
       onScroll={(e) => {
         const el = e.currentTarget;
         setAwayFromTop(el.scrollTop > Math.min(240, el.clientHeight / 2));
-        if (stuckRef.current && el.scrollTop === pinnedTop.current && el.scrollHeight - el.scrollTop - el.clientHeight > 0) {
-          pin(el);
-          return;
-        }
-        pinnedTop.current = -1;
-        setStuck(atBottom(el.scrollHeight - el.scrollTop - el.clientHeight));
+        stickOnScroll(el);
       }}
     >
       <div className="root">

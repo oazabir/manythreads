@@ -24,6 +24,7 @@ import { NOT_NEEDED, filterThreads, mentionsParam, mergeFiltered, needsYou, orde
 import { useInboxWork } from '../inbox/useInboxWork';
 import { usePeople } from '../channels/hooks';
 import { ThreadGridCard } from '../inbox/ThreadGridCard';
+import { ThreadColumns } from '../inbox/ThreadColumns';
 import { readLayout, writeLayout, type ThreadsLayout } from '../inbox/viewMode';
 import { EmptyState, type EmptyStateAction } from '../components/EmptyState';
 import { SkeletonRows } from '../components/Skeleton';
@@ -86,8 +87,8 @@ export function ThreadsInbox() {
     (l: ThreadsLayout): void => {
       setLayoutState(l);
       writeLayout(meId, l);
-      // the grid has no thread beside it: the thread the list had open gives way to the grid (a card opens it again)
-      if (l === 'grid') {
+      // the grid and the columns have no thread beside the list: the thread the list had open gives way to them (a card opens it again)
+      if (l !== 'list') {
         const sp = new URLSearchParams(window.location.search);
         if (sp.has('thread')) {
           sp.delete('thread');
@@ -99,7 +100,9 @@ export function ThreadsInbox() {
   );
   // the grid is for a wide screen: a phone has no switch for it and always shows the list (P42-09)
   const grid = layout === 'grid' && tab !== 'later' && !narrow;
-  const stacked = narrow || grid;
+  // columns (owner, 2026-12-06): thread views side by side under the filter, three across, more as the person scrolls right; also not on a phone
+  const columns = layout === 'columns' && tab !== 'later' && !narrow;
+  const stacked = narrow || grid || columns;
   // "People only" (owner, 2026-11-19): the threads with no bot in them, kept in `?who=people`; the server narrows every read of the list (pages and the filter's)
   const peopleOnly = params.get('who') === 'people' && tab !== 'later';
   // "Bookmarked" (P36-08): only the threads the person bookmarked, kept in `?bookmarked=1`; the server narrows every read like People only. The list is keyed
@@ -309,7 +312,7 @@ export function ThreadsInbox() {
   // between (j, j, k, e one after the other, on a loaded machine) acted on the thread selected two renders ago.
   useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (tab === 'later' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
+      if (tab === 'later' || columns || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       const i = items.findIndex((x) => x.rootMessageId === selected);
       if (e.key === 'j' || e.key === 'k') {
         const next = items[e.key === 'j' ? Math.min(items.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1)];
@@ -327,7 +330,7 @@ export function ThreadsInbox() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [items, selected, open, markDone, tab]);
+  }, [items, selected, open, markDone, tab, columns]);
 
   const onOpenRow = useCallback((rootId: string): void => {
     open(rootId);
@@ -362,14 +365,14 @@ export function ThreadsInbox() {
           ? 'Could not search every thread; showing the ones loaded'
           : `${items.length} ${items.length === 1 ? 'thread matches' : 'threads match'}`;
 
-  const showMain = !stacked || selected !== null;
+  const showMain = !columns && (!stacked || selected !== null);
   // with no thread open the right band still carries the bell, which the shell's own band would have held
   const emptyBand = !stacked && !selected ? <div className="chead thread-head" /> : null;
-  const showList = !stacked || selected === null;
+  const showList = columns || !stacked || selected === null;
   // the tabs, shared by the thread tabs and Later; Later's badge counts the reminders that are due
   const header = (
     <header className="inh" data-landmark={narrow ? undefined : 'header'}>
-      {narrow ? null : <PageHeader compact title="Threads" actions={grid && !selected ? <HeaderIcons /> : undefined} />}
+      {narrow ? null : <PageHeader compact title="Threads" actions={(grid && !selected) || columns ? <HeaderIcons /> : undefined} />}
       <div className="tabs2" role="tablist" aria-label="Threads">
         {TABS.filter((t) => t.id !== 'later' || later.supported).map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} data-testid={`tab-${t.id}`}>
@@ -406,7 +409,7 @@ export function ThreadsInbox() {
   }
   return (
     <div className="threads-home">
-    <div className={`inbox ${stacked ? 'narrow' : ''} ${grid ? 'grid' : ''}`} data-testid="threads-inbox">
+    <div className={`inbox ${stacked ? 'narrow' : ''} ${grid ? 'grid' : ''} ${columns ? 'columns' : ''}`} data-testid="threads-inbox">
       {showList ? (
         <div className="inl" data-landmark="thread-list">
           {stacked ? null : <PaneResizer spec={PANES.list} edge="end" />}
@@ -461,6 +464,16 @@ export function ThreadsInbox() {
               <p className="view-empty-body">{unmatchedName ? 'Try a first name, or a bot’s name.' : 'Try fewer words, or clear the filter.'}</p>
               <button type="button" className="btn s" onClick={() => changeFilter('')}>Clear the filter</button>
             </div>
+          ) : columns ? (
+            <ThreadColumns
+              key={pageKey}
+              items={items}
+              hasMore={nextCursor !== null && !filtering}
+              busy={extra?.busy === true}
+              failed={extra?.failed === true}
+              onMore={() => void showMore()}
+              label={`${TABS.find((t) => t.id === tab)?.label ?? ''} threads, side by side`}
+            />
           ) : (
             <ul className={grid ? 'inlist thg-grid' : 'inlist'} ref={listRef} role={grid ? undefined : 'listbox'} aria-label={`${TABS.find((t) => t.id === tab)?.label ?? ''} threads`} aria-busy={searching}>
               {ordered.needs.length > 0 ? (

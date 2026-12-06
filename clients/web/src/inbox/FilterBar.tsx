@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { CloseIcon, GridIcon, ListIcon, SearchIcon } from '../shell/icons';
+import { CloseIcon, ColumnsIcon, GridIcon, ListIcon, SearchIcon } from '../shell/icons';
 import type { ThreadsLayout } from './viewMode';
 
 /**
@@ -94,6 +94,9 @@ export function FilterBar({
         </button>
         <button type="button" className="inf-lay" aria-pressed={layout === 'grid'} data-testid="threads-layout-grid" title="Grid" aria-label="Grid" onClick={() => onLayout('grid')}>
           <GridIcon size={14} />
+        </button>
+        <button type="button" className="inf-lay" aria-pressed={layout === 'columns'} data-testid="threads-layout-columns" title="Columns: thread views side by side" aria-label="Columns" onClick={() => onLayout('columns')}>
+          <ColumnsIcon size={14} />
         </button>
       </div>
       {status !== null ? <p className="inf-status" role="status" data-testid="threads-filter-status">{status}</p> : null}

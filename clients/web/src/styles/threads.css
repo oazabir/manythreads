@@ -791,3 +791,79 @@
     padding-inline: 12px;
   }
 }
+
+/*
+ * The Columns layout (owner, 2026-12-06): under the tabs and the filter, thread views side by side, three across the width, the rest reached by scrolling right.
+ * Each column is a whole thread view (`.thread.main`), so its own header, messages and composer work as in the list layout; a column the person has not scrolled to
+ * yet is a quiet placeholder with the thread's first words. Tokens only, logical properties only.
+ */
+.inbox.columns {
+  display: block;
+}
+
+.inbox.columns .inl {
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+}
+
+.thcols {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  border-block-start: 1px solid var(--rule);
+}
+
+.thcol {
+  display: flex;
+  flex: 0 0 max(320px, calc(100% / 3));
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border-inline-end: 1px solid var(--rule);
+  background: var(--surface);
+  font-weight: 400;
+  scroll-snap-align: start;
+}
+
+.thcol > .thread {
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* the thread head in a column: the title may wrap, and there is no bell or back button to leave room for */
+.thcol .thread-head {
+  flex-wrap: wrap;
+  block-size: auto;
+  min-block-size: 50px;
+  row-gap: 2px;
+}
+
+.thcol .thread-head .thread-tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.thcol-pending {
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px;
+  background: var(--surface-sunk, var(--surface));
+  color: var(--mute);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+
+.thcol-pending-title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}

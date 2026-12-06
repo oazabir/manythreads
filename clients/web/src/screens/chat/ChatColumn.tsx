@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChannelMessage, ChatThreadState, ChatVote } from '@manythreads/shared';
 import { isApiError } from '../../api/client';
 import { AnswerMessage } from '../../channels/AnswerMessage';
@@ -20,6 +20,7 @@ import { LookedAt } from './LookedAt';
 import { answerStatus, awaitingAnswer, buildRows, neighbourVariant, previewLive, retryOf, variantPosition, type ChatRow, type Preview } from './model';
 import { ReplyActions } from './ReplyActions';
 import { useJumpHighlight } from '../../channels/useJumpHighlight';
+import { useStickToBottom } from '../../channels/stickToBottom';
 import { BookmarkButton } from '../../bookmarks/BookmarkButton';
 import { useBookmarksReady } from '../../bookmarks/store';
 
@@ -194,11 +195,9 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
     { more: tl.cursor !== null, loading: tl.loadingOlder === true, load: () => void channelStore.loadOlder(threadKey(root), channelId, root) },
   );
 
-  // stay at the newest words while the reader is at the end
-  useLayoutEffect(() => {
-    const el = scroller.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
-  });
+  // stay at the newest words while the reader is at the end: after every render and whenever the answer streaming in, an image or a run card changes the size of a row
+  // (channels/stickToBottom.ts, the same rule as a thread)
+  const { onScroll: stickOnScroll } = useStickToBottom(scroller, stuck, { active: true, threshold: 60 });
 
   const votes = useMemo(() => new Map((state?.feedback ?? []).map((f) => [f.messageId as string, f])), [state?.feedback]);
   const address = { team, bot, root };
@@ -321,8 +320,7 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
         ref={scroller}
         data-testid="chat-scroll"
         onScroll={(e) => {
-          const el = e.currentTarget;
-          stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+          stickOnScroll(e.currentTarget);
         }}
       >
         <div className="ch-thread">

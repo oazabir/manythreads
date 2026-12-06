@@ -186,5 +186,10 @@ describe('the grid card and the layout memory', () => {
     forgetLayout();
     expect(readLayout('p9')).toBe('list');
     spy.mockRestore();
+    // the third layout is remembered the same way
+    forgetLayout();
+    writeLayout('p3', 'columns');
+    forgetLayout();
+    expect(readLayout('p3')).toBe('columns');
   });
 });
