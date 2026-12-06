@@ -8,13 +8,13 @@ const contribution = (over: Partial<NavContribution> & Pick<NavContribution, 'id
   NavContribution.parse({ label: over.id, kind: 'item', ...over });
 
 describe('sidebar contract', () => {
-  it('is exactly Summaries, Chat, Schedule, Files, Boards, Org chart, Jobs, Deliveries, Threads, Drafts, Approvals, channel groups, Direct messages, Projects, Bots, in that order', () => {
+  it('is exactly Summaries, Threads, Drafts, Chat, Approvals, channel groups, Direct messages, Files, Schedule, Boards, Projects, Bots, Deliveries, Org chart, Jobs, in that order (most used first)', () => {
     const sorted = sortNav(CORE_NAV);
     expect(sorted.map((i) => [i.order, i.label])).toEqual([
-      [2, 'Summaries'], [5, 'Chat'], [8, 'Schedule'], [10, 'Files'], [20, 'Boards'], [23, 'Org chart'], [26, 'Jobs'], [27, 'Deliveries'], [30, 'Threads'], [32, 'Drafts'],
-      [35, 'Approvals'], [40, 'Channels'], [45, 'Direct messages'], [48, 'Projects'], [50, 'Bots'],
+      [2, 'Summaries'], [5, 'Threads'], [6, 'Drafts'], [8, 'Chat'], [10, 'Approvals'], [20, 'Channels'], [25, 'Direct messages'], [30, 'Files'], [33, 'Schedule'], [36, 'Boards'],
+      [40, 'Projects'], [43, 'Bots'], [46, 'Deliveries'], [50, 'Org chart'], [53, 'Jobs'],
     ]);
-    expect(sorted.map((i) => i.kind)).toEqual([...Array<string>(11).fill('item'), 'group-list', 'header', 'header', 'header']);
+    expect(sorted.map((i) => i.kind)).toEqual(['item', 'item', 'item', 'item', 'item', 'group-list', 'header', 'item', 'item', 'item', 'header', 'header', 'item', 'item', 'item']);
   });
 
   it('has no Meetings entry: the meeting chats are listed in Chat (P37-07)', () => {
@@ -31,9 +31,8 @@ describe('sidebar contract', () => {
   });
 
   it('sorts a plugin contribution into place by order and keeps ties in the order given', () => {
-    const plugin = contribution({ id: 'wiki', order: 25 });
-    expect(sortNav([...CORE_NAV, plugin]).map((i) => i.id).slice(2, 7)).toEqual(['schedule', 'files', 'boards', 'org', 'wiki']);
-    expect(sortNav([...CORE_NAV, plugin]).map((i) => i.id).slice(7, 9)).toEqual(['jobs', 'deliveries']);
+    const plugin = contribution({ id: 'wiki', order: 31 });
+    expect(sortNav([...CORE_NAV, plugin]).map((i) => i.id).slice(6, 10)).toEqual(['direct-messages', 'files', 'wiki', 'schedule']);
     const a = contribution({ id: 'a', order: 5 });
     const b = contribution({ id: 'b', order: 5 });
     expect(sortNav([b, a]).map((i) => i.id)).toEqual(['b', 'a']);
@@ -158,6 +157,6 @@ describe('every page is in the list, and Drafts only while there is a draft', ()
     expect(ids(mainNav(all, { drafts: 0, path: '/t/eng/drafts' }))).toContain('drafts');
   });
   it('keeps the order of the contract', () => {
-    expect(ids(mainNav(all, { drafts: 0, path: '/' }))).toEqual(['summaries', 'chat', 'schedule', 'files', 'boards', 'org', 'jobs', 'deliveries', 'threads', 'approvals', 'channels', 'direct-messages', 'projects', 'bots']);
+    expect(ids(mainNav(all, { drafts: 0, path: '/' }))).toEqual(['summaries', 'threads', 'chat', 'approvals', 'channels', 'direct-messages', 'files', 'schedule', 'boards', 'projects', 'bots', 'deliveries', 'org', 'jobs']);
   });
 });

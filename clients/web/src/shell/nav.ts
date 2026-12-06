@@ -1,31 +1,33 @@
 import { NavContribution, sortNav } from '@manythreads/shared';
 
 /*
- * The sidebar contract (SPEC section 3): Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Deliveries (27) · Threads (30) · Approvals (35) ·
- * channel groups (40) · Direct messages (45) · Projects (48) · Bots (50). The entries are a declarative `surface.nav` contribution list sorted by `order`;
- * a plugin adds its own entry the same way. Entries whose plugin is not loaded yet show their empty state.
+ * The sidebar contract (SPEC section 3), in the order a person reaches for things (owner, 2026-12-06: most used first): Summaries (2) · Threads (5) · Drafts (6, only
+ * while a draft exists) · Chat (8) · Approvals (10) · Channels (20) · Direct messages (25) · Files (30) · Schedule (33) · Boards (36) · Projects (40) · Bots (43) ·
+ * Deliveries (46) · Org chart (50) · Jobs (53). The entries are a declarative `surface.nav` contribution list sorted by `order`; a plugin adds its own entry the same
+ * way. Entries whose plugin is not loaded yet show their empty state.
  */
 export const CORE_NAV: NavContribution[] = [
   // the daily digest (P37-06): what needs the person today; first in the list, for members (a guest has no digest)
   { id: 'summaries', order: 2, label: 'Summaries', kind: 'item', path: '/summaries', icon: 'summaries' },
-  { id: 'chat', order: 5, label: 'Chat', kind: 'item', path: '/chat', icon: 'chat', badge: { source: 'chat.unread', tone: 'unread' } },
-  // the team schedule (P36-05): every team's appointments in one calendar
-  { id: 'schedule', order: 8, label: 'Schedule', kind: 'item', path: '/schedule', icon: 'schedule' },
-  { id: 'files', order: 10, label: 'Files', kind: 'item', path: '/files', icon: 'files' },
-  { id: 'boards', order: 20, label: 'Boards', kind: 'item', path: '/boards', icon: 'boards' },
-  { id: 'org', order: 23, label: 'Org chart', kind: 'item', path: '/org', icon: 'org' },
-  { id: 'jobs', order: 26, label: 'Jobs', kind: 'item', path: '/jobs', icon: 'jobs' },
-  // P35-05: the delivery dashboard
-  { id: 'deliveries', order: 27, label: 'Deliveries', kind: 'item', path: '/deliveries', icon: 'deliveries' },
-  // the messages not sent yet, from every box (owner, 2026-11-23)
-  { id: 'drafts', order: 32, label: 'Drafts', kind: 'item', path: '/drafts', icon: 'drafts' },
-  { id: 'threads', order: 30, label: 'Threads', kind: 'item', path: '/threads', icon: 'threads', badge: { source: 'threads.unread', tone: 'unread' } },
+  // the inbox of threads: where a person lands, and what they open most
+  { id: 'threads', order: 5, label: 'Threads', kind: 'item', path: '/threads', icon: 'threads', badge: { source: 'threads.unread', tone: 'unread' } },
+  // the messages not sent yet, from every box (owner, 2026-11-23); shown only while there is one
+  { id: 'drafts', order: 6, label: 'Drafts', kind: 'item', path: '/drafts', icon: 'drafts' },
+  { id: 'chat', order: 8, label: 'Chat', kind: 'item', path: '/chat', icon: 'chat', badge: { source: 'chat.unread', tone: 'unread' } },
   // Bookmarks is not a sidebar entry: its button sits at the top right, next to the bell (owner, 2026-11-25; bookmarks/BookmarksLink.tsx)
-  { id: 'approvals', order: 35, label: 'Approvals', kind: 'item', path: '/approvals', icon: 'approvals', badge: { source: 'approvals.waiting', tone: 'quiet' } },
-  { id: 'channels', order: 40, label: 'Channels', kind: 'group-list', guests: true },
-  { id: 'direct-messages', order: 45, label: 'Direct messages', kind: 'header', emptyState: 'No conversations yet' },
-  { id: 'projects', order: 48, label: 'Projects', kind: 'header', path: '/projects', emptyState: 'No projects yet' },
-  { id: 'bots', order: 50, label: 'Bots', kind: 'header', path: '/bots', emptyState: 'No bots yet' },
+  { id: 'approvals', order: 10, label: 'Approvals', kind: 'item', path: '/approvals', icon: 'approvals', badge: { source: 'approvals.waiting', tone: 'quiet' } },
+  { id: 'channels', order: 20, label: 'Channels', kind: 'group-list', guests: true },
+  { id: 'direct-messages', order: 25, label: 'Direct messages', kind: 'header', emptyState: 'No conversations yet' },
+  { id: 'files', order: 30, label: 'Files', kind: 'item', path: '/files', icon: 'files' },
+  // the team schedule (P36-05): every team's appointments in one calendar
+  { id: 'schedule', order: 33, label: 'Schedule', kind: 'item', path: '/schedule', icon: 'schedule' },
+  { id: 'boards', order: 36, label: 'Boards', kind: 'item', path: '/boards', icon: 'boards' },
+  { id: 'projects', order: 40, label: 'Projects', kind: 'header', path: '/projects', emptyState: 'No projects yet' },
+  { id: 'bots', order: 43, label: 'Bots', kind: 'header', path: '/bots', emptyState: 'No bots yet' },
+  // P35-05: the delivery dashboard
+  { id: 'deliveries', order: 46, label: 'Deliveries', kind: 'item', path: '/deliveries', icon: 'deliveries' },
+  { id: 'org', order: 50, label: 'Org chart', kind: 'item', path: '/org', icon: 'org' },
+  { id: 'jobs', order: 53, label: 'Jobs', kind: 'item', path: '/jobs', icon: 'jobs' },
 ].map((c) => NavContribution.parse(c));
 
 /** The entries the main list draws now: all of them, and Drafts only while there is a draft (or its page is open). */

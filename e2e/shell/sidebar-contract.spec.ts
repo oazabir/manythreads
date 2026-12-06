@@ -5,8 +5,8 @@ import type { PersonaKey } from '../support/env.ts';
 
 /**
  * PLAN phase 3 criterion 10, second half and the exit line "the sidebar matches the contract for every persona including Lena":
- * Summaries (2) · Chat (5) · Schedule (8) · Files (10) · Boards (20) · Org chart (23) · Jobs (26) · Deliveries (27) · Threads (30) · Drafts (32, only with a draft) · Approvals (35) · channel groups (40) ·
- * Direct messages (45) · Projects (48) · Bots (50) (clients/web/src/shell/nav.ts, test/shell-nav.test.ts; no Meetings entry since P37-07 and no Bookmarks entry since P37-08), in exactly that
+ * Summaries (2) · Threads (5) · Drafts (6, only with a draft) · Chat (8) · Approvals (10) · Channels (20) · Direct messages (25) · Files (30) · Schedule (33) · Boards (36) · Projects (40) · Bots (43) ·
+ * Deliveries (46) · Org chart (50) · Jobs (53), most used first (clients/web/src/shell/nav.ts, test/shell-nav.test.ts; no Meetings entry since P37-07 and no Bookmarks entry since P37-08), in exactly that
  * order for each of the seven people (a guest sees the one entry that allows guests: the channels she was granted). The sections are
  * read from the page, in DOM order, on a stack with the seed's channels.
  */
@@ -22,8 +22,9 @@ test.afterAll(async () => {
 });
 
 // every page is listed (there is no "More" row, owner 2026-12-06); Drafts shows only while there is a draft
-const ITEMS = ['Summaries', 'Chat', 'Schedule', 'Files', 'Boards', 'Org chart', 'Jobs', 'Deliveries', 'Threads', 'Approvals'];
-const CONTRACT = [...ITEMS, 'channel groups', 'Direct messages', 'Projects', 'Bots'];
+const BEFORE_CHANNELS = ['Summaries', 'Threads', 'Chat', 'Approvals'];
+const PAGES = [...BEFORE_CHANNELS, 'Files', 'Schedule', 'Boards', 'Deliveries', 'Org chart', 'Jobs'];
+const CONTRACT = [...BEFORE_CHANNELS, 'channel groups', 'Direct messages', 'Files', 'Schedule', 'Boards', 'Projects', 'Bots', 'Deliveries', 'Org chart', 'Jobs'];
 
 const PEOPLE: ReadonlyArray<[PersonaKey, string[]]> = [
   ['omar', CONTRACT],
@@ -52,9 +53,9 @@ for (const [key, expected] of PEOPLE) {
         }),
       );
       expect(sections).toEqual(expected);
-      // the order is also the `order` of the contract entries (2, 5, 8, 10, 20, 23, 26, 27, 30, 32, 35, 40, 45, 48, 50), so a persona-specific reordering cannot hide here
+      // the order is also the `order` of the contract entries (2, 5, 6, 8, 10, 20, 25, 30, 33, 36, 40, 43, 46, 50, 53), so a persona-specific reordering cannot hide here
       const channelGroupsAt = await sidebar.locator(':scope > *').evaluateAll((els) => els.findIndex((e) => e.classList.contains('channel-groups')));
-      expect(channelGroupsAt).toBe(key === 'lena' ? 0 : ITEMS.length);
+      expect(channelGroupsAt).toBe(key === 'lena' ? 0 : BEFORE_CHANNELS.length);
     } finally {
       await context.close();
     }
@@ -67,7 +68,7 @@ test('priya (two teams): the second team has the same contract', async ({ browse
     const sidebar = page.locator('[data-landmark="sidebar"]');
     await expect(sidebar.locator('.channel-groups .group').first()).toBeVisible();
     const labels = await sidebar.locator(':scope > .it').evaluateAll((els) => els.filter((e) => !e.classList.contains('dm-new-btn')).map((e) => ((e.querySelector('.it-label')?.textContent ?? '').trim())));
-    expect(labels).toEqual(ITEMS);
+    expect(labels).toEqual(PAGES);
     await expect(sidebar.locator(':scope > .sec-row > .sec')).toHaveText([/^Direct messages/, /^Projects/, /^Bots/]);
     // this seed has no bot of its own: the Bots section lists the workspace Brain alone (the roster spec covers a team that has one of its own)
     await expect(sidebar.locator(':scope > .sec-row > .sec').nth(2)).not.toContainText('No bots yet');
