@@ -15,6 +15,8 @@ import { useNarrow } from '../../shell/useNarrow';
 import { LivePageEditor } from '../../viewers/markdown/LivePageEditor';
 import { useNewRequest } from '../../shell/useNewRequest';
 import { AppointmentForm } from './AppointmentForm';
+import { MeetingList } from './MeetingList';
+import { MeetingThreadDetail } from './MeetingThreadDetail';
 import { agendaDay, repeatLabel } from './series';
 import { addDays, joinable, onDay, placeInDay, sameDay, step, timeRange, viewDays, viewLabel, type CalendarView } from './calendar';
 
@@ -51,6 +53,8 @@ export function ScheduleScreen() {
   const [problem, setProblem] = useState<string | null>(null);
   const [agenda, setAgenda] = useState<{ path: string; teamSlug: string; title: string } | null>(null);
   const [stopAsk, setStopAsk] = useState(false);
+  // the meeting thread picked in the list at the left: its details take the place of the calendar
+  const [picked, setPicked] = useState<string | null>(null);
   // the agenda as text, for a person invited from another team (they cannot open the team's files)
   const [reading, setReading] = useState<{ title: string; page: AppointmentAgendaResponse | null; error: string | null } | null>(null);
   const [params, setParams] = useSearchParams();
@@ -235,6 +239,13 @@ export function ScheduleScreen() {
         {q.status === 'error' ? <span className="dlg-error" role="alert">The schedule could not be loaded.</span> : null}
       </div>
 
+      <div className="sc-body">
+        <MeetingList selected={picked} onPick={setPicked} hiddenTeams={hidden} now={now} />
+        <div className="sc-main">
+          {picked ? (
+            <MeetingThreadDetail meetingId={picked} onBack={() => setPicked(null)} />
+          ) : (
+            <>
       {shownView === 'month' ? (
         <div className="sc-month" data-testid="schedule-month">
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="sc-mhead">{d}</div>)}
@@ -290,6 +301,10 @@ export function ScheduleScreen() {
         </div>
       )}
       {q.status === 'ok' && items.length === 0 ? <p className="sc-empty">Nothing on the schedule here. Double-click a time or press New appointment.</p> : null}
+            </>
+          )}
+        </div>
+      </div>
 
       {open ? (
         <Dialog

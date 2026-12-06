@@ -296,7 +296,7 @@
   --radius-md: 10px;
   --radius-lg: 14px;
   --radius-pill: 999px;
-  --sans: "Inter", system-ui, sans-serif;
+  --sans: "Open Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", monospace;
   --font-display: var(--sans); /* a screen title, the team name, a settings heading: never a control, a label or a message */
   --font-features: normal;

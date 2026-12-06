@@ -8,8 +8,8 @@
 
 :root[data-palette="graphite"],
 [data-palette="graphite"]:not(:root) {
-  --sans: "Inter", system-ui, sans-serif;
-  --font-display: "Inter", system-ui, sans-serif;
+  --sans: "Open Sans", system-ui, sans-serif;
+  --font-display: "Open Sans", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --font-features: normal;
   --fs-display: 26px;

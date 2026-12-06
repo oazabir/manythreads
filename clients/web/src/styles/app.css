@@ -20,7 +20,7 @@ body {
   background: var(--selection);
 }
 
-/* Form controls ignore the page font unless told to follow it: Inter reaches buttons, fields and menus the same way it reaches text. */
+/* Form controls ignore the page font unless told to follow it: Open Sans reaches buttons, fields and menus the same way it reaches text. */
 button,
 input,
 select,

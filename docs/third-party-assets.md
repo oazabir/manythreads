@@ -34,6 +34,7 @@ Served from `clients/web/public/fonts` (declared in `clients/web/src/styles/font
 
 | Font | Files | Licence |
 |---|---|---|
+| **Open Sans** (the default font of every screen and palette), variable weight 300-800 with italic, Steve Matteson; npm `@fontsource-variable/open-sans` 5.3.1 | `open-sans-<script>-wght-normal.woff2`, `open-sans-<script>-wght-italic.woff2` for latin, latin-ext, cyrillic | SIL Open Font License 1.1; `OFL-open-sans.txt`. Inter's files stay in `public/fonts` for now but nothing draws them. |
 | **Inter** (the default font of every screen), variable weight 100-900, by Rasmus Andersson (https://fonts.google.com/specimen/Inter) | `inter-<script>.woff2` for latin, latin-ext, vietnamese, cyrillic, cyrillic-ext, greek, greek-ext, and `inter-latin-italic`, `inter-latin-ext-italic` | SIL Open Font License 1.1; the text is `clients/web/public/fonts/OFL-Inter.txt`. |
 | **JetBrains Mono** (code and terminals only), latin subset | `jetbrains-mono-latin.woff2` | SIL Open Font License 1.1. |
 | **IBM Plex Sans** (Linen's text), 400, 500, 600, and **IBM Plex Mono** 400 (Linen's code), IBM; npm `@fontsource/ibm-plex-sans`, `@fontsource/ibm-plex-mono` 5.3.0 | `ibm-plex-sans-<script>-<weight>-normal.woff2`, `ibm-plex-mono-<script>-400-normal.woff2` for latin, latin-ext, cyrillic | SIL Open Font License 1.1; `OFL-ibm-plex-sans.txt`, `OFL-ibm-plex-mono.txt`. |

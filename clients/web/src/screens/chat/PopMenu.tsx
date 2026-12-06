@@ -1,4 +1,5 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useMenuKeys } from '../../shell/RowMenu';
 import { DownIcon } from '../../shell/icons';
 import { useDismiss } from '../../shell/useDismiss';
@@ -27,7 +28,28 @@ export function PopMenu({ label, ariaLabel, testId, items, onPick, up = false }:
     if (panel.current?.contains(document.activeElement)) button.current?.focus();
     setOpen(false);
   };
-  useDismiss(open, close, box);
+  // The list is drawn in the page body at the button's place (fixed), not inside the header: a header band clips whatever sticks out of it, and a menu must float over the page.
+  const [at, setAt] = useState<CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    if (!open || !button.current) return;
+    const r = button.current.getBoundingClientRect();
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - 236));
+    setAt(up ? { left, bottom: window.innerHeight - r.top + 2, top: 'auto' } : { left, top: r.bottom + 2 });
+  }, [open, up]);
+  // the button moves or the window changes size: the menu would be left behind, so it closes
+  useEffect(() => {
+    if (!open) return;
+    const away = (): void => setOpen(false);
+    window.addEventListener('resize', away);
+    window.addEventListener('scroll', away, true);
+    return () => {
+      window.removeEventListener('resize', away);
+      window.removeEventListener('scroll', away, true);
+    };
+  }, [open]);
+  // a press inside the button's box or inside the floating list is not "outside"
+  const both = useRef({ contains: (n: Node | null): boolean => box.current?.contains(n) === true || panel.current?.contains(n) === true } as unknown as HTMLElement);
+  useDismiss(open, close, both);
   const keys = useMenuKeys(open, panel, close);
   return (
     <div className="ch-pop" ref={box}>
@@ -35,8 +57,8 @@ export function PopMenu({ label, ariaLabel, testId, items, onPick, up = false }:
         <span className="ch-pop-label">{label}</span>
         <DownIcon />
       </button>
-      {open ? (
-        <div className={`ch-pop-menu ${up ? 'up' : ''}`} role="menu" aria-label={ariaLabel} ref={panel} onKeyDown={keys} data-testid={`${testId}-menu`}>
+      {open && at ? createPortal(
+        <div className={`ch-pop-menu float ${up ? 'up' : ''}`} style={at} role="menu" aria-label={ariaLabel} ref={panel} onKeyDown={keys} data-testid={`${testId}-menu`}>
           {items.map((it) => (
             <button
               key={it.key}
@@ -58,7 +80,8 @@ export function PopMenu({ label, ariaLabel, testId, items, onPick, up = false }:
               {it.disabled && it.reason ? <small className="ch-pop-hint">{it.reason}</small> : it.hint ? <small className="ch-pop-hint">{it.hint}</small> : null}
             </button>
           ))}
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

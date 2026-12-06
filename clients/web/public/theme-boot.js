@@ -19,10 +19,10 @@
   var density = 'comfortable';
   var palette = 'classic';
   var FONT = {
-    classic: '/fonts/inter-latin.woff2',
-    graphite: '/fonts/inter-latin.woff2',
-    linen: '/fonts/ibm-plex-sans-latin-400-normal.woff2',
-    harbor: '/fonts/geist-latin-wght-normal.woff2',
+    classic: '/fonts/open-sans-latin-wght-normal.woff2',
+    graphite: '/fonts/open-sans-latin-wght-normal.woff2',
+    linen: '/fonts/open-sans-latin-wght-normal.woff2',
+    harbor: '/fonts/open-sans-latin-wght-normal.woff2',
   };
   try {
     var saved = JSON.parse(window.localStorage.getItem('mt.appearance') || 'null');

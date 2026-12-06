@@ -89,7 +89,9 @@ import {
   GetMeetingTranscriptResponse,
   JoinMeetingResponse,
   LeaveMeetingResponse,
+  ListMeetingsQuery,
   ListMeetingsResponse,
+  listTeamMeetingsRoute,
   MediaStatusResponse,
   MeetingConsentRequest,
   MeetingConsentResponse,
@@ -183,6 +185,9 @@ export const endMeeting = (meetingId: string) => call(endMeetingRoute, { respons
 export const fetchMeeting = (meetingId: string) => call(getMeetingRoute, { response: GetMeetingResponse }, undefined, { meetingId });
 export const heartbeatMeeting = (meetingId: string, speaking: boolean) =>
   call(heartbeatMeetingRoute, { request: MeetingHeartbeatRequest, response: MeetingHeartbeatResponse }, { speaking }, { meetingId });
+/** The calls of one team, newest first: the ended ones (`state: 'ended'`) or the ones going now. Read through row security, so only calls in channels the caller can read. */
+export const fetchTeamMeetings = (slug: string, state: 'live' | 'ended', limit = 50) =>
+  call(listTeamMeetingsRoute, { request: ListMeetingsQuery, response: ListMeetingsResponse }, { state, limit }, { slug });
 export const fetchLiveMeetings = () => call(listMyLiveMeetingsRoute, { response: ListMeetingsResponse });
 export const fetchMediaStatus = () => call(mediaStatusRoute, { response: MediaStatusResponse });
 

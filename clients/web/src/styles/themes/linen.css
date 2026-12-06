@@ -8,7 +8,7 @@
 
 :root[data-palette="linen"],
 [data-palette="linen"]:not(:root) {
-  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --sans: "Open Sans", system-ui, sans-serif;
   --font-display: "Source Serif 4", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --font-features: normal;

@@ -403,6 +403,13 @@
   box-shadow: var(--menu-shadow);
 }
 
+.ch-pop-menu.float {
+  position: fixed;
+  z-index: 70;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+}
+
 .ch-pop-menu.up {
   top: auto;
   bottom: calc(100% + 2px);
@@ -894,6 +901,7 @@
   .ch .ch-chip,
   .ch .ch-menu-item,
   .ch .ch-pop-item,
+  .ch-pop-menu.float .ch-pop-item,
   .ch .ch-help,
   .ch .ch-edit {
     min-width: 44px;

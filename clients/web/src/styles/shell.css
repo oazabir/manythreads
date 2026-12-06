@@ -397,9 +397,23 @@ a.it:hover {
   min-width: 0;
 }
 
-.sec-row a.sec:hover {
+.sec-row button.sec {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  text-align: start;
+}
+
+.sec-row a.sec:hover,
+.sec-row button.sec:hover {
   background: var(--nav-on);
   color: var(--ink);
+}
+
+/* the name of a section that folds (Channels) is a button: the hand cursor, and it looks like the page rows above it */
+.sec-row .sec-link,
+.sec-row .sec-toggle {
+  cursor: pointer;
 }
 
 .sec-fold {
@@ -1080,10 +1094,10 @@ a.it:hover {
 }
 
 .ph-band-actions {
-  flex-wrap: nowrap;
+  flex-wrap: wrap; /* several actions at 761-1000 px with a panel open wrap inside the band instead of pushing out of it (P34-06 review); the band never scrolls or clips them: a menu opened from an action must float over the page (owner, 2026-12-06) */
+  justify-content: flex-end;
   min-width: 0;
-  overflow-x: auto; /* several actions at 761-1000 px with a panel open scroll inside the band instead of pushing out of it (P34-06 review) */
-  scrollbar-width: none;
+  overflow: visible;
 }
 
 @media (width <= 760px) {

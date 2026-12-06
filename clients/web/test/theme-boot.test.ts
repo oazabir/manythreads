@@ -80,10 +80,10 @@ describe('theme-boot.js', () => {
   });
 
   it('preloads the text face of the chosen palette and no other', () => {
-    expect(boot({ stored: saved({ palette: 'linen' }) }).preloads).toEqual(['preload:font:/fonts/ibm-plex-sans-latin-400-normal.woff2']);
-    expect(boot({ stored: saved({ palette: 'harbor' }) }).preloads).toEqual(['preload:font:/fonts/geist-latin-wght-normal.woff2']);
-    expect(boot({ stored: saved({ palette: 'graphite' }) }).preloads).toEqual(['preload:font:/fonts/inter-latin.woff2']);
-    expect(boot({}).preloads).toEqual(['preload:font:/fonts/inter-latin.woff2']);
+    expect(boot({ stored: saved({ palette: 'linen' }) }).preloads).toEqual(['preload:font:/fonts/open-sans-latin-wght-normal.woff2']);
+    expect(boot({ stored: saved({ palette: 'harbor' }) }).preloads).toEqual(['preload:font:/fonts/open-sans-latin-wght-normal.woff2']);
+    expect(boot({ stored: saved({ palette: 'graphite' }) }).preloads).toEqual(['preload:font:/fonts/open-sans-latin-wght-normal.woff2']);
+    expect(boot({}).preloads).toEqual(['preload:font:/fonts/open-sans-latin-wght-normal.woff2']);
   });
 
   it('keeps its font map equal to the palette data, and every file exists', () => {

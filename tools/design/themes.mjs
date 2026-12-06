@@ -41,7 +41,7 @@ export const THEMES = [
     name: 'Graphite',
     mood: 'Calm and exact: neutral greys, hairline borders, almost no shadow, colour only where something is happening.',
     look: {
-      sans: '"Inter", system-ui, sans-serif', 'font-display': '"Inter", system-ui, sans-serif', mono: '"JetBrains Mono", ui-monospace, monospace',
+      sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Open Sans", system-ui, sans-serif', mono: '"JetBrains Mono", ui-monospace, monospace',
       'font-features': 'normal',
       'fs-display': '26px', 'fs-h1': '20px', 'fs-h2': '15px', 'fs-body': '14px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.014em', 'ls-body': '-0.006em', 'ls-caps': '0.04em',
@@ -94,7 +94,7 @@ export const THEMES = [
     name: 'Linen',
     mood: 'Warm and unhurried: paper tones, a serif for titles, soft shadows; reads like a well-kept notebook.',
     look: {
-      sans: '"IBM Plex Sans", system-ui, sans-serif', 'font-display': '"Source Serif 4", Georgia, serif', mono: '"IBM Plex Mono", ui-monospace, monospace',
+      sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Source Serif 4", Georgia, serif', mono: '"IBM Plex Mono", ui-monospace, monospace',
       'font-features': 'normal',
       'fs-display': '32px', 'fs-h1': '24px', 'fs-h2': '17px', 'fs-body': '15px', 'lh-body': '1.6', 'fs-small': '13.5px', 'fs-caption': '12.5px', 'fs-tiny': '11.5px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.012em', 'ls-body': '0', 'ls-caps': '0.05em',
@@ -146,7 +146,7 @@ export const THEMES = [
     name: 'Harbor',
     mood: 'Clear and confident: white panels on cool blue-grey, one strong blue for what you can press, crisp edges.',
     look: {
-      sans: '"Geist", system-ui, sans-serif', 'font-display': '"Geist", system-ui, sans-serif', mono: '"Geist Mono", ui-monospace, monospace',
+      sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Open Sans", system-ui, sans-serif', mono: '"Geist Mono", ui-monospace, monospace',
       'font-features': 'normal',
       'fs-display': '28px', 'fs-h1': '22px', 'fs-h2': '16px', 'fs-body': '14.5px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.02em', 'ls-body': '0.008em', 'ls-caps': '0.06em',
@@ -197,8 +197,8 @@ export const THEMES = [
 
 /** The text face each palette draws first: the one theme-boot.js preloads (everything else loads when first used). */
 export const TEXT_FACE_FILE = {
-  classic: '/fonts/inter-latin.woff2',
-  graphite: '/fonts/inter-latin.woff2',
-  linen: '/fonts/ibm-plex-sans-latin-400-normal.woff2',
-  harbor: '/fonts/geist-latin-wght-normal.woff2',
+  classic: '/fonts/open-sans-latin-wght-normal.woff2',
+  graphite: '/fonts/open-sans-latin-wght-normal.woff2',
+  linen: '/fonts/open-sans-latin-wght-normal.woff2',
+  harbor: '/fonts/open-sans-latin-wght-normal.woff2',
 };

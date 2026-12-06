@@ -8,8 +8,8 @@
 
 :root[data-palette="harbor"],
 [data-palette="harbor"]:not(:root) {
-  --sans: "Geist", system-ui, sans-serif;
-  --font-display: "Geist", system-ui, sans-serif;
+  --sans: "Open Sans", system-ui, sans-serif;
+  --font-display: "Open Sans", system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, monospace;
   --font-features: normal;
   --fs-display: 28px;

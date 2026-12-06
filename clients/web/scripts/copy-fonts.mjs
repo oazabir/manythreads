@@ -16,6 +16,8 @@ const KEEP = new Set(['latin', 'latin-ext', 'cyrillic']);
 
 // [package, css file in the package, family name the palettes use, family name the package writes]
 const SOURCES = [
+  ['@fontsource-variable/open-sans', 'wght.css', 'Open Sans'],
+  ['@fontsource-variable/open-sans', 'wght-italic.css', 'Open Sans'],
   ['@fontsource/ibm-plex-sans', '400.css', 'IBM Plex Sans'],
   ['@fontsource/ibm-plex-sans', '500.css', 'IBM Plex Sans'],
   ['@fontsource/ibm-plex-sans', '600.css', 'IBM Plex Sans'],
