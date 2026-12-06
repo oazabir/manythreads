@@ -28,7 +28,7 @@ afterAll(async () => {
   if (db) await dropTestDatabase(db);
 });
 
-describe.each(['session_tokens', 'session_cache', 'bootstrap_tokens', 'email_verifications', 'password_credentials'])('app.%s', (table) => {
+describe.each(['session_tokens', 'session_cache', 'bootstrap_tokens', 'email_verifications', 'password_credentials', 'mfa_factors', 'mfa_recovery_codes', 'mfa_challenges'])('app.%s', (table) => {
   it('is not readable or writable by a person transaction', async () => {
     await expect(withActor(person, (tx) => tx.query(`SELECT count(*) FROM app.${table}`), { pool: app })).rejects.toThrow(/permission denied/);
     await expect(withActor(person, (tx) => tx.query(`DELETE FROM app.${table}`), { pool: app })).rejects.toThrow(/permission denied/);

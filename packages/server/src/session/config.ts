@@ -1,6 +1,6 @@
 /** Session lifetimes and cookie flags. Every number can be set from the environment (see `sessionConfigFromEnv`). */
 export interface SessionConfig {
-  /** A session with no request for this long ends (default 30 minutes). */
+  /** A session with no request for this long ends (default 72 hours). */
   idleMs: number;
   /** A session ends this long after sign-in whatever happens (default 30 days). */
   absoluteMs: number;
@@ -35,7 +35,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const DEFAULT_SESSION_CONFIG: Omit<SessionConfig, 'secureCookies'> = {
-  idleMs: 30 * MINUTE,
+  idleMs: 72 * HOUR,
   absoluteMs: 30 * DAY,
   rotateMs: 4 * HOUR,
   rotationGraceMs: MINUTE,

@@ -18,6 +18,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'identity.session.signed_out': { personId: id(10), sessionId: id(11), scope: 'everywhere', revoked: 3 },
   'identity.oidc.signed_in': { personId: id(10), sessionId: id(11), providerId: id(12), kind: 'google', createdPerson: true, ip: '203.0.113.7' },
   'identity.oidc.refused': { providerId: id(12), kind: 'google', reason: 'email_not_verified', email: `someone-${C}@example.com`, ip: '203.0.113.7' },
+  'identity.mfa.changed': { personId: id(10), action: 'factor_added', kind: 'totp', ip: '203.0.113.7' },
   'identity.password.changed': { personId: id(10), revokedSessions: 2 },
   'identity.password.reset': { personId: id(10) },
   'identity.password.admin_set': { personId: id(10), sessionsRevoked: 1 },

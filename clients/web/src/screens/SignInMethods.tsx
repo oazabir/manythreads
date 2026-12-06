@@ -191,6 +191,48 @@ function PasswordBox() {
   );
 }
 
+/**
+ * The second sign-in step for everyone (the workspace setting `mfaRequired`). On: anyone who signs in with a password and has no authenticator app or passkey signs in
+ * but can only set one up until they have; that includes the admin who turned it on. People who use single sign-on keep their identity provider's own second step.
+ */
+function MfaBox() {
+  const q = useQuery('workspace-mfa-setting', fetchWorkspace);
+  const [override, setOverride] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const on = override ?? (q.status === 'ok' ? q.data.workspace.mfaRequired : false);
+
+  async function set(value: boolean) {
+    setError(null);
+    setBusy(true);
+    try {
+      const { workspace } = await updateWorkspace({ mfaRequired: value });
+      setOverride(workspace.mfaRequired);
+    } catch (e) {
+      setError(failure(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="box" aria-labelledby="prov-mfa" data-landmark="provider-mfa">
+      <h2 className="box-h" id="prov-mfa">
+        Second sign-in step
+        <span className="push">
+          <span className={on ? 'status ok' : 'chip no'}>{on ? 'required' : 'optional'}</span>{' '}
+          <Toggle label="Require a second sign-in step for everyone" checked={on} disabled={q.status !== 'ok'} busy={busy} testId="mfa-required-toggle" onChange={(v) => void set(v)} />
+        </span>
+      </h2>
+      <div className="fld-hint">
+        Everyone who signs in with a password needs an authenticator app or a passkey. People without one can still sign in, but see only the page to set one up until they have, you included.
+        Single sign-on keeps the second step of your identity provider.
+      </div>
+      {error ? <Alert>{error}</Alert> : null}
+    </section>
+  );
+}
+
 export function SignInMethods() {
   const q = useQuery('oidc-providers', fetchOidcProviders);
   return (
@@ -216,6 +258,7 @@ export function SignInMethods() {
                 </section>
                 <div className="box-col">
                   <PasswordBox />
+                  <MfaBox />
                   {boxes('oidc')}
                 </div>
               </div>

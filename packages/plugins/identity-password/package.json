@@ -15,6 +15,7 @@
   "dependencies": {
     "@manythreads/sdk": "workspace:*",
     "@manythreads/shared": "workspace:*",
+    "@simplewebauthn/server": "^14.1.0",
     "zod": "^4"
   },
   "devDependencies": {

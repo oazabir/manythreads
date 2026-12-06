@@ -44,7 +44,19 @@ export const ABUSE_ROUTES: readonly AbuseRoute[] = [
   r('POST', '/api/invitations/:token/accept', 10, 'address', 'invitation token: 10 refused tokens per address in 15 minutes lock the address for 15 minutes'),
   r('GET', '/api/auth/oidc/:providerId/start', 30, 'address'),
   r('GET', '/api/auth/oidc/callback', 30, 'address', 'one-time state: single use and bound to the browser cookie'),
+  // The second sign-in step: a challenge allows 5 wrong tries, and 10 wrong second steps per person in 15 minutes lock the second step for that person.
+  r('POST', '/api/auth/mfa/verify', 20, 'address', 'second step: 5 wrong tries end the challenge; 10 wrong per person in 15 minutes lock the second step for 15 minutes'),
+  r('POST', '/api/auth/mfa/passkey-options', 20, 'address'),
+  r('POST', '/api/auth/passkeys/sign-in/options', 30, 'address'),
+  r('POST', '/api/auth/passkeys/sign-in/verify', 20, 'address', 'a passkey answer that does not verify is refused and counted in the audit log'),
   // The signed-in person's own credential and sessions.
+  r('GET', '/api/auth/mfa', 60, 'person'),
+  r('POST', '/api/auth/mfa/totp/begin', 10, 'person'),
+  r('POST', '/api/auth/mfa/totp/confirm', 10, 'person', 'one-time code: 5 wrong codes per person in 15 minutes lock adding a factor for 15 minutes'),
+  r('POST', '/api/auth/mfa/factors/:id/remove', 10, 'person', 'password: 5 wrong passwords lock removing a factor or making recovery codes for that person for 15 minutes'),
+  r('POST', '/api/auth/mfa/recovery-codes', 5, 'person', 'password: same lock as removing a factor'),
+  r('POST', '/api/auth/passkeys/register/options', 10, 'person'),
+  r('POST', '/api/auth/passkeys/register/verify', 10, 'person'),
   r('POST', '/api/auth/password/change', 5, 'person', 'current password: 5 wrong guesses lock the change for that person for 15 minutes'),
   r('POST', '/api/auth/email/verify-request', 5, 'person'),
   r('POST', '/api/auth/sign-out', 30, 'person'),
@@ -194,6 +206,8 @@ export const GUEST_FAILURE_LOCK = { max: 20, windowMs: 15 * MIN, lockMs: 15 * MI
 /** Password sign-in: failures per email + address, and per email from any address (tripped later, so one stranger cannot lock out an owner cheaply). */
 export const PASSWORD_ADDRESS_LOCK = { max: 5, windowMs: 15 * MIN, lockMs: 15 * MIN } as const;
 export const PASSWORD_ACCOUNT_LOCK = { max: 25, windowMs: 15 * MIN, lockMs: 15 * MIN } as const;
+/** Wrong second-step answers (a code, a recovery code, a passkey) per person, across every challenge; a challenge itself allows 5 wrong tries. */
+export const MFA_SECOND_STEP_LOCK = { max: 10, windowMs: 15 * MIN, lockMs: 15 * MIN } as const;
 /** Wrong current passwords in change-password per person. */
 export const CHANGE_PASSWORD_LOCK = { max: 5, windowMs: 15 * MIN, lockMs: 15 * MIN } as const;
 /** Calls to `/hooks/<id>/<secret>` that name no live webhook or carry a wrong secret, per client address (senders share addresses, so the count is higher and the lock shorter). */

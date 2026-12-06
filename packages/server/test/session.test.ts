@@ -8,9 +8,9 @@ import { csrfTokenFor, hashToken, newSessionToken, safeEqual } from '../src/sess
 import { tokensMatch } from '../src/session/test-auth.ts';
 
 describe('session config', () => {
-  it('defaults: 30 minutes idle, 30 days absolute, rotate every 4 hours, Secure on', () => {
+  it('defaults: 72 hours idle, 30 days absolute, rotate every 4 hours, Secure on', () => {
     const c = sessionConfigFromEnv({});
-    expect(c).toMatchObject({ idleMs: 30 * 60_000, absoluteMs: 30 * 86_400_000, rotateMs: 4 * 3_600_000, secureCookies: true });
+    expect(c).toMatchObject({ idleMs: 72 * 3_600_000, absoluteMs: 30 * 86_400_000, rotateMs: 4 * 3_600_000, secureCookies: true });
     expect(DEFAULT_SESSION_CONFIG.idleMs).toBe(c.idleMs);
   });
 

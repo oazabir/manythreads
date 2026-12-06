@@ -163,6 +163,12 @@
         },
         "mustChangePassword": {
           "type": "boolean"
+        },
+        "mfaSetupRequired": {
+          "type": "boolean"
+        },
+        "hasPasskey": {
+          "type": "boolean"
         }
       },
       "required": [

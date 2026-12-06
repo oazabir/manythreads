@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ApiRoute } from '../client/route.ts';
-import { AuthenticatedSession } from './session.ts';
+import { SignInOutcome } from './mfa.ts';
 
 /** Sign-in never applies the length rule (a wrong 7-character guess is just wrong), only sane bounds. */
 export const SignInWithPasswordRequest = z
@@ -10,7 +10,8 @@ export const SignInWithPasswordRequest = z
   });
 export type SignInWithPasswordRequest = z.infer<typeof SignInWithPasswordRequest>;
 
-export const SignInWithPasswordResponse = AuthenticatedSession;
+/** A session, or `MfaRequired` when the person has a second factor (the session follows `POST /api/auth/mfa/verify`). */
+export const SignInWithPasswordResponse = SignInOutcome;
 export type SignInWithPasswordResponse = z.infer<typeof SignInWithPasswordResponse>;
 
 export const signInWithPasswordRoute = { method: 'POST', path: '/api/auth/password/sign-in' } as const satisfies ApiRoute;

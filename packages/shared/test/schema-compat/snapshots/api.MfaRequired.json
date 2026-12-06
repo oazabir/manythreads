@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "authenticated": {
+      "type": "boolean",
+      "const": false
+    },
+    "mfaRequired": {
+      "type": "boolean",
+      "const": true
+    },
+    "challenge": {
+      "type": "string",
+      "minLength": 1
+    },
+    "methods": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "totp",
+          "passkey",
+          "recovery"
+        ]
+      }
+    },
+    "passkeyOptions": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "authenticated",
+    "mfaRequired",
+    "challenge",
+    "methods"
+  ]
+}

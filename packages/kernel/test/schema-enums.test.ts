@@ -1,4 +1,5 @@
 import {
+  MfaFactorKind,
   AppointmentStatus,
   IncidentStatus,
   AvatarPhotoType,
@@ -202,6 +203,7 @@ const ENUM_COLUMNS: Record<string, { options: readonly string[] }> = {
   'scoped_kv.scope_type': ScopedKvScopeType,
   'workspace_members.role': WorkspaceRole,
   'people.status': PersonStatus,
+  'mfa_factors.kind': MfaFactorKind,
   'people.theme': ThemeChoice,
   'people.density': Density,
   'people.palette': Palette,
@@ -370,6 +372,7 @@ const ENUM_COLUMNS: Record<string, { options: readonly string[] }> = {
  * (A value set that only the database knows is still an enum; prefer adding the Zod schema.)
  */
 const NOT_SHARED_ENUMS: Record<string, string> = {
+  'mfa_challenges.purpose': 'which step a one-time challenge belongs to (second sign-in step, saving a passkey, signing in with one); it never leaves the identity-password plugin',
   'memory_inbox_items.stage': 'pipeline bookkeeping (which job runs next); it never leaves the memory-inbox plugin',
   'memory_personal_inbox_items.stage': 'pipeline bookkeeping (which job runs next); it never leaves the memory-inbox plugin',
   'memory_personal_inbox_items.state': 'a subset of InboxState (a person\'s own inbox has no needs_review); the shape the API sends is PersonalInboxItem, which uses InboxState',

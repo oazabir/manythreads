@@ -249,7 +249,7 @@ Use the chart values `domain`, `publicUrl`, `mail.*`, `server.storage.*`.
 | `MANYTHREADS_TRUST_PROXY` | How many proxy hops add to `X-Forwarded-For`: `0`, a number, or a list of CIDR ranges. Chart value `server.trustProxy`. | chart: 2 (3 behind Cloudflare) |
 | `MANYTHREADS_CLIENT_IP_HEADER` | Header that holds the visitor address, for example `cf-connecting-ip`. The chart sets it for Cloudflare. | unset |
 | `MANYTHREADS_COOKIE_SECURE` | Force Secure cookies on or off. | on unless the public URL starts with `http://` |
-| `MANYTHREADS_SESSION_IDLE_MINUTES` | Sign-out after no activity. | 30 |
+| `MANYTHREADS_SESSION_IDLE_MINUTES` | Sign-out after no activity. | 4320 (72 hours) |
 | `MANYTHREADS_SESSION_ABSOLUTE_DAYS` | Longest a session lives. | 30 |
 | `MANYTHREADS_SESSION_ROTATE_HOURS` | How often the session token is replaced. | 4 |
 | `MANYTHREADS_MAX_UPLOAD_BYTES` | Largest attachment. | 50 MB |

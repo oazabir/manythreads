@@ -15,6 +15,8 @@ export interface RequestSession {
   expiresAt: Date;
   /** The person still has the password that was made up for them: see `mustChangeRefusal`. */
   mustChangePassword: boolean;
+  /** The workspace requires a second factor and this person has none yet: see `mfaSetupRefusal`. */
+  mfaSetupRequired: boolean;
   /** Name of the readable CSRF cookie that belongs to the cookie this session was read from. */
   csrfCookie: string;
 }
@@ -38,7 +40,7 @@ export async function authenticateCookie(req: FastifyRequest, reply: FastifyRepl
   }
   const s = result.session;
   req.actor = s.actor;
-  req.authSession = { sessionId: s.sessionId, personId: s.personId, workspaceId: s.workspaceId, token: s.token, expiresAt: s.expiresAt, mustChangePassword: s.mustChangePassword, csrfCookie };
+  req.authSession = { sessionId: s.sessionId, personId: s.personId, workspaceId: s.workspaceId, token: s.token, expiresAt: s.expiresAt, mustChangePassword: s.mustChangePassword, mfaSetupRequired: s.mfaSetupRequired, csrfCookie };
   if (s.rotated) setSessionCookies(reply, s.rotated, sessions.config);
 }
 
@@ -61,6 +63,23 @@ export function mustChangeRefusal(req: FastifyRequest): boolean {
   if (req.routeOptions?.config?.public === true) return false;
   const path = (req.routeOptions?.url ?? req.url).split('?')[0] ?? '';
   if (!path.startsWith('/api/')) return false;
+  return !MUST_CHANGE_ALLOWED.has(`${req.method} ${path}`);
+}
+
+/** What a person who must still set up a second factor may call: read the session, the second-factor and passkey routes (setting one up), change the password, sign out. */
+const MFA_SETUP_ALLOWED_PREFIXES = ['/api/auth/mfa', '/api/auth/passkeys'] as const;
+
+/**
+ * The mandatory-second-factor rule, kept by the server and not only by the web page (the same shape as `mustChangeRefusal`): while the workspace requires a
+ * second factor and the signed-in person has none, every `/api` call but the ones that set one up is refused with 403 `mfa_setup_required`. Public routes keep their
+ * own credentials. Answers true when the request must be refused.
+ */
+export function mfaSetupRefusal(req: FastifyRequest): boolean {
+  if (!req.authSession?.mfaSetupRequired) return false;
+  if (req.routeOptions?.config?.public === true) return false;
+  const path = (req.routeOptions?.url ?? req.url).split('?')[0] ?? '';
+  if (!path.startsWith('/api/')) return false;
+  if (MFA_SETUP_ALLOWED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) return false;
   return !MUST_CHANGE_ALLOWED.has(`${req.method} ${path}`);
 }
 

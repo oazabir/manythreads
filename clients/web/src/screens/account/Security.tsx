@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryView } from '../../components/states';
 import { Alert, Field, Notice, PasswordField, PasswordToggle, Time } from '../../components/ui';
 import { disablePush } from '../../notifications/push';
+import { MfaManager } from '../../auth/MfaManager';
 import { CheckIcon } from '../../shell/icons';
 import { PersonalSpaceOpens } from './PersonalSpaceOpens';
 import { signInMethodSentence } from './signInMethod';
@@ -88,7 +89,7 @@ export function Security() {
 
   return (
     <>
-      <PageHeader title="Security" description="Your password, the browsers you are signed in on, and how you can sign in." />
+      <PageHeader title="Security" description="Your password, a second sign-in step and passkeys, the browsers you are signed in on, and how you can sign in." />
       {error ? <Alert>{error}</Alert> : null}
 
       {hasPassword ? (
@@ -131,6 +132,11 @@ export function Security() {
           </div>
         </section>
       ) : null}
+
+      <section className="block" aria-labelledby="acc-mfa" data-landmark="mfa">
+        <h2 className="bh" id="acc-mfa">Second sign-in step</h2>
+        <MfaManager />
+      </section>
 
       <section className="block" aria-labelledby="acc-sessions" data-landmark="sessions">
         <h2 className="bh" id="acc-sessions">Sessions</h2>

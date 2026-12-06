@@ -19,7 +19,7 @@ import { startServer } from './start.ts';
  *   MANYTHREADS_OIDC_ALLOW_PRIVATE_ISSUERS=1   production only: let OIDC discovery reach private/loopback hosts (in-cluster IdP)
  *   MANYTHREADS_SMTP_URL           smtp://user:pass@host:587 (dev mailpit: smtp://localhost:1025); unset = mail is not sent
  *   MANYTHREADS_MAIL_FROM          From address of outgoing mail
- *   MANYTHREADS_SESSION_IDLE_MINUTES (30) / MANYTHREADS_SESSION_ABSOLUTE_DAYS (30) / MANYTHREADS_SESSION_ROTATE_HOURS (4)
+ *   MANYTHREADS_SESSION_IDLE_MINUTES (4320) / MANYTHREADS_SESSION_ABSOLUTE_DAYS (30) / MANYTHREADS_SESSION_ROTATE_HOURS (4)
  *   MANYTHREADS_COOKIE_SECURE      1|0 forces the Secure flag on session cookies (default: on, except NODE_ENV=test|development
  *                                  or an http:// public URL)
  *   MANYTHREADS_TEST_AUTH_TOKEN    TEST ONLY: mounts POST /api/test/session (see docs/testing.md); never set in production

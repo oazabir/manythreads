@@ -26,6 +26,8 @@ export const ErrorCode = z.enum([
   'personal_memory_full',
   /** 403: the signed-in person still has the password that was made up for them (the installer's first one); until it is replaced the server answers only the session read, the password change and sign-out. */
   'password_change_required',
+  /** 403: the workspace makes a second sign-in step mandatory and the signed-in person has not set one up; until they do the server answers only the session read, the second-factor and passkey routes, the password change and sign-out. */
+  'mfa_setup_required',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

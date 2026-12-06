@@ -49,6 +49,7 @@ import {
   authenticateCookie,
   clearSessionCookies,
   csrfAllows,
+  mfaSetupRefusal,
   mustChangeRefusal,
   finishSessionCookies,
   mountTestAuth,
@@ -215,6 +216,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     }
     if (mustChangeRefusal(req)) {
       return reply.status(403).send(envelope('password_change_required', 'Change your password first. It was made up for you and has not been replaced yet.'));
+    }
+    if (mfaSetupRefusal(req)) {
+      return reply.status(403).send(envelope('mfa_setup_required', 'Your workspace requires a second sign-in step. Set one up first (an authenticator app or a passkey).'));
     }
     const rule = config.rateLimit;
     if (rule) {

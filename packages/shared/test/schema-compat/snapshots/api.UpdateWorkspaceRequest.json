@@ -20,6 +20,9 @@
     },
     "voiceTranscripts": {
       "type": "boolean"
+    },
+    "mfaRequired": {
+      "type": "boolean"
     }
   },
   "additionalProperties": false

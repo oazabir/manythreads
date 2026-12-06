@@ -130,7 +130,7 @@ describe('password sign-in, sessions, CSRF, break-glass', () => {
   const clock = fakeClock();
   let s: TestServer;
   beforeAll(async () => {
-    s = await startTestServer({ now: clock.now, testAuthToken: TEST_AUTH_TOKEN, publicUrl: 'https://manythreads.example', limiter: relaxedRateLimiter() });
+    s = await startTestServer({ now: clock.now, testAuthToken: TEST_AUTH_TOKEN, publicUrl: 'https://manythreads.example', limiter: relaxedRateLimiter(), session: { idleMs: 30 * MINUTE } });
     await createPersonas(s.db);
   }, 120_000);
   afterAll(async () => {
@@ -399,7 +399,7 @@ describe('rotation and absolute expiry', () => {
   beforeAll(async () => {
     s = await startTestServer({
       now: clock.now,
-      session: { rotateMs: 5 * MINUTE, rotationGraceMs: MINUTE, absoluteMs: 70 * MINUTE },
+      session: { idleMs: 30 * MINUTE, rotateMs: 5 * MINUTE, rotationGraceMs: MINUTE, absoluteMs: 70 * MINUTE },
     });
     await createPersonas(s.db);
   }, 120_000);

@@ -127,9 +127,15 @@ export async function loadAuthenticated(
     workspace_name: string;
     role: AuthenticatedSession['role'];
     must_change: boolean | null;
+    mfa_setup: boolean | null;
+    has_passkey: boolean;
   }>(
     `SELECT p.id, p.display_name, p.primary_email, p.avatar, p.theme, p.density, p.palette, w.id AS workspace_id, w.name AS workspace_name, wm.role,
-            (SELECT c.must_change FROM app.password_credentials c WHERE c.person_id = p.id) AS must_change
+            (SELECT c.must_change FROM app.password_credentials c WHERE c.person_id = p.id) AS must_change,
+            (COALESCE(w.settings ->> 'mfaRequired', '') = 'true'
+              AND EXISTS (SELECT 1 FROM app.password_credentials c2 WHERE c2.person_id = p.id)
+              AND NOT EXISTS (SELECT 1 FROM app.mfa_factors f WHERE f.person_id = p.id AND f.verified_at IS NOT NULL)) AS mfa_setup,
+            EXISTS (SELECT 1 FROM app.mfa_factors f2 WHERE f2.person_id = p.id AND f2.kind = 'passkey' AND f2.verified_at IS NOT NULL) AS has_passkey
      FROM app.people p
      JOIN app.workspaces w ON w.id = p.workspace_id
      JOIN app.workspace_members wm ON wm.person_id = p.id AND wm.workspace_id = p.workspace_id
@@ -156,6 +162,8 @@ export async function loadAuthenticated(
     methods: await loadMethods(tx, row.workspace_id, { admin: row.role === 'owner' || row.role === 'admin' }),
     expiresAt,
     mustChangePassword: row.must_change === true,
+    mfaSetupRequired: row.mfa_setup === true,
+    hasPasskey: row.has_passkey,
   };
 }
 

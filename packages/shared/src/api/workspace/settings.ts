@@ -21,6 +21,12 @@ export const WorkspaceSettings = z.object({
    * switches it off in Settings, Workspace. Off: a new voice message has no transcript (`meta.voice.transcript` is `none`). Messages already sent are not changed.
    */
   voiceTranscripts: z.boolean(),
+  /**
+   * Every person who signs in with a password must have a second sign-in step (an authenticator app or a passkey). Off by default. While it is on, a person without one signs in
+   * but may only set one up, until they have. People who sign in through single sign-on keep the second step of their identity provider. Defaulted so a client still
+   * parses an older server's answer.
+   */
+  mfaRequired: z.boolean().default(false),
 });
 export type WorkspaceSettings = z.infer<typeof WorkspaceSettings>;
 
@@ -37,6 +43,7 @@ export const UpdateWorkspaceRequest = z
     selfSignup: z.boolean().optional(),
     passwordForMembers: z.boolean().optional(),
     voiceTranscripts: z.boolean().optional(),
+    mfaRequired: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Change at least one setting.' });
 export type UpdateWorkspaceRequest = z.infer<typeof UpdateWorkspaceRequest>;

@@ -339,6 +339,21 @@ import {
   RevokeSessionResponse,
   SetTeamMemberRoleRequest,
   SetTeamMemberRoleResponse,
+  BeginTotpRequest,
+  BeginTotpResponse,
+  ConfirmFactorResponse,
+  ConfirmTotpRequest,
+  MfaPasskeyOptionsRequest,
+  MfaPasskeyOptionsResponse,
+  MfaStatus,
+  NewRecoveryCodesResponse,
+  PasskeyRegisterOptionsResponse,
+  PasskeyRegisterRequest,
+  PasskeySignInOptionsResponse,
+  PasskeySignInRequest,
+  RemoveFactorRequest,
+  RemoveFactorResponse,
+  VerifyMfaRequest,
   SignInWithPasswordRequest,
   SignInWithPasswordResponse,
   SignOutEverywhereResponse,
@@ -425,6 +440,17 @@ import {
   resetPasswordRoute,
   revokeSessionRoute,
   setTeamMemberRoleRoute,
+  beginTotpRoute,
+  confirmTotpRoute,
+  getMfaRoute,
+  mfaPasskeyOptionsRoute,
+  newRecoveryCodesRoute,
+  passkeyRegisterOptionsRoute,
+  passkeyRegisterRoute,
+  passkeySignInOptionsRoute,
+  passkeySignInRoute,
+  removeFactorRoute,
+  verifyMfaRoute,
   signInWithPasswordRoute,
   signOutEverywhereRoute,
   signOutRoute,
@@ -601,6 +627,24 @@ export const changePassword = (body: ChangePasswordRequest) =>
   call(changePasswordRoute, { request: ChangePasswordRequest, response: ChangePasswordResponse }, body);
 export const updateAccount = (body: UpdateAccountRequest) =>
   call(updateAccountRoute, { request: UpdateAccountRequest, response: UpdateAccountResponse }, body);
+
+// ---- second sign-in step and passkeys ------------------------------------------------------------------
+// The second step and the passkey sign-in are called before there is a session, so a 401 there is "wrong answer", not "session expired".
+export const verifyMfa = (body: VerifyMfaRequest) => call(verifyMfaRoute, { request: VerifyMfaRequest, response: SignInWithPasswordResponse }, body, undefined, PUBLIC);
+export const fetchMfaPasskeyOptions = (challenge: string) =>
+  call(mfaPasskeyOptionsRoute, { request: MfaPasskeyOptionsRequest, response: MfaPasskeyOptionsResponse }, { challenge }, undefined, PUBLIC);
+export const fetchPasskeySignInOptions = () => call(passkeySignInOptionsRoute, { response: PasskeySignInOptionsResponse }, undefined, undefined, PUBLIC);
+export const signInWithPasskey = (body: PasskeySignInRequest) =>
+  call(passkeySignInRoute, { request: PasskeySignInRequest, response: SignInWithPasswordResponse }, body, undefined, PUBLIC);
+
+export const fetchMfa = () => call(getMfaRoute, { response: MfaStatus });
+export const beginTotp = (label: string) => call(beginTotpRoute, { request: BeginTotpRequest, response: BeginTotpResponse }, { label });
+export const confirmTotp = (body: ConfirmTotpRequest) => call(confirmTotpRoute, { request: ConfirmTotpRequest, response: ConfirmFactorResponse }, body);
+export const removeMfaFactor = (id: string, password: string) =>
+  call(removeFactorRoute, { request: RemoveFactorRequest, response: RemoveFactorResponse }, { password }, { id });
+export const newRecoveryCodes = (password: string) => call(newRecoveryCodesRoute, { request: RemoveFactorRequest, response: NewRecoveryCodesResponse }, { password });
+export const fetchPasskeyRegisterOptions = () => call(passkeyRegisterOptionsRoute, { response: PasskeyRegisterOptionsResponse });
+export const registerPasskey = (body: PasskeyRegisterRequest) => call(passkeyRegisterRoute, { request: PasskeyRegisterRequest, response: ConfirmFactorResponse }, body);
 
 export const fetchSessions = () => call(listSessionsRoute, { response: ListSessionsResponse });
 export const revokeSession = (id: string) => call(revokeSessionRoute, { response: RevokeSessionResponse }, undefined, { id });

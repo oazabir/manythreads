@@ -27,12 +27,14 @@ interface WorkspaceRow extends Record<string, unknown> {
   pfm: string | null;
   /** `settings.voiceTranscripts` as text: only the literal `false` turns the server's voice-message transcripts off. */
   vt: string | null;
+  /** `settings.mfaRequired` as text: only the literal `true` makes a second sign-in step mandatory. */
+  mfa: string | null;
 }
 
-const WORKSPACE_SQL = `SELECT w.id, w.name, w.slug, w.settings ->> 'timeZone' AS tz, w.self_signup, w.settings ->> 'passwordForMembers' AS pfm, w.settings ->> 'voiceTranscripts' AS vt FROM app.workspaces w WHERE w.id = app.workspace_id()`;
+const WORKSPACE_SQL = `SELECT w.id, w.name, w.slug, w.settings ->> 'timeZone' AS tz, w.self_signup, w.settings ->> 'passwordForMembers' AS pfm, w.settings ->> 'voiceTranscripts' AS vt, w.settings ->> 'mfaRequired' AS mfa FROM app.workspaces w WHERE w.id = app.workspace_id()`;
 
 const toSettings = (r: WorkspaceRow): WorkspaceSettings =>
-  ({ id: r.id, name: r.name, slug: r.slug, timeZone: r.tz, selfSignup: r.self_signup, passwordForMembers: r.pfm !== 'false', voiceTranscripts: r.vt !== 'false' }) as WorkspaceSettings;
+  ({ id: r.id, name: r.name, slug: r.slug, timeZone: r.tz, selfSignup: r.self_signup, passwordForMembers: r.pfm !== 'false', voiceTranscripts: r.vt !== 'false', mfaRequired: r.mfa === 'true' }) as WorkspaceSettings;
 
 async function currentPersonId(tx: PluginTx): Promise<string> {
   const res = await tx.query<{ id: string | null }>('SELECT app.person_id() AS id');
@@ -133,7 +135,7 @@ export function registerWorkspaceRoutes(ctx: PluginContext, { emit }: Deps): voi
       const before = (await tx.query<WorkspaceRow>(`${WORKSPACE_SQL} FOR UPDATE OF w`)).rows[0];
       if (!before) throw notFound('Not found');
       const was = toSettings(before);
-      const changes: { name?: string; timeZone?: string; selfSignup?: boolean; passwordForMembers?: boolean; voiceTranscripts?: boolean } = {};
+      const changes: { name?: string; timeZone?: string; selfSignup?: boolean; passwordForMembers?: boolean; voiceTranscripts?: boolean; mfaRequired?: boolean } = {};
       if (body.name !== undefined && body.name !== was.name) changes.name = body.name;
       if (body.timeZone !== undefined && body.timeZone !== was.timeZone) {
         if (!isTimeZone(body.timeZone)) throw new HttpError(400, 'That is not a time zone this server knows. Use a name such as Europe/Berlin.');
@@ -144,6 +146,7 @@ export function registerWorkspaceRoutes(ctx: PluginContext, { emit }: Deps): voi
         changes.passwordForMembers = body.passwordForMembers;
       }
       if (body.voiceTranscripts !== undefined && body.voiceTranscripts !== was.voiceTranscripts) changes.voiceTranscripts = body.voiceTranscripts;
+      if (body.mfaRequired !== undefined && body.mfaRequired !== was.mfaRequired) changes.mfaRequired = body.mfaRequired;
       if (changes.passwordForMembers === false) {
         // Break-glass: members can only be sent to single sign-on when there is one that works (identity-password enforces the same rule).
         const sso = await tx.query(
@@ -161,11 +164,12 @@ export function registerWorkspaceRoutes(ctx: PluginContext, { emit }: Deps): voi
              settings = jsonb_set(
                CASE WHEN $5::boolean IS NULL THEN w.settings ELSE jsonb_set(w.settings, '{voiceTranscripts}', to_jsonb($5::boolean)) END
                || CASE WHEN $3::boolean IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('passwordForMembers', $3::boolean) END,
-               '{timeZone}', coalesce(to_jsonb($4::text), w.settings -> 'timeZone', 'null'::jsonb)),
+               '{timeZone}', coalesce(to_jsonb($4::text), w.settings -> 'timeZone', 'null'::jsonb))
+             || CASE WHEN $6::boolean IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('mfaRequired', $6::boolean) END,
              updated_at = now()
          WHERE w.id = app.workspace_id()
-         RETURNING w.id, w.name, w.slug, w.settings ->> 'timeZone' AS tz, w.self_signup, w.settings ->> 'passwordForMembers' AS pfm, w.settings ->> 'voiceTranscripts' AS vt`,
-        [changes.name ?? null, changes.selfSignup ?? null, changes.passwordForMembers ?? null, changes.timeZone ?? null, changes.voiceTranscripts ?? null],
+         RETURNING w.id, w.name, w.slug, w.settings ->> 'timeZone' AS tz, w.self_signup, w.settings ->> 'passwordForMembers' AS pfm, w.settings ->> 'voiceTranscripts' AS vt, w.settings ->> 'mfaRequired' AS mfa`,
+        [changes.name ?? null, changes.selfSignup ?? null, changes.passwordForMembers ?? null, changes.timeZone ?? null, changes.voiceTranscripts ?? null, changes.mfaRequired ?? null],
       );
       const after = res.rows[0];
       if (!after) throw forbidden();

@@ -206,6 +206,7 @@ import { RuntimeScheduledJobStartedEvent } from './runtime.scheduled_job.started
 import { RuntimeTaskNotWokenEvent } from './runtime.task.not_woken.ts';
 import { IdentityEmailVerifiedEvent } from './identity.email.verified.ts';
 import { IdentityPasswordAdminSetEvent } from './identity.password.admin_set.ts';
+import { IdentityMfaChangedEvent } from './identity.mfa.changed.ts';
 import { IdentityPasswordChangedEvent } from './identity.password.changed.ts';
 import { IdentityPasswordResetEvent } from './identity.password.reset.ts';
 import { IdentitySessionSignInFailedEvent } from './identity.session.sign_in_failed.ts';
@@ -353,6 +354,7 @@ export const eventRegistry = {
   'identity.email.verified': { 1: IdentityEmailVerifiedEvent },
   'identity.password.admin_set': { 1: IdentityPasswordAdminSetEvent },
   'identity.password.reset': { 1: IdentityPasswordResetEvent },
+  'identity.mfa.changed': { 1: IdentityMfaChangedEvent },
   'identity.password.changed': { 1: IdentityPasswordChangedEvent },
   'identity.session.sign_in_failed': { 1: IdentitySessionSignInFailedEvent },
   'identity.session.signed_in': { 1: IdentitySessionSignedInEvent },
@@ -508,6 +510,7 @@ export type AnyEvent =
   | z.infer<typeof IdentityEmailVerifiedEvent>
   | z.infer<typeof IdentityPasswordAdminSetEvent>
   | z.infer<typeof IdentityPasswordResetEvent>
+  | z.infer<typeof IdentityMfaChangedEvent>
   | z.infer<typeof IdentityPasswordChangedEvent>
   | z.infer<typeof IdentitySessionSignInFailedEvent>
   | z.infer<typeof IdentitySessionSignedInEvent>
@@ -630,6 +633,7 @@ export type LatestEvent =
   | z.infer<typeof IdentityEmailVerifiedEvent>
   | z.infer<typeof IdentityPasswordAdminSetEvent>
   | z.infer<typeof IdentityPasswordResetEvent>
+  | z.infer<typeof IdentityMfaChangedEvent>
   | z.infer<typeof IdentityPasswordChangedEvent>
   | z.infer<typeof IdentitySessionSignInFailedEvent>
   | z.infer<typeof IdentitySessionSignedInEvent>

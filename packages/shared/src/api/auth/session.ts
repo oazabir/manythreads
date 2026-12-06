@@ -44,6 +44,10 @@ export const AuthenticatedSession = z.object({
   expiresAt: IsoDateTime,
   /** True while the password in use was made up for the person (the first one the installer printed, or one an operator generated): the app asks for a new one before anything else. Absent on an older server. */
   mustChangePassword: z.boolean().optional(),
+  /** True while the workspace requires a second sign-in step and this person has none: the app shows the set-up screen before anything else. Absent on an older server. */
+  mfaSetupRequired: z.boolean().optional(),
+  /** Whether this person has at least one passkey (the app offers to save one after sign-in when not). Absent on an older server. */
+  hasPasskey: z.boolean().optional(),
 });
 export type AuthenticatedSession = z.infer<typeof AuthenticatedSession>;
 

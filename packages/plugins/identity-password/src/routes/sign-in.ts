@@ -9,13 +9,14 @@ import {
 import {
   errorBody,
   findCandidates,
-  loadAuthenticated,
   normalizeEmail,
   passwordAllowed,
   type Candidate,
   type Ctx,
 } from '../accounts.ts';
 import { emitAudit } from '../audit.ts';
+import { openSecondStep } from '../mfa/second-step.ts';
+import { startSession } from '../mfa/session.ts';
 
 const GENERIC = 'Incorrect email or password.';
 
@@ -123,36 +124,16 @@ export function registerSignIn(ctx: Ctx, lockouts: { address: Lockout; account: 
           };
         }
 
-        const result = await ctx.identity.runAsSystem(
-          async (tx) => {
-            const previous = req.caller;
-            if (previous?.sessionId && previous.personId) {
-              await ctx.identity.sessions.revoke(tx, { sessionId: previous.sessionId, personId: previous.personId });
-            }
-            const issued = await ctx.identity.sessions.issue(tx, {
-              workspaceId: match.workspaceId,
-              personId: match.personId,
-              device: req.headers['user-agent'] ?? null,
-            });
-            await emitAudit(ctx, tx, {
-              type: 'identity.session.signed_in',
-              workspaceId: match.workspaceId,
-              personId: match.personId,
-              sessionId: issued.sessionId,
-              method: 'password',
-              ip: req.ip,
-            });
-            return { issued, view: await loadAuthenticated(tx, match.personId, issued.expiresAt) };
-          },
-          { workspaceId: match.workspaceId },
-        );
+        // A person with a second factor is not signed in yet: the password was one proof, the second step is the other (see mfa/second-step.ts).
+        const second = await ctx.identity.runAsSystem((tx) => openSecondStep(ctx, tx, match.workspaceId, match.personId), { workspaceId: match.workspaceId });
+        if (second) {
+          // the lockouts reset only when the whole sign-in is done; a good password alone does not clear the failures that came before it
+          return { body: second };
+        }
+        const signedIn = await startSession(ctx, req, match, 'password');
         lockouts.address.reset(key);
         lockouts.account.reset(email);
-        if (!result.view) {
-          // A person with a password but no workspace membership: nothing to show them.
-          return { status: 403, body: errorBody('forbidden', 'This account has no access to a workspace.') };
-        }
-        return { body: result.view, setSession: result.issued };
+        return signedIn;
       } finally {
         lockouts.address.end(key);
         lockouts.account.end(email);

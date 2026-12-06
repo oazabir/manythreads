@@ -54,7 +54,7 @@ describe('mock transport serves fixtures that parse with the shared schemas', ()
     }
     await expect(api.signInWithPassword({ email: 'nadia@kahf.co', password: MOCK_PASSWORD })).rejects.toMatchObject({ status: 429, message: expect.stringContaining('Too many failed attempts') });
     const ok = await api.signInWithPassword({ email: 'rafi@kahf.co', password: MOCK_PASSWORD });
-    expect(ok.person.name).toBe('Rafi K.');
+    expect('person' in ok && ok.person.name).toBe('Rafi K.');
   });
 
   it('maps ?error= codes to the shared sentences', () => {
@@ -133,7 +133,8 @@ describe('mock transport serves fixtures that parse with the shared schemas', ()
     expect((await api.fetchSessions()).sessions.map((x) => x.current)).toEqual([true]);
     await api.signOut();
     await expect(api.signInWithPassword({ email: 'nadia@kahf.co', password: MOCK_PASSWORD })).rejects.toMatchObject({ status: 401 });
-    expect((await api.signInWithPassword({ email: 'nadia@kahf.co', password: 'a-brand-new-passphrase' })).person.name).toBe('Nadia R.');
+    const again = await api.signInWithPassword({ email: 'nadia@kahf.co', password: 'a-brand-new-passphrase' });
+    expect('person' in again && again.person.name).toBe('Nadia R.');
   });
 
   it('account name edit shows in the session', async () => {

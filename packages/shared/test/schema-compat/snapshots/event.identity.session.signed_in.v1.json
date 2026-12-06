@@ -29,7 +29,8 @@
       "type": "string",
       "enum": [
         "password",
-        "bootstrap"
+        "bootstrap",
+        "passkey"
       ]
     },
     "ip": {

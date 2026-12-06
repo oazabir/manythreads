@@ -83,6 +83,9 @@ import {
   resetPasswordRoute,
   revokeSessionRoute,
   setTeamMemberRoleRoute,
+  beginTotpRoute,
+  confirmTotpRoute,
+  getMfaRoute,
   signInWithPasswordRoute,
   signOutEverywhereRoute,
   signOutRoute,
@@ -258,6 +261,7 @@ export function createMockTransport(options: MockOptions = {}): Transport {
   let selfSignup = false;
   let passwordForMembers = true;
   let voiceTranscripts = true;
+  let mfaRequired = false;
   /** Per-person passwords changed in this tab; everyone else still has MOCK_PASSWORD. */
   const passwords = new Map<string, string>();
   const passwordOf = (p: Person): string => passwords.get(p.id) ?? MOCK_PASSWORD;
@@ -404,6 +408,24 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     failures.delete(email);
     currentId = found.id;
     return sessionBody();
+  });
+  // second sign-in step: the mock keeps one authenticator app per tab; its code is always 123456
+  const mfaFactors: Array<{ id: string; kind: 'totp' | 'passkey'; label: string; createdAt: string; lastUsedAt: string | null }> = [];
+  const MFA_PENDING = '00000000-0000-4000-8000-00000000f001';
+  let mfaPending = false;
+  on(getMfaRoute, () => (me(), { factors: mfaFactors, recoveryCodesLeft: mfaFactors.length > 0 ? 10 : 0, required: mfaRequired, hasPassword: true }));
+  on(beginTotpRoute, () => {
+    me();
+    mfaPending = true;
+    return { id: MFA_PENDING, secret: 'JBSWY3DPEHPK3PXP', otpauthUrl: 'otpauth://totp/manythreads:mock?secret=JBSWY3DPEHPK3PXP&issuer=manythreads' };
+  });
+  on(confirmTotpRoute, ({ body }) => {
+    me();
+    if (!mfaPending || body.id !== MFA_PENDING || String(body.code).replace(/\s/g, '') !== '123456') throw new MockHttpError(400, 'validation_failed', 'That code is not right. Check the app and try the new one.');
+    const first = mfaFactors.length === 0;
+    const factor = { id: MFA_PENDING, kind: 'totp' as const, label: 'Authenticator app', createdAt: new Date().toISOString(), lastUsedAt: null };
+    mfaFactors.push(factor);
+    return { factor, recoveryCodes: first ? Array.from({ length: 10 }, (_, i) => `mock${i}-codes${i}`) : null };
   });
   on(requestPasswordResetRoute, () => ({ status: 202, body: { accepted: true } }));
   on(resetPasswordRoute, ({ body }) => {
@@ -554,7 +576,7 @@ export function createMockTransport(options: MockOptions = {}): Transport {
   });
 
   let workspaceTimeZone: string | null = null;
-  const workspaceBody = () => ({ workspace: { id: WORKSPACE_ID, name: workspaceName, slug: 'kahf', timeZone: workspaceTimeZone, selfSignup, passwordForMembers, voiceTranscripts } });
+  const workspaceBody = () => ({ workspace: { id: WORKSPACE_ID, name: workspaceName, slug: 'kahf', timeZone: workspaceTimeZone, selfSignup, passwordForMembers, voiceTranscripts, mfaRequired } });
   on(getWorkspaceRoute, () => (requireAdmin(), workspaceBody()));
   on(updateWorkspaceRoute, ({ body }) => {
     requireAdmin();
@@ -563,6 +585,7 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     if (typeof body.selfSignup === 'boolean') selfSignup = body.selfSignup;
     if (typeof body.passwordForMembers === 'boolean') passwordForMembers = body.passwordForMembers;
     if (typeof body.voiceTranscripts === 'boolean') voiceTranscripts = body.voiceTranscripts;
+    if (typeof body.mfaRequired === 'boolean') mfaRequired = body.mfaRequired;
     return workspaceBody();
   });
   on(updateWorkspaceMemberRoute, ({ params, body }) => {

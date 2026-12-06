@@ -47,12 +47,23 @@ until the limit and `429` after). "Before" is the limit before task P10-14; "non
 | `POST /api/invitations/:token/accept` | 10 per 60 s | 10 per 60 s | 60 s | address | same lock as the line above (one count for both) |
 | `GET /api/auth/oidc/:providerId/start` | 120 per 60 s (actor, else address) | 30 per 60 s | 60 s | address | none: no secret is guessed here |
 | `GET /api/auth/oidc/callback` | 120 per 60 s (actor, else address) | 30 per 60 s | 60 s | address | the one-time `state` is single use and bound to the browser's cookie |
+| `POST /api/auth/mfa/verify` | none | 20 per 60 s | 60 s | address | 5 wrong tries end the challenge; 10 wrong second steps per person in 15 min lock the second step 15 min |
+| `POST /api/auth/mfa/passkey-options` | none | 20 per 60 s | 60 s | address | none: the challenge is single use |
+| `POST /api/auth/passkeys/sign-in/options` | none | 30 per 60 s | 60 s | address | none: no secret is guessed here |
+| `POST /api/auth/passkeys/sign-in/verify` | none | 20 per 60 s | 60 s | address | an answer that does not verify is refused and written to the audit log |
 | `POST /api/auth/password/change` | 5 per 60 s | 5 per 60 s | 60 s | person | 5 wrong current passwords lock the change for that person 15 min |
 | `POST /api/auth/email/verify-request` | 5 per 60 s | 5 per 60 s | 60 s | person | none |
 | `POST /api/auth/sign-out` | none | 30 per 60 s | 60 s | person | none |
 | `POST /api/auth/sign-out-everywhere` | none | 10 per 60 s | 60 s | person | none |
 | `GET /api/auth/sessions` | none | 60 per 60 s | 60 s | person | none |
 | `DELETE /api/auth/sessions/:id` | none | 30 per 60 s | 60 s | person | none |
+| `GET /api/auth/mfa` | none | 60 per 60 s | 60 s | person | none |
+| `POST /api/auth/mfa/totp/begin` | none | 10 per 60 s | 60 s | person | none |
+| `POST /api/auth/mfa/totp/confirm` | none | 10 per 60 s | 60 s | person | 5 wrong codes per person in 15 min lock adding a factor 15 min |
+| `POST /api/auth/mfa/factors/:id/remove` | none | 10 per 60 s | 60 s | person | 5 wrong passwords lock removing a factor or making recovery codes for that person 15 min |
+| `POST /api/auth/mfa/recovery-codes` | none | 5 per 60 s | 60 s | person | same lock as the line above |
+| `POST /api/auth/passkeys/register/options` | none | 10 per 60 s | 60 s | person | none |
+| `POST /api/auth/passkeys/register/verify` | none | 10 per 60 s | 60 s | person | none |
 | `POST /api/teams/:slug/invitations` | none | 30 per 60 s | 60 s | person | none |
 | `POST /api/invitations` | none | 30 per 60 s | 60 s | person | none |
 | `POST /api/teams/:slug/bots/:botSlug/pairing-tokens` | 10 per 60 s | 10 per 60 s | 60 s | person | none |

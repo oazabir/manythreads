@@ -1,0 +1,67 @@
+/* Second sign-in step and passkeys (PLAN P46-14). Classes start with `mfa-`; the shared .btn, .srow, .rows, .sub-form, .note-row, .d and .form-actions are used, never redefined. Tokens only. */
+
+.mfa {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+
+.mfa-enroll {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.mfa-qr {
+  flex: none;
+  width: 160px;
+  height: 160px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+.mfa-secret {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+
+.mfa-code-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  list-style: none;
+  font-size: var(--fs-body);
+}
+
+/* the second step on the sign-in card */
+.mfa-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mfa-step .btn {
+  width: 100%;
+}
+
+.mfa-code-input {
+  letter-spacing: 0.2em;
+}
+
+/* a QR code must be dark on light in every theme, or a phone cannot read it */
+.mfa-qr-plate {
+  fill: white;
+}
+
+.mfa-qr-dark {
+  fill: black;
+}

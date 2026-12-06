@@ -225,6 +225,13 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     const why = words(e['reason']);
     return { action: 'sign_in.single_sign_on_refused', who: 'system', target: of('provider', uuid(e['providerId']), words(e['kind'])), outcome: 'denied', reason: why ? sentence(why) : 'Refused' };
   },
+  'identity.mfa.changed': (e) => ({
+    action: e['action'] === 'factor_added' ? 'mfa.factor_added' : e['action'] === 'factor_removed' ? 'mfa.factor_removed' : e['action'] === 'recovery_codes_made' ? 'mfa.recovery_codes_made' : e['action'] === 'locked' ? 'mfa.locked' : 'mfa.second_step_failed',
+    who: person(e['personId']),
+    target: of('person', uuid(e['personId']), null, 'person'),
+    ...(e['action'] === 'second_step_failed' || e['action'] === 'locked' ? { outcome: 'denied' as const } : {}),
+    reason: e['kind'] === 'totp' ? 'Authenticator app' : e['kind'] === 'passkey' ? 'Passkey' : null,
+  }),
   'identity.password.changed': (e) => ({
     action: 'password.changed',
     who: person(e['personId']),
@@ -307,7 +314,7 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
   }),
   'workspace.settings.updated': (e) => {
     const changes = e['changes'] && typeof e['changes'] === 'object' ? Object.keys(e['changes'] as object) : [];
-    const known = changes.filter((k) => ['name', 'timeZone', 'selfSignup', 'passwordForMembers', 'voiceTranscripts'].includes(k)).map((k) => (k === 'name' ? 'name' : k === 'timeZone' ? 'time zone' : k === 'selfSignup' ? 'self sign-up' : k === 'voiceTranscripts' ? 'voice message transcripts' : 'passwords for members'));
+    const known = changes.filter((k) => ['name', 'timeZone', 'selfSignup', 'passwordForMembers', 'voiceTranscripts', 'mfaRequired'].includes(k)).map((k) => (k === 'name' ? 'name' : k === 'timeZone' ? 'time zone' : k === 'selfSignup' ? 'self sign-up' : k === 'voiceTranscripts' ? 'voice message transcripts' : k === 'mfaRequired' ? 'second sign-in step required' : 'passwords for members'));
     return { action: 'workspace.settings_updated', who: person(e['personId']), target: of('workspace', null), reason: known.length > 0 ? `Changed: ${known.join(', ')}` : null };
   },
   'proposals.proposal.created': (e) => ({

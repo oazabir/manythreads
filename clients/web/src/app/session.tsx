@@ -11,6 +11,8 @@ import { setAwayOwner } from '../presence/manualAway';
 import { signInUrl } from './paths';
 import { applyAppearance } from '../shell/appearance';
 import { FirstPassword } from '../screens/FirstPassword';
+import { MfaSetup } from '../screens/MfaSetup';
+import { PasskeyOffer } from '../auth/PasskeyOffer';
 
 export type SessionState =
   | { status: 'loading' }
@@ -112,11 +114,14 @@ export function RequireSession() {
   }
   // A password that was made up for the person (the installer's first one) must be replaced before anything else is shown.
   if (state.session.mustChangePassword === true) return <FirstPassword email={state.session.person.email} />;
+  // The workspace requires a second sign-in step and this person has none: set one up before anything else (the server refuses every other call until then).
+  if (state.session.mfaSetupRequired === true) return <MfaSetup email={state.session.person.email} />;
   // The quick switcher and its `?` sheet: keyboard shortcuts of the signed-in app (PLAN P14-10), above every screen.
   return (
     <>
       <QuickSwitcher />
       <ToastHost />
+      <PasskeyOffer />
       <Outlet />
     </>
   );

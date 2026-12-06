@@ -20,6 +20,8 @@ export interface ResolvedSession {
   expiresAt: Date;
   /** The person's password was made up for them (the installer's first one) and is not yet replaced: the server then answers only the calls that replace it. */
   mustChangePassword: boolean;
+  /** The workspace requires a second factor and this person has none: the server answers only the calls that set one up (see `mfaSetupRefusal`). */
+  mfaSetupRequired: boolean;
   /** Set when this lookup rotated the token: the response must carry these as the new cookies. */
   rotated: IssuedSession | null;
 }
@@ -64,11 +66,16 @@ interface LookupRow {
   token_issued_at: Date;
   superseded_at: Date | null;
   must_change: boolean | null;
+  mfa_setup: boolean | null;
 }
 
 const SELECT_COMMON = `s.id AS session_id, s.workspace_id, s.person_id, s.last_seen_at, s.expires_at, s.revoked_at,
        p.status AS person_status, a.id AS actor_id,
-       (SELECT pc.must_change FROM app.password_credentials pc WHERE pc.person_id = s.person_id) AS must_change`;
+       (SELECT pc.must_change FROM app.password_credentials pc WHERE pc.person_id = s.person_id) AS must_change,
+       -- the workspace makes a second factor mandatory, this person signs in with a password, and has none yet: the session may only set one up
+       (COALESCE((SELECT w.settings ->> 'mfaRequired' FROM app.workspaces w WHERE w.id = s.workspace_id), '') = 'true'
+         AND EXISTS (SELECT 1 FROM app.password_credentials pc2 WHERE pc2.person_id = s.person_id)
+         AND NOT EXISTS (SELECT 1 FROM app.mfa_factors f WHERE f.person_id = s.person_id AND f.verified_at IS NOT NULL)) AS mfa_setup`;
 const JOIN_COMMON = `JOIN app.sessions s ON s.id = X.session_id
   JOIN app.people p ON p.id = s.person_id AND p.workspace_id = s.workspace_id
   LEFT JOIN app.actors a ON a.kind = 'person' AND a.ref_id = s.person_id AND a.workspace_id = s.workspace_id`;
@@ -282,6 +289,7 @@ export function createSessionService(options: SessionServiceOptions): SessionSer
             token,
             expiresAt: found.expires_at,
             mustChangePassword: found.must_change === true,
+            mfaSetupRequired: found.mfa_setup === true,
             rotated,
           },
         };

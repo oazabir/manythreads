@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { OIDC_SIGN_IN_ERROR_MESSAGES, OidcSignInErrorCode, type OidcProviderKind } from '@manythreads/shared';
+import { OIDC_SIGN_IN_ERROR_MESSAGES, OidcSignInErrorCode, type AuthenticatedSession, type MfaRequired, type OidcProviderKind } from '@manythreads/shared';
 import { isApiError } from '../api/client';
-import { fetchOidcMethods, fetchSession, oidcStartUrl, requestPasswordReset, signInWithPassword } from '../api/endpoints';
+import { fetchOidcMethods, fetchPasskeySignInOptions, fetchSession, oidcStartUrl, requestPasswordReset, signInWithPasskey, signInWithPassword } from '../api/endpoints';
+import { getPasskey, passkeysSupported } from '../auth/passkey';
+import { markPasskeyOffer } from '../auth/offer';
+import { SecondStep } from '../auth/SecondStep';
 import { safeReturnPath } from '../app/paths';
 import { useSessionState } from '../app/session';
 import { useQuery } from '../app/useQuery';
@@ -39,6 +42,7 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(oidcErrorMessage(params.get('error')));
   const [busy, setBusy] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [second, setSecond] = useState<MfaRequired | null>(null);
 
   if (state.status === 'ready') return <Navigate to={returnPath} replace />;
 
@@ -58,15 +62,52 @@ export function SignIn() {
         await requestPasswordReset(email);
         setResetSent(true);
       } else {
-        const session = await signInWithPassword({ email, password });
-        setSession(session);
-        navigate(returnPath, { replace: true });
+        const result = await signInWithPassword({ email, password });
+        // a person with a second step is not signed in yet: the card asks for it
+        if ('mfaRequired' in result) {
+          setSecond(result);
+          setPassword('');
+          return;
+        }
+        finish(result, true);
       }
     } catch (err) {
       setError(isApiError(err) ? err.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
+  }
+
+  /** The person is in: remember to offer a passkey after a password sign-in, then go where they were headed. */
+  function finish(session: AuthenticatedSession, offerPasskey: boolean) {
+    if (offerPasskey) markPasskeyOffer();
+    setSession(session);
+    navigate(returnPath, { replace: true });
+  }
+
+  async function onPasskey() {
+    setError(null);
+    setBusy(true);
+    try {
+      const { challenge, options } = await fetchPasskeySignInOptions();
+      const response = await getPasskey(options);
+      if (!response) return;
+      const result = await signInWithPasskey({ challenge, response });
+      if ('mfaRequired' in result) return;
+      finish(result, false);
+    } catch (err) {
+      setError(isApiError(err) ? err.message : 'The passkey did not work. Use your password instead.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (second) {
+    return (
+      <AuthFrame title="Check it is you" tagline={TAGLINE}>
+        <SecondStep step={second} onDone={(s) => finish(s, true)} onCancel={() => { setSecond(null); setError(null); }} />
+      </AuthFrame>
+    );
   }
 
   return (
@@ -113,6 +154,11 @@ export function SignIn() {
             )}
           </div>
         </form>
+      ) : null}
+      {!loading && mode === 'sign-in' && passkeysSupported() ? (
+        <div className="form-actions">
+          <button type="button" className="btn" data-testid="sign-in-passkey" disabled={busy} onClick={() => void onPasskey()}>Sign in with a passkey</button>
+        </div>
       ) : null}
       {error ? <Alert>{error}</Alert> : null}
     </AuthFrame>
