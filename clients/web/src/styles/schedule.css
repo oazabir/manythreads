@@ -578,7 +578,8 @@
   flex-direction: column;
   min-height: 0;
   margin: 0 24px 16px 16px;
-  overflow-y: auto;
+  overflow: hidden;
+  container: sc-detail / inline-size;
 }
 
 .sc-detail-body {
@@ -658,5 +659,121 @@
 
   .sc-detail {
     margin-inline: 8px;
+  }
+}
+
+/* a computer: the action items, the chat and the transcript of the meeting in one view, each in its own card that scrolls on its own */
+.sc-panes {
+  display: grid;
+  flex: 1;
+  grid-template:
+    "actions transcript" minmax(0, 0.8fr)
+    "chat transcript" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 12px;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+.sc-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.sc-pane-actions {
+  grid-area: actions;
+}
+
+.sc-pane-chat {
+  grid-area: chat;
+}
+
+.sc-pane-transcript {
+  grid-area: transcript;
+}
+
+.sc-pane-h {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--hover);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.sc-pane-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 14px 14px;
+  overflow-y: auto;
+}
+
+.sc-seg-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}
+
+@container sc-detail (width >= 1000px) {
+  .sc-panes {
+    grid-template: "actions chat transcript" minmax(0, 1fr) / minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+}
+
+/* a phone: three tabs in a bar across the page, each part named, the action count beside its name */
+.sc-seg {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+
+.sc-seg-tab {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--mute);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sc-seg-tab.on {
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+  color: var(--ink);
+}
+
+@media (width <= 760px) {
+  .sc-detail {
+    overflow-y: auto;
   }
 }

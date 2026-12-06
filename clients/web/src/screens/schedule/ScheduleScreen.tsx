@@ -240,7 +240,7 @@ export function ScheduleScreen() {
       </div>
 
       <div className="sc-body">
-        <MeetingList selected={picked} onPick={setPicked} hiddenTeams={hidden} now={now} />
+        {narrow && picked ? null : <MeetingList selected={picked} onPick={setPicked} hiddenTeams={hidden} now={now} />}
         <div className="sc-main">
           {picked ? (
             <MeetingThreadDetail meetingId={picked} onBack={() => setPicked(null)} />
