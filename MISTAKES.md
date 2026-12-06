@@ -1598,3 +1598,10 @@ Three tests of the update tool failed for reasons that were the test's, not the 
 
 ## 2026-12-06 · P46-06: a second scroll bar from text nobody sees
 The Summaries page had two scroll bars. The page one came from the screen-reader-only text (`.sr-only`, `position: absolute`) inside the scrolling content: nothing between it and the page was a positioning context, so it was placed against the window, below the fold, outside the clip of every scroll area, and made the document taller than the window. Measure it, do not guess: list the absolutely placed elements whose bottom is past the window and whose ancestors do not clip them. The fix is one rule (`.center { position: relative }`). Also: a section heading that is data (a channel group named "Incidents", made by a migration for one feature) shows up in the sidebar as a section of its own; a feature that files things in a group of its own should file them where the person already looks.
+
+## 2026-12-06: a deploy that filled the disk took the live site down (P46-14)
+A deploy started at 87% disk with the Docker build cache not pruned first; the image export pushed the disk to 97%, the node evicted pods, and the disk guard then removed the
+live server and web images from k3s because no pod was using them any more. The release still named those images, so nothing could start again, and the 4 CPUs were fully requested
+so the registry pod could not start to take the new ones. What fixed it: delete the test site (it ran the pods that held the CPU and kept putting its Hermes pods back), `docker builder prune -af`,
+then a full `deploy.sh`. **Rule:** run `docker builder prune -af` and check `df -h /` is under 80% before every deploy; a deploy that stops with "the disk reached 95%" has already evicted pods, so check
+`kubectl get pods -n manythreads` at once and finish the deploy, do not leave it. Never `docker rmi` the Hermes image by hand: the deploy builds it again (3 GB).
