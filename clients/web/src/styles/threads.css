@@ -142,23 +142,22 @@
   margin-top: 2px;
 }
 
-/* the last reply at the left, the people and the reply count at the right of its first line: one row less in each card (owner, 2026-12-06) */
-.thc-lower {
+/* the first message at the left and the people and the reply count at its right; the last reply sits under both, over the full width (owner, 2026-12-07) */
+.thc-first {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 8px;
   align-items: start;
 }
 
+.thc-first > .thc-foot {
+  align-self: start;
+  margin-top: 0;
+}
+
 .thc-blocks {
   display: block;
   min-width: 0;
-}
-
-.thc-lower > .thc-foot {
-  grid-column: 2;
-  grid-row: 1;
-  margin-top: 4px;
 }
 
 .thc-faces {

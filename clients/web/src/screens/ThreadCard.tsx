@@ -150,11 +150,9 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
             <NeedsChip needs={needs} />
             <time className="thc-time" dateTime={item.lastReplyAt} data-vt-mask>{ago(item.lastReplyAt)}</time>
           </span>
-          <span className="thc-text" data-vt-mask>{withHandles(item.title).map((p, i) => (p.handle ? <span key={i} className="thc-handle">{p.text}</span> : <Hl key={i} text={p.text} words={words} />))}</span>
-          {progress ? <ProgressLine progress={progress} /> : null}
-          {/* the people in the thread and the reply count sit at the right, on the line of the last reply, which is drawn at the left (owner, 2026-12-06) */}
-          <span className="thc-lower">
-            <span className="thc-blocks"><ReplyBlocks item={item} words={words} /></span>
+          {/* row two: the first message at the left, cut to two lines, and the people and the reply count at its right; row three: the last reply, over the full width (owner, 2026-12-07) */}
+          <span className="thc-first">
+            <span className="thc-text" data-vt-mask>{withHandles(item.title).map((p, i) => (p.handle ? <span key={i} className="thc-handle">{p.text}</span> : <Hl key={i} text={p.text} words={words} />))}</span>
             <span className="thc-foot">
               {item.participants.length > 0 ? (
                 <span className="thc-faces">
@@ -166,6 +164,8 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
               {note ? <span className="thc-note" role="status">{note}</span> : null}
             </span>
           </span>
+          {progress ? <ProgressLine progress={progress} /> : null}
+          <span className="thc-blocks"><ReplyBlocks item={item} words={words} /></span>
         </span>
       </button>
       <div className="thc-actions" ref={wrap}>
