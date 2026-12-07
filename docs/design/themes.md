@@ -1031,3 +1031,23 @@ time, Graphite first (no new font), then Harbor, then Linen (two new faces).
 - Set a colour, a size or a shadow in a screen file "just for this theme": add or reuse a token.
 - Ship without the contrast lint passing for both of its palettes.
 - Load a font from another origin at run time.
+
+## Text roles and the Classic type (P48-01, owner 2026-12-07)
+
+The owner chose the text styling of a Mattermost dark theme for Classic. What is measured there, and where it lives:
+
+| Role | Classic dark | Where |
+|---|---|---|
+| Main text | `#DDDDDD` (`--ink` and `--txt`) | `tokens.css` |
+| Muted text | main text at 72% over the page, `#A6A7A8` (`--mute`) | `tokens.css` |
+| Placeholder | `#999999` (`--faint`) | `tokens.css`, `classic-type.css` |
+| Links | `#0D93FF` (`--link`) | `tokens.css`, `screens.css` (`a`), `channels.css` (`.md a`) |
+| Sidebar text | white at 64% over the sidebar, `#AAABAD` (`--rail-ink`); unread and selected rows, the team name `#FFFFFF` (`--rail-strong`) | `tokens.css`, `classic-type.css` |
+| Faces | Open Sans (interface), Metropolis 600/700 (`--font-display`: the team name, the headings of a message), Menlo then JetBrains Mono (`--mono`) | `tokens.css`, `fonts-palettes.css` |
+| Sizes | 14px on 20px for body, a message, a table and a list; 12px captions; 11px count badge; 13px day divider; 12.6px time and inline code; 13px on 18.57px code block | `--fs-*`, `--lh-*` tokens and `classic-type.css` |
+
+The other palettes and modes get the same *roles* in their own colours, written once in `tools/design/themes.mjs` (`textRoles`): `--link` is the palette's blue (`--human`); `--rail-strong` is the page text (light) or a white tinted to the palette (dark); `--rail-ink` is that colour at 64% over the sidebar, raised only as far as it needs to read 4.5:1 on a hovered or selected row; in every dark palette `--ink` equals `--txt` (one main text colour) and `--mute` is that colour at 72% over the page. Light palettes keep their muted text: 72% of the text colour does not reach 4.5:1 on a selected row there. The contrast lint checks `--link`, `--rail-ink` and `--rail-strong` (`tools/lint-contrast/pairs.ts`).
+
+Graphite, Linen and Harbor keep their own type (faces, sizes, 16px on 26px messages); every rule in `classic-type.css` starts at `:root[data-palette="classic"]`.
+
+Left as it was, on purpose: the count badge colours (white on the pale dark-mode blue is 2.2:1), the "Jump to first unread" pill (the "More unreads" pill of the model does not exist here), and the message headings' sizes beyond the measured first level (22px on 33px; the second and third levels are 18px and 16px).

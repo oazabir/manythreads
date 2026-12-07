@@ -153,6 +153,9 @@ importers:
       '@fontsource/ibm-plex-sans':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource/metropolis':
+        specifier: 5.3.1
+        version: 5.3.1
       '@types/react':
         specifier: ^19
         version: 19.3.0
@@ -2715,6 +2718,9 @@ packages:
 
   '@fontsource/ibm-plex-sans@5.3.0':
     resolution: {integrity: sha512-CbE4CbbEEZJX860XyUiRpsksXIQR8Rp2XDva2VO53NJox9tVNtusrysd2x5YkUEY3ErQ66W1IiiQL8/wihhw5w==}
+
+  '@fontsource/metropolis@5.3.1':
+    resolution: {integrity: sha512-+OFBYyZjCaAB0BVJaUBQsauoDRzdnq6tM4NYfOOAg2E98966PxrTkHeeIcJoh4epj4ms3U8fT4oUK84Zj6F1Qw==}
 
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
@@ -6506,6 +6512,8 @@ snapshots:
   '@fontsource/ibm-plex-mono@5.3.0': {}
 
   '@fontsource/ibm-plex-sans@5.3.0': {}
+
+  '@fontsource/metropolis@5.3.1': {}
 
   '@hexagon/base64@1.1.28': {}
 

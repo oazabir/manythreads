@@ -70,5 +70,8 @@ export function pairs(): Pair[] {
   // the syntax colours of a code block are read as text
   for (const fg of ['syn-keyword', 'syn-string', 'syn-number', 'syn-title', 'syn-comment']) out.push({ fg, bg: 'code-bg', min: TEXT, kind: 'text' });
   out.push({ fg: 'ink', bg: 'selection', min: TEXT, kind: 'text' });
+  // P48-01: links read on the page and its washes (the selected sidebar row is not one of them); the sidebar's text reads on the sidebar and on a hovered or selected row
+  for (const bg of ['surface', 'shell', 'paper', 'msg-hover', 'human-wash']) out.push({ fg: 'link', bg, min: TEXT, kind: 'text' });
+  for (const fg of ['rail-ink', 'rail-strong']) for (const bg of ['shell', 'nav-on', 'msg-hover', 'human-wash']) out.push({ fg, bg, min: TEXT, kind: 'text' });
   return out;
 }

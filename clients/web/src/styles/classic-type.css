@@ -1,0 +1,160 @@
+/*
+ * P48-01: how the Classic palette sets its text (owner, 2026-12-07: "Mattermost text styling, for the classic dark theme"). Open Sans for the interface, Metropolis for the
+ * team name and the headings of a message, Menlo for code; 14px on 20px for the body, a message, a table and a list; 12px for captions; the sidebar's text is the strong
+ * colour at 64% (the unread rows and the team name at full strength); main text #DDD, muted text 72% of it, links #0D93FF in the dark mode.
+ *
+ * The sizes, faces and colours come from tokens (tokens.css: `--fs-body`, `--fs-prose`, `--font-display`, `--mono`, `--link`, `--rail-ink`, `--rail-strong`); this file holds only
+ * the rules that differ in shape from the other palettes (a weight, an upper-case heading, a line height). Every rule starts at `:root[data-palette="classic"]`, so Graphite, Linen
+ * and Harbor are untouched. Loaded after channels.css and prose.css.
+ */
+
+/* a message's author */
+:root[data-palette="classic"] .who b {
+  font-size: var(--fs-body);
+  line-height: 1.4286;
+}
+
+/* the sidebar */
+:root[data-palette="classic"] .rail .team {
+  color: var(--rail-strong);
+}
+
+:root[data-palette="classic"] .rail .team b {
+  font-size: var(--fs-h2);
+  line-height: 1.5;
+}
+
+:root[data-palette="classic"] .rail .search-box {
+  color: var(--rail-ink);
+}
+
+:root[data-palette="classic"] .rail .search-box input {
+  color: var(--rail-strong);
+  font-weight: 500;
+  line-height: 1.4286;
+}
+
+:root[data-palette="classic"] .rail .search-box input::placeholder {
+  color: var(--rail-ink);
+}
+
+:root[data-palette="classic"] .rail .it {
+  color: var(--rail-ink);
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 1.2857;
+}
+
+:root[data-palette="classic"] .rail .it .ic,
+:root[data-palette="classic"] .rail .it .h {
+  color: inherit;
+}
+
+:root[data-palette="classic"] .rail .it.unread {
+  color: var(--rail-strong);
+  font-weight: 600;
+}
+
+:root[data-palette="classic"] .rail .it.on {
+  color: var(--rail-strong);
+  font-weight: 400;
+}
+
+/* the count badge: 11px on 16px, bold (its colours stay: white on the pale dark-mode blue would not read) */
+:root[data-palette="classic"] .rail .pill {
+  font-weight: 700;
+  line-height: 1.4545;
+}
+
+/* a group heading in the sidebar: INTRA, ALERTS, DIRECT MESSAGES */
+:root[data-palette="classic"] .rail .grp {
+  color: var(--rail-ink);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  line-height: 1.4286;
+  text-transform: uppercase;
+}
+
+/* the header of a channel or a page: the name at body size, the description a caption on a 24px line */
+:root[data-palette="classic"] .chead-title {
+  font-size: var(--fs-body);
+  font-weight: 400;
+  line-height: 1.4286;
+}
+
+:root[data-palette="classic"] .chead > .topic {
+  color: var(--ink);
+  line-height: 2;
+}
+
+/* a message: the time 0.9em (12.6px on 18px), the day divider 13px bold on 26px */
+:root[data-palette="classic"] .who time,
+:root[data-palette="classic"] .run-time {
+  color: var(--ink);
+  font-size: 0.9em;
+  line-height: 1.4286;
+}
+
+:root[data-palette="classic"] .daysep {
+  font-size: var(--fs-small);
+  line-height: 2;
+}
+
+:root[data-palette="classic"] .daysep:not(.unread-sep) > span {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+:root[data-palette="classic"] .replies {
+  color: var(--mute);
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+:root[data-palette="classic"] .typing {
+  color: var(--mute);
+  line-height: 1.3333;
+}
+
+/* the text of a message: headings are Metropolis 700 (22px on 33px for the first level), a quotation is muted, code is 0.9em of the text (12.6px) and a block 13px on 18.57px */
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md .md-heading {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="1"] {
+  font-size: 1.5714em;
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="2"] {
+  font-size: 1.2857em;
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md .md-heading[data-level="3"] {
+  font-size: 1.1429em;
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md blockquote {
+  color: var(--mute);
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md code {
+  font-size: 0.9em;
+}
+
+:root[data-palette="classic"] :is(.txt, .ch-text, .ch-bubble) .md pre.md-code {
+  font-size: 0.9286em;
+  line-height: 1.4286;
+}
+
+/* the composer: the placeholder #999 in the dark mode, the tools at 64% of the text colour */
+:root[data-palette="classic"] .cinput textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+:root[data-palette="classic"] .ctool,
+:root[data-palette="classic"] .ctool-sel {
+  color: color-mix(in srgb, var(--ink) 64%, transparent);
+}

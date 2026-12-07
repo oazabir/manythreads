@@ -33,6 +33,39 @@ function avatars(mode, chroma, neutralHue) {
   return out;
 }
 
+// ---- P48-01: the text roles of the owner's Mattermost dark look, drawn in every palette ----
+const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toHex = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+const luminance = (hex) => {
+  const [r, g, b] = toRgb(hex).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+/** `fg` at `alpha` over `bg`, as the opaque colour it looks like (the contrast lint reads hex). */
+export const over = (fg, bg, alpha) => { const f = toRgb(fg), b = toRgb(bg); return toHex(f.map((v, i) => b[i] + (v - b[i]) * alpha)); };
+/** The sidebar's quiet text: the strong colour at 64% over the sidebar, and no fainter than reads 4.5:1 on a hovered or selected row and on the sidebar itself. */
+function railInk(strong, shell, rows) {
+  for (let a = 0.64; a < 1; a += 0.02) {
+    const c = over(strong, shell, a);
+    if ([shell, ...rows].every((bg) => contrast(c, bg) >= 4.5)) return c;
+  }
+  return strong;
+}
+/** The strongest sidebar text, by palette and mode (white on a dark sidebar, a warm or cool white where the palette is tinted). */
+const RAIL_STRONG = { graphite: '#FFFFFF', linen: '#FFF8EE', harbor: '#F4F8FF' };
+function textRoles(id, mode, m) {
+  const out = {};
+  if (mode === 'dark') {
+    // one main text colour (what was `txt`), muted text is that colour at 72% over the page
+    out.ink = m.txt;
+    out.mute = over(m.txt, m.surface, 0.72);
+  }
+  out.link = m.human;
+  out['rail-strong'] = mode === 'dark' ? RAIL_STRONG[id] : m.ink;
+  out['rail-ink'] = railInk(out['rail-strong'], m.shell, [m['nav-on'], m['msg-hover'], m['human-wash']]);
+  return out;
+}
+
 const lightFixed = { plate: '#FFFFFF', 'on-color': '#FFFFFF', 'on-color-line': 'rgb(255 255 255 / 35%)' };
 
 export const THEMES = [
@@ -43,7 +76,7 @@ export const THEMES = [
     look: {
       sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Open Sans", system-ui, sans-serif', mono: '"JetBrains Mono", ui-monospace, monospace',
       'font-features': 'normal',
-      'fs-display': '26px', 'fs-h1': '20px', 'fs-h2': '15px', 'fs-body': '14px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
+      'fs-display': '26px', 'fs-h1': '20px', 'fs-h2': '15px', 'fs-prose': '16px', 'lh-prose': '26px', 'fs-body': '14px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.014em', 'ls-body': '-0.006em', 'ls-caps': '0.04em',
       'radius-xs': '4px', 'radius-sm': '6px', 'radius-md': '8px', 'radius-lg': '12px', 'radius-pill': '999px',
       'ctl-h': '30px', 'ctl-pad-x': '10px', 'sp-1': '4px', 'sp-2': '8px', 'sp-3': '12px', 'sp-4': '16px', 'sp-5': '24px', 'sp-6': '32px',
@@ -96,7 +129,7 @@ export const THEMES = [
     look: {
       sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Source Serif 4", Georgia, serif', mono: '"IBM Plex Mono", ui-monospace, monospace',
       'font-features': 'normal',
-      'fs-display': '32px', 'fs-h1': '24px', 'fs-h2': '17px', 'fs-body': '15px', 'lh-body': '1.6', 'fs-small': '13.5px', 'fs-caption': '12.5px', 'fs-tiny': '11.5px',
+      'fs-display': '32px', 'fs-h1': '24px', 'fs-h2': '17px', 'fs-prose': '16px', 'lh-prose': '26px', 'fs-body': '15px', 'lh-body': '1.6', 'fs-small': '13.5px', 'fs-caption': '12.5px', 'fs-tiny': '11.5px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.012em', 'ls-body': '0', 'ls-caps': '0.05em',
       'radius-xs': '5px', 'radius-sm': '8px', 'radius-md': '12px', 'radius-lg': '18px', 'radius-pill': '999px',
       'ctl-h': '34px', 'ctl-pad-x': '12px', 'sp-1': '4px', 'sp-2': '8px', 'sp-3': '14px', 'sp-4': '20px', 'sp-5': '28px', 'sp-6': '40px',
@@ -148,7 +181,7 @@ export const THEMES = [
     look: {
       sans: '"Open Sans", system-ui, sans-serif', 'font-display': '"Open Sans", system-ui, sans-serif', mono: '"Geist Mono", ui-monospace, monospace',
       'font-features': 'normal',
-      'fs-display': '28px', 'fs-h1': '22px', 'fs-h2': '16px', 'fs-body': '14.5px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
+      'fs-display': '28px', 'fs-h1': '22px', 'fs-h2': '16px', 'fs-prose': '16px', 'lh-prose': '26px', 'fs-body': '14.5px', 'lh-body': '1.5', 'fs-small': '13px', 'fs-caption': '12px', 'fs-tiny': '11px',
       'fw-title': '600', 'fw-caption': '500', 'fw-display': '600', 'ls-title': '-0.02em', 'ls-body': '0.008em', 'ls-caps': '0.06em',
       'radius-xs': '4px', 'radius-sm': '6px', 'radius-md': '10px', 'radius-lg': '14px', 'radius-pill': '999px',
       'ctl-h': '32px', 'ctl-pad-x': '12px', 'sp-1': '4px', 'sp-2': '8px', 'sp-3': '12px', 'sp-4': '16px', 'sp-5': '24px', 'sp-6': '32px',
@@ -194,6 +227,8 @@ export const THEMES = [
     },
   },
 ];
+
+for (const t of THEMES) for (const mode of ['light', 'dark']) Object.assign(t[mode], textRoles(t.id, mode, t[mode]));
 
 /** The text face each palette draws first: the one theme-boot.js preloads (everything else loads when first used). */
 export const TEXT_FACE_FILE = {

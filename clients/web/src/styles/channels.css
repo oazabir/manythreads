@@ -497,9 +497,13 @@
   font-weight: 600;
 }
 
-.md a,
+.md a {
+  color: var(--link);
+  text-decoration: none;
+}
+
 .md .chref {
-  color: var(--human);
+  color: var(--link);
   text-decoration: none;
 }
 

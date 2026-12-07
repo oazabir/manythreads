@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs data files with no types
-import { THEMES } from '../themes.mjs';
+import { THEMES, over } from '../themes.mjs';
 // @ts-expect-error plain .mjs generator with no types
 import { files, stale } from '../build-themes.mjs';
 
@@ -34,6 +34,20 @@ describe('the palette data', () => {
       for (const k of need) expect(Object.keys(t.light), `${t.id} light ${k}`).toContain(k);
       for (const k of need) expect(Object.keys(t.dark), `${t.id} dark ${k}`).toContain(k);
       for (const k of look) expect(Object.keys(t.look), `${t.id} ${k}`).toContain(k);
+    }
+  });
+
+  it('gives every palette the text roles of P48-01: a link colour, the sidebar\'s two text colours, one main text colour in dark and a muted text at 72% of it', () => {
+    for (const t of THEMES) {
+      for (const mode of ['light', 'dark'] as const) {
+        const m = t[mode] as Record<string, string>;
+        for (const k of ['link', 'rail-ink', 'rail-strong']) expect(m[k], `${t.id} ${mode} ${k}`).toMatch(/^#[0-9A-F]{6}$/);
+        expect(m['rail-ink']).not.toBe(m['rail-strong']);
+      }
+      expect(t.dark.ink, `${t.id} dark: one main text colour`).toBe(t.dark.txt);
+      expect(over(t.dark.txt, t.dark.surface, 0.72), `${t.id} dark mute`).toBe(t.dark.mute);
+      // the Classic type is Classic's alone: the others keep a 16px message on a 26px line
+      expect([t.look['fs-prose'], t.look['lh-prose']]).toEqual(['16px', '26px']);
     }
   });
 

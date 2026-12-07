@@ -37,6 +37,9 @@
   --shell: #F3F4F6;
   --ink: #1B2430;
   --mute: #5A6472;
+  --link: #0A66BD; /* P48-01: links in a message and on a page, 4.6:1 on every light surface */
+  --rail-strong: #1B2430; /* the sidebar's unread and selected row, and the team name */
+  --rail-ink: #5C626B; /* the sidebar's other rows: the strong colour at 70% over the sidebar */
   --faint: #757D88; /* P21-21: was #8A929C (2.7:1 on paper); 3.3:1 now, so a faint icon or time stays visible */
   --rule: #D4D8DE;
   --human: #2E5C8A;
@@ -120,9 +123,12 @@
   --paper: #0F1216;
   --surface: #171B21;
   --shell: #12161B;
-  --ink: #E6E9EE;
-  --mute: #A3ACB8;
-  --faint: #7D8794;
+  --ink: #DDDDDD; /* P48-01: the text of the Mattermost dark look the owner chose: main text #DDD, muted 72% of it, placeholder #999, links #0D93FF, sidebar text white at 64% */
+  --mute: #A6A7A8; /* #DDD at 72% over the page */
+  --link: #0D93FF;
+  --rail-strong: #FFFFFF;
+  --rail-ink: #AAABAD; /* white at 64% over the sidebar */
+  --faint: #999999;
   --rule: #2B323C;
   --human: #7FB0E3;
   --agent: #B49AE0;
@@ -150,7 +156,7 @@
   --alert-ink: #F4A893;
   --bot-grey: #8C96A3;
   --msg-hover: #1D2229;
-  --txt: #D5DAE1;
+  --txt: #DDDDDD;
   --zip: #D9A06E;
   --stage-bg: #0B0D10;
   --stage-ink: #FFFFFF;
@@ -278,12 +284,12 @@
   --fs-display: 28px; /* the product name on the sign-in card */
   --fs-h1: 22px;
   --fs-h2: 16px;
-  --fs-body: 14.5px;
-  --lh-body: 1.5;
+  --fs-body: 14px;
+  --lh-body: 1.4286; /* 20px on 14px */
 
   /* P40-01: the text of a message and of a bot's reply, read like a document (channel, thread, DM, Chat); Compact density keeps the smaller body size */
-  --fs-prose: 16px;
-  --lh-prose: 26px;
+  --fs-prose: 14px; /* P48-01: Classic reads a message at the body size; the other palettes keep 16px on 26px (tools/design/themes.mjs) */
+  --lh-prose: 20px;
   --prose-gap: 1em; /* between two blocks of a reply: paragraphs, lists, quotations, code */
   --prose-li-gap: 0.4em; /* between two items of a list */
   --fs-small: 13px;
@@ -297,8 +303,8 @@
   --radius-lg: 14px;
   --radius-pill: 999px;
   --sans: "Open Sans", system-ui, sans-serif;
-  --mono: "JetBrains Mono", monospace;
-  --font-display: var(--sans); /* a screen title, the team name, a settings heading: never a control, a label or a message */
+  --mono: "Menlo", "JetBrains Mono", monospace; /* P48-01: Menlo where the device has it, else the self-hosted JetBrains Mono */
+  --font-display: "Metropolis", var(--sans); /* the team name and the headings of a message (Classic); a screen title, a settings heading: never a control, a label or a message */
   --font-features: normal;
   --fw-display: 600;
   --ls-title: 0;
