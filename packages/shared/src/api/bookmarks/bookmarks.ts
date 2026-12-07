@@ -175,6 +175,16 @@ export const SaveBookmarkRequest = z.strictObject({ target: BookmarkTarget });
 export type SaveBookmarkRequest = z.infer<typeof SaveBookmarkRequest>;
 export const saveBookmarkRoute = { method: 'PUT', path: '/api/bookmarks' } as const;
 
+/**
+ * Put bookmarked threads in an order (the Threads view's Bookmarked list, by dragging). `rootMessageIds` is the new order of the threads shown; each one takes the place
+ * of one of them, so the threads that are not named (not loaded yet, filtered out) keep theirs. A thread the caller has not bookmarked is ignored. Answers how many were named.
+ */
+export const OrderBookmarksRequest = z.strictObject({ kind: z.literal('thread'), rootMessageIds: z.array(MessageId).min(1).max(SAVED_BOOKMARKS_MAX) });
+export type OrderBookmarksRequest = z.infer<typeof OrderBookmarksRequest>;
+export const OrderBookmarksResponse = z.object({ ordered: z.number().int().nonnegative() });
+export type OrderBookmarksResponse = z.infer<typeof OrderBookmarksResponse>;
+export const orderBookmarksRoute = { method: 'PUT', path: '/api/bookmarks/order' } as const;
+
 export const SavedBookmarkPathParams = z.object({ bookmarkId: BookmarkId });
 export const RemoveSavedBookmarkResponse = z.object({ removed: z.boolean() });
 export type RemoveSavedBookmarkResponse = z.infer<typeof RemoveSavedBookmarkResponse>;

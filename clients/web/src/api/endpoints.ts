@@ -38,6 +38,9 @@ import {
 import {
   ListSavedBookmarksQuery,
   ListSavedBookmarksResponse,
+  OrderBookmarksRequest,
+  OrderBookmarksResponse,
+  orderBookmarksRoute,
   RemoveSavedBookmarkResponse,
   SaveBookmarkRequest,
   SavedBookmark,
@@ -996,6 +999,9 @@ export const fetchBookmarkKeys = () => call(savedBookmarkKeysRoute, { response: 
 export const fetchSavedBookmarks = (kind: SavedBookmarkTab, cursor?: string) =>
   call(listSavedBookmarksRoute, { request: ListSavedBookmarksQuery, response: ListSavedBookmarksResponse }, { kind, ...(cursor ? { cursor } : {}) } as ListSavedBookmarksQuery);
 export const saveBookmark = (target: BookmarkTarget) => call(saveBookmarkRoute, { request: SaveBookmarkRequest, response: SavedBookmark }, { target });
+/** Put the person's bookmarked threads in the order given (the list they drag); the threads not named keep their places. */
+export const orderBookmarkedThreads = (rootMessageIds: string[]) =>
+  call(orderBookmarksRoute, { request: OrderBookmarksRequest, response: OrderBookmarksResponse }, { kind: 'thread', rootMessageIds } as OrderBookmarksRequest);
 export const removeSavedBookmark = (bookmarkId: string) => call(removeSavedBookmarkRoute, { response: RemoveSavedBookmarkResponse }, undefined, { bookmarkId });
 
 // ---- later and reminders (P14-04) ----------------------------------------------------------------------

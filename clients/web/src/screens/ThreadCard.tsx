@@ -10,7 +10,7 @@ import { laterErrorText } from '../later/RemindMenu';
 import { toggleThreadBookmark } from '../bookmarks/actions';
 import { bookmarksStore, useBookmarkPending, useBookmarked, useBookmarksReady } from '../bookmarks/store';
 import { useDismiss } from '../shell/useDismiss';
-import { BellIcon, BellOffIcon, CopyLinkIcon, HashIcon, MarkReadIcon, MoreIcon, NewWindowIcon, BookmarkToggleIcon } from '../shell/icons';
+import { ArrowDownIcon, ArrowUpIcon, BellIcon, BellOffIcon, CopyLinkIcon, HashIcon, MarkReadIcon, MoreIcon, NewWindowIcon, BookmarkToggleIcon } from '../shell/icons';
 import { channelLabel, followEntry, markerLabel, repliesLine, withHandles } from './threadCard';
 import { Hl, NeedsChip, ProgressLine, ReplyBlocks } from '../inbox/RowParts';
 import { NO_WORK, type RowWork } from '../inbox/work';
@@ -42,6 +42,10 @@ type Props = {
   work?: RowWork;
   /** Whether the row waits on the person, and why. */
   needs?: NeedsYou;
+  /** The Bookmarked list in the person's own order: the row can be dragged, and its menu moves it a place (`canUp` and `canDown` say which way there is room). */
+  onStep?: (rootId: string, step: -1 | 1) => void;
+  canUp?: boolean;
+  canDown?: boolean;
 };
 
 const NO_WORDS: readonly string[] = [];
@@ -54,7 +58,7 @@ function Who({ author, size }: { author: Pick<MessageAuthor, 'actorId' | 'displa
   return size === 'stack' ? <span className="thc-face" title={name}>{avatar}</span> : <>{avatar}</>;
 }
 
-export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, onOpen, onMarkRead, onChanged, onOpenInChannel, words = NO_WORDS, work = NO_WORK, needs = NOT_NEEDED }: Props) {
+export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, onOpen, onMarkRead, onChanged, onOpenInChannel, words = NO_WORDS, work = NO_WORK, needs = NOT_NEEDED, onStep, canUp = false, canDown = false }: Props) {
   const people = usePeople();
   const bookmarksReady = useBookmarksReady();
   const [menu, setMenu] = useState<{ top: number; right: number } | null>(null);
@@ -133,7 +137,7 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
   const style: CSSProperties | undefined = menu ? { top: menu.top, right: menu.right, width: MENU_WIDTH } : undefined;
 
   return (
-    <li role="option" aria-selected={selected} data-root-id={item.rootMessageId} data-testid="thread-row" className={`thc ${unread ? 'unread' : ''} ${selected ? 'on' : ''} ${menu ? 'menu-open' : ''}`}>
+    <li role="option" aria-selected={selected} data-root-id={item.rootMessageId} data-testid="thread-row" draggable={onStep ? true : undefined} className={`thc ${unread ? 'unread' : ''} ${selected ? 'on' : ''} ${menu ? 'menu-open' : ''} ${onStep ? 'own-order' : ''}`}>
       <button type="button" className="thc-open" onClick={() => onOpen(item.rootMessageId)}>
         <span className="thc-gutter">
           {item.mentionCount > 0 ? (
@@ -204,6 +208,16 @@ export const ThreadCard = memo(function ThreadCard({ item, teamSlug, selected, o
               >
                 <BookmarkToggleIcon filled={bookmarked} size={14} /><span>{bookmarked ? 'Remove bookmark' : 'Bookmark thread'}</span>
               </button>
+            ) : null}
+            {onStep ? (
+              <>
+                <button type="button" role="menuitem" className="thc-item" data-testid="thread-action-up" disabled={!canUp} onClick={() => { setMenu(null); kebab.current?.focus(); onStep(item.rootMessageId, -1); }}>
+                  <ArrowUpIcon /><span>Move up</span>
+                </button>
+                <button type="button" role="menuitem" className="thc-item" data-testid="thread-action-down" disabled={!canDown} onClick={() => { setMenu(null); kebab.current?.focus(); onStep(item.rootMessageId, 1); }}>
+                  <ArrowDownIcon /><span>Move down</span>
+                </button>
+              </>
             ) : null}
             <button type="button" role="menuitem" className="thc-item" data-testid="thread-action-link" onClick={() => void run('Link copied', async () => { if (!(await copyText(messageLinkUrl(window.location.origin, ref)))) throw new Error('Could not copy the link'); })}>
               <CopyLinkIcon /><span>Copy link</span>

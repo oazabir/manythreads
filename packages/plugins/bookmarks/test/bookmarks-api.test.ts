@@ -393,8 +393,8 @@ describe('the Threads view Bookmarked filter', () => {
     const res = ListThreadsResponse.parse(ok(await w.call(omar, 'GET', '/api/teams/engineering/threads?tab=followed&bookmarked=1')));
     const item = res.items.find((i) => i.rootMessageId === lonely);
     expect(item).toMatchObject({ replyCount: 0, lastReply: null });
-    // newest first: the lonely one was written last
-    expect(res.items[0]?.rootMessageId).toBe(lonely);
+    // in the order they were bookmarked (owner, 2026-12-07): the lonely one was bookmarked last
+    expect(res.items.map((i) => i.rootMessageId)).toEqual([followed, notFollowed, botThread, lonely]);
     expect(await threads(omar, 'tab=followed&bookmarked=1&q=delta')).toEqual([lonely]);
     expect(await threads(omar, 'tab=mine&bookmarked=1')).toEqual([]);
     expect(await threads(nadia, 'tab=followed')).not.toContain(lonely); // never on a list without the filter
@@ -412,6 +412,43 @@ describe('the Threads view Bookmarked filter', () => {
     // a deleted root with no replies drops out
     ok(await w.call(nadia, 'DELETE', `/api/channels/${dev}/messages/${lonely}`));
     expect(await threads(omar, 'tab=followed&bookmarked=1')).not.toContain(lonely);
+  });
+
+  it('keeps the order the person gives it by dragging, for the threads named only, across pages and for nobody else', async () => {
+    const order = (query = ''): Promise<string[]> => threads(omar, `tab=followed&bookmarked=1${query}`);
+    const lonely2 = await post(nadia, dev, 'bmfilter epsilon no replies yet');
+    ok(await put(omar, { kind: 'thread', rootMessageId: lonely2 }), 201);
+    expect(await order()).toEqual([followed, notFollowed, botThread, lonely2]);
+    const move = (who: Persona, ids: string[]) => w.call<{ ordered: number }>(who, 'PUT', '/api/bookmarks/order', { kind: 'thread', rootMessageIds: ids });
+    // the last one to the top: the four threads take the four places in the new order
+    expect(ok(await move(omar, [lonely2, followed, notFollowed, botThread])).ordered).toBe(4);
+    expect(await order()).toEqual([lonely2, followed, notFollowed, botThread]);
+    // two named: they swap places and the others stay where they were
+    ok(await move(omar, [botThread, followed]));
+    expect(await order()).toEqual([lonely2, botThread, notFollowed, followed]);
+    // pages of two come in the same order
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let i = 0; i < 5; i += 1) {
+      const page = ListThreadsResponse.parse(ok(await w.call(omar, 'GET', `/api/teams/engineering/threads?tab=followed&bookmarked=1&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)));
+      seen.push(...page.items.map((x) => x.rootMessageId));
+      cursor = page.nextCursor;
+      if (!cursor) break;
+    }
+    expect(seen).toEqual([lonely2, botThread, notFollowed, followed]);
+    // a thread bookmarked after that goes to the end
+    const newest = await post(nadia, dev, 'bmfilter zeta thread');
+    await post(rafi, dev, 'zeta reply', newest);
+    ok(await put(omar, { kind: 'thread', rootMessageId: newest }), 201);
+    expect(await order()).toEqual([lonely2, botThread, notFollowed, followed, newest]);
+    // someone else's list is theirs: Nadia bookmarked none of these, so naming them changes nothing, for her or for Omar
+    expect(ok(await move(nadia, [followed, notFollowed])).ordered).toBe(0);
+    expect(await order()).toEqual([lonely2, botThread, notFollowed, followed, newest]);
+    // a filtered list is not in the person's order, and a bad body is refused
+    expect(new Set(await order('&q=bmfilter'))).toEqual(new Set([lonely2, botThread, notFollowed, followed, newest]));
+    expect((await move(omar, [])).status).toBe(400);
+    // leave the list as the next tests expect it
+    for (const k of (await keys(omar)).items.filter((x) => x.key === lonely2 || x.key === newest)) ok(await remove(omar, k.id));
   });
 
   it('combines with the words of the filter and with People only', async () => {

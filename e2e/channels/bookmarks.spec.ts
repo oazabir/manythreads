@@ -168,6 +168,42 @@ test.describe('desktop', () => {
     }
   });
 
+  test('the Bookmarked list is in the order the threads were added, and he moves them by the menu and by dragging (owner, 2026-12-07)', async ({ browser }) => {
+    await put({ kind: 'thread', rootMessageId: ids['root'] });
+    await put({ kind: 'thread', rootMessageId: ids['root2'] });
+    const { page, context } = await openAs(browser, 'rafi', '/t/engineering/threads?tab=followed&bookmarked=1');
+    try {
+      const rows = page.getByTestId('thread-row');
+      const order = async (): Promise<string[]> => page.$$eval('[data-testid="thread-row"]', (els) => els.map((e) => (e as HTMLElement).dataset['rootId'] ?? ''));
+      const mine = [ids['root']!, ids['root2']!];
+      await expect(rows).toHaveCount(2, T);
+      expect(await order()).toEqual(mine);
+      await expect(page.getByTestId('threads-filter-status')).toContainText('In your order');
+      // the row's menu opens inside the window (the row's content-visibility once made it open off screen) and moves a thread down
+      const first = rows.first();
+      await first.hover();
+      await first.getByTestId('thread-actions').click();
+      const box = await page.getByRole('menu', { name: 'Thread actions' }).boundingBox();
+      const view = page.viewportSize()!;
+      expect(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height, JSON.stringify(box)).toBe(true);
+      await expect(page.getByTestId('thread-action-up')).toBeDisabled();
+      await page.getByTestId('thread-action-down').click();
+      await expect.poll(order, T).toEqual([mine[1], mine[0]]);
+      await page.reload();
+      await expect(rows).toHaveCount(2, T);
+      expect(await order()).toEqual([mine[1], mine[0]]);
+      // drag the second row onto the first row's upper half: back to the order they were added in
+      await page.locator(`[data-testid="thread-row"][data-root-id="${mine[0]}"]`).dragTo(rows.first(), { targetPosition: { x: 120, y: 5 } });
+      await expect.poll(order, T).toEqual(mine);
+      await page.reload();
+      await expect(rows).toHaveCount(2, T);
+      expect(await order()).toEqual(mine);
+    } finally {
+      await context.close();
+      for (const k of (await keys()).items.filter((x) => x.kind === 'thread' && x.key === ids['root2'])) await rafi.ctx.delete(`/api/bookmarks/${k.id}`, { headers: await rafi.headers() });
+    }
+  });
+
   test('the Bookmarks page: Threads and Messages with counts; each opens where it lives', async ({ browser }) => {
     const { page, context } = await openAs(browser, 'rafi', '/t/engineering/bookmarks');
     try {

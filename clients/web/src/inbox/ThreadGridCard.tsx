@@ -22,6 +22,7 @@ export const ThreadGridCard = memo(function ThreadGridCard({
   words = NO_WORDS,
   work = NO_WORK,
   needs = NOT_NEEDED,
+  reorderable = false,
 }: {
   item: ThreadInboxItem;
   slug: string;
@@ -29,6 +30,8 @@ export const ThreadGridCard = memo(function ThreadGridCard({
   words?: readonly string[];
   work?: RowWork;
   needs?: NeedsYou;
+  /** The Bookmarked list in the person's own order: the card can be dragged to another place. */
+  reorderable?: boolean;
 }) {
   const people = usePeople();
   const unread = item.unreadCount > 0;
@@ -37,7 +40,7 @@ export const ThreadGridCard = memo(function ThreadGridCard({
   const waiting = work.questions.filter((q) => q.status === 'pending');
   const label = markerLabel(item);
   return (
-    <li className={`thg ${needs.needs ? 'needs' : ''} ${unread ? 'unread' : ''}`} data-testid="thread-card" data-root-id={item.rootMessageId}>
+    <li className={`thg ${needs.needs ? 'needs' : ''} ${unread ? 'unread' : ''} ${reorderable ? 'own-order' : ''}`} draggable={reorderable ? true : undefined} data-testid="thread-card" data-root-id={item.rootMessageId}>
       <div className="thg-head">
         <b className="thc-who" data-vt-mask>{rootName}</b>
         <span className="thc-place" title={channelLabel(item.channel, item)}><Hl text={channelLabel(item.channel, item)} words={words} /></span>

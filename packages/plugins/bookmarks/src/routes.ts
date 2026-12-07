@@ -3,6 +3,8 @@ import {
   BookmarksChangedPush,
   ListSavedBookmarksQuery,
   ListSavedBookmarksResponse,
+  OrderBookmarksRequest,
+  OrderBookmarksResponse,
   RemoveSavedBookmarkResponse,
   SAVED_BOOKMARKS_FULL,
   SAVED_BOOKMARKS_MAX,
@@ -13,6 +15,7 @@ import {
   WS_BOOKMARKS_CHANGED,
   bookmarkKey,
   listSavedBookmarksRoute,
+  orderBookmarksRoute,
   removeSavedBookmarkRoute,
   saveBookmarkRoute,
   savedBookmarkKeysRoute,
@@ -20,7 +23,7 @@ import {
   type BookmarkTargetKind,
 } from '@manythreads/shared';
 import { conflict, forbidden, invalid, json, notFound, route } from './http.ts';
-import { BOOKMARK_COLUMNS, BOOKMARK_FROM, targetOf, toSavedBookmark, type BookmarkRow } from './rows.ts';
+import { BOOKMARK_COLUMNS, BOOKMARK_FROM, orderKeyOf, targetOf, toSavedBookmark, type BookmarkRow } from './rows.ts';
 
 /** The signed-in person (people.id); bookmarks belong to people, so a bot has none. */
 async function callerPerson(tx: PluginTx): Promise<string> {
@@ -202,6 +205,30 @@ export function registerBookmarkRoutes(ctx: PluginContext): void {
       const raced = (await tx.query<{ id: string }>(`SELECT b.id FROM app.bookmarks b WHERE b.person_id = app.person_id() AND ${match.where}`, match.params)).rows[0];
       if (!raced) throw conflict('Another change was in progress. Try again.');
       return json((await loadBookmarks(tx, 'b.id = $1::uuid', [raced.id], 1))[0]!, 200);
+    }),
+  });
+
+  ctx.http.route({
+    ...orderBookmarksRoute,
+    schema: { body: OrderBookmarksRequest, response: OrderBookmarksResponse },
+    rateLimit: { limit: 120, windowMs: 60_000 },
+    handler: route(async (req, tx) => {
+      const { rootMessageIds } = OrderBookmarksRequest.parse(req.body ?? {});
+      await callerPerson(tx);
+      const ids = [...new Set(rootMessageIds)];
+      // the threads named take the places the same threads held, in the new order (a place is a time or a position, made strictly rising by adding its rank, so two that
+      // shared a time still keep the order they were given); threads that are not named, and so not moved, keep the place they had
+      const res = await tx.query(
+        `WITH mine AS (
+           SELECT b.id, b.thread_root_id, ${orderKeyOf()} AS k FROM app.bookmarks b
+            WHERE b.person_id = app.person_id() AND b.kind = 'thread' AND b.thread_root_id = ANY ($1::uuid[])
+         ), places AS (SELECT k, row_number() OVER (ORDER BY k, id) AS rn FROM mine),
+            wanted AS (SELECT id, row_number() OVER (ORDER BY array_position($1::uuid[], thread_root_id)) AS rn FROM mine)
+         UPDATE app.bookmarks b SET position = p.k + (p.rn - 1)
+           FROM wanted w JOIN places p ON p.rn = w.rn WHERE b.id = w.id RETURNING b.id`,
+        [ids],
+      );
+      return json(OrderBookmarksResponse.parse({ ordered: res.rows.length }));
     }),
   });
 

@@ -1,16 +1,32 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import type { ThreadInboxItem } from '@manythreads/shared';
 import { ThreadBody } from '../channels/ThreadPanel';
+import { ColumnGripIcon, ColumnLeftIcon, ColumnRightIcon } from '../shell/icons';
+import { useDragOrder } from './reorder';
 import { THREAD_COLUMNS_SHOWN, THREAD_COLUMN_MIN, nearEnd, visibleColumns } from './columns';
 
+const NO_MOVE = (): void => undefined;
+
 /** One column: the whole thread view (header, messages, composer) of one thread. Drawn only once the person has scrolled to it, and then kept. */
-const Column = memo(function Column({ rootId, index, total }: { rootId: string; index: number; total: number }) {
+const Column = memo(function Column({ rootId, index, total, onStep }: { rootId: string; index: number; total: number; onStep?: ((rootId: string, step: -1 | 1) => void) | undefined }) {
   return (
     <section className="thcol" data-testid="thread-column" data-root-id={rootId} aria-label={`Thread ${index + 1} of ${total}`}>
+      {onStep ? <Grip rootId={rootId} first={index === 0} last={index === total - 1} onStep={onStep} /> : null}
       <ThreadBody rootId={rootId} variant="main" />
     </section>
   );
 });
+
+/** The bar over a column in the person's own order: drag it to put the column somewhere else, or press an arrow to move it one place. */
+function Grip({ rootId, first, last, onStep }: { rootId: string; first: boolean; last: boolean; onStep: (rootId: string, step: -1 | 1) => void }) {
+  return (
+    <div className="thcol-grip" data-testid="thread-column-grip">
+      <button type="button" className="thcol-step" aria-label="Move this thread left" title="Move left" disabled={first} onClick={() => onStep(rootId, -1)}><ColumnLeftIcon /></button>
+      <span className="thcol-drag" draggable="true" title="Drag to move this thread" aria-hidden="true"><ColumnGripIcon /></span>
+      <button type="button" className="thcol-step" aria-label="Move this thread right" title="Move right" disabled={last} onClick={() => onStep(rootId, 1)}><ColumnRightIcon /></button>
+    </div>
+  );
+}
 
 /**
  * The Columns layout (owner, 2026-12-06): the threads of the list as thread views side by side, three across, and the rest to the right. A thread is loaded when the
@@ -23,6 +39,7 @@ export function ThreadColumns({
   failed,
   onMore,
   label,
+  reorder,
 }: {
   items: readonly ThreadInboxItem[];
   hasMore: boolean;
@@ -30,12 +47,15 @@ export function ThreadColumns({
   failed: boolean;
   onMore: () => void;
   label: string;
+  /** The Bookmarked list in the person's own order (owner, 2026-12-07): the grip of a column drags it, and its arrows move it a place. */
+  reorder?: { onMove: (id: string, target: string, after: boolean) => void; onStep: (rootId: string, step: -1 | 1) => void };
 }) {
   const strip = useRef<HTMLDivElement>(null);
   // the threads whose column has been scrolled to: loaded once, kept (a thread being typed in is not thrown away by scrolling back). Empty at first: the first measure draws what is in view, so a list that is still
   // being put in order never loads (and so never marks as read) a thread that ends up off screen.
   const [drawn, setDrawn] = useState<ReadonlySet<string>>(() => new Set());
   const total = items.length;
+  useDragOrder(strip, { enabled: reorder !== undefined, axis: 'x', onMove: reorder?.onMove ?? NO_MOVE });
 
   const measure = useCallback((): void => {
     const el = strip.current;
@@ -73,9 +93,9 @@ export function ThreadColumns({
     <div className="thcols" ref={strip} onScroll={onScroll} data-testid="thread-columns" role="region" aria-label={label} tabIndex={0}>
       {items.map((it, i) =>
         drawn.has(it.rootMessageId) ? (
-          <Column key={it.rootMessageId} rootId={it.rootMessageId} index={i} total={total} />
+          <Column key={it.rootMessageId} rootId={it.rootMessageId} index={i} total={total} onStep={reorder?.onStep} />
         ) : (
-          <div key={it.rootMessageId} className="thcol thcol-pending" data-testid="thread-column-pending" aria-hidden="true">
+          <div key={it.rootMessageId} className="thcol thcol-pending" data-testid="thread-column-pending" data-root-id={it.rootMessageId} aria-hidden="true">
             <p className="thcol-pending-title" data-vt-mask>{it.title}</p>
           </div>
         ),

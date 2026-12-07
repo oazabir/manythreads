@@ -85,7 +85,7 @@ describe('the bookmarks table passes the RLS harness', () => {
       const plan = await admin.query("SELECT relrowsecurity AS on, relforcerowsecurity AS forced FROM pg_class WHERE oid = 'app.bookmarks'::regclass");
       expect(plan.rows[0]).toEqual({ on: true, forced: true });
       const policies = await admin.query<{ policyname: string }>("SELECT policyname FROM pg_policies WHERE schemaname = 'app' AND tablename = 'bookmarks' ORDER BY 1");
-      expect(policies.rows.map((r) => r.policyname)).toEqual(['bookmarks_delete', 'bookmarks_insert', 'bookmarks_select']);
+      expect(policies.rows.map((r) => r.policyname)).toEqual(['bookmarks_delete', 'bookmarks_insert', 'bookmarks_select', 'bookmarks_update']);
     } finally {
       await admin.end();
     }
@@ -142,8 +142,12 @@ describe('a person bookmarks, reads and removes only their own', () => {
     expect(await sys(async (tx) => (await tx.query('SELECT 1 FROM app.bookmarks')).rows)).toEqual([]);
   });
 
-  it('a bookmark is never changed, by its owner or anyone', async () => {
+  it('a bookmark is never changed, by its owner or anyone, except the place the owner gave it', async () => {
     expect(await code(as(nadia, (tx) => tx.query('UPDATE app.bookmarks SET created_at = now() WHERE person_id = $1', [nadia.personId])))).toBeDefined();
+    // the position: the owner may set it on their own rows, nobody on another person's
+    expect(await code(as(nadia, (tx) => tx.query('UPDATE app.bookmarks SET position = 5 WHERE person_id = $1', [nadia.personId])))).toBeUndefined();
+    expect(await code(as(nadia, (tx) => tx.query('UPDATE app.bookmarks SET position = 5 WHERE person_id = $1', [omar.personId])))).toBeUndefined();
+    expect((await q<{ position: string | null }>(omar, 'SELECT position FROM app.bookmarks')).every((r) => r.position === null)).toBe(true);
     const owner = testClient({ connectionString: db.ownerUrl });
     await owner.connect();
     try {

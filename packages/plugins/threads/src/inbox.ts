@@ -43,6 +43,11 @@ const folded = (expr: string): string => `translate(lower(${expr}), '${FOLD_FROM
 
 const encodeCursor = (ts: string, id: string): string => Buffer.from(`${ts}|${id}`).toString('base64url');
 
+function offsetOf(cursor: string): number {
+  if (!/^o\d{1,4}$/.test(cursor)) throw invalid('cursor: not a cursor of this list');
+  return Number(cursor.slice(1));
+}
+
 function decodeCursor(cursor: string): { ts: string; id: string } {
   const [ts, id, ...rest] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   if (!ts || !id || rest.length > 0 || !/^[0-9a-f-]{36}$/.test(id) || !/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,6})?[+-]\d\d(:?\d\d)?$/.test(ts)) throw invalid('cursor: not a cursor of this list');
@@ -102,7 +107,10 @@ export async function listInbox(
   },
 ): Promise<ListThreadsResponse> {
   const filtered = input.q !== undefined || (input.mentions?.length ?? 0) > 0;
-  const after = !filtered && input.cursor ? decodeCursor(input.cursor) : null;
+  // the bookmarked list with no filter keeps the person's own order (the first added first, or as they dragged it), so its pages are counted off, not cut by time (`o<number>`)
+  const ownOrder = input.bookmarked !== undefined && !filtered;
+  const skip = ownOrder && input.cursor ? offsetOf(input.cursor) : 0;
+  const after = !filtered && !ownOrder && input.cursor ? decodeCursor(input.cursor) : null;
   const params: unknown[] = [input.personId, tx.actor.id, input.teamId, after?.ts ?? null, after?.id ?? null, 0];
   // the filter (P29): every word must be in the channel's name or in a live message of the thread; every `@name` must be mentioned somewhere in it
   const where: string[] = [];
@@ -132,9 +140,11 @@ export async function listInbox(
   // `messages` (read under the caller's own policies, live roots only), shaped as a thread with no replies whose time is the message's own.
   const bookmarked = input.bookmarked !== undefined;
   let source = 'app.threads';
+  let bookmarkedAt = '';
   if (bookmarked) {
     params.push(input.bookmarked);
     const at = `$${String(params.length)}::uuid[]`;
+    bookmarkedAt = at;
     where.push(`t.root_message_id = ANY (${at})`);
     source = `(SELECT th.root_message_id, th.channel_id, th.title, th.reply_count, th.last_reply_at FROM app.threads th
                 UNION ALL
@@ -166,8 +176,8 @@ export async function listInbox(
         AND ($3::uuid IS NULL OR c.team_id = $3)
         AND ($4::text IS NULL OR (t.last_reply_at, t.root_message_id) < ($4::timestamptz, $5::uuid))
         ${where.map((w) => `AND ${w}`).join('\n        ')}
-      ORDER BY ${nameFirst}t.last_reply_at DESC, t.root_message_id DESC
-      LIMIT $6`,
+      ORDER BY ${ownOrder ? `array_position(${bookmarkedAt}, t.root_message_id)` : `${nameFirst}t.last_reply_at DESC, t.root_message_id DESC`}
+      LIMIT $6 OFFSET ${String(skip)}`,
     params,
   );
   const more = res.rows.length > limit;
@@ -213,7 +223,7 @@ export async function listInbox(
       mention: mentionOf(waiting.get(r.root_message_id), authorOf),
     })),
     // a filtered answer is the best matches up to a cap, not a page: there is no next page to ask for
-    nextCursor: !filtered && more && last ? encodeCursor(last.cursor_ts, last.root_message_id) : null,
+    nextCursor: !filtered && more && last ? (ownOrder ? `o${String(skip + limit)}` : encodeCursor(last.cursor_ts, last.root_message_id)) : null,
   });
 }
 

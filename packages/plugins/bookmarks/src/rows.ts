@@ -2,6 +2,12 @@ import { SAVED_BOOKMARK_SNIPPET_MAX, SavedBookmark, type BookmarkTarget, type Bo
 
 // The one place a `bookmarks` row, joined with what it points at, becomes the shared `SavedBookmark`.
 
+/**
+ * The place of a bookmark in the person's own order (0002): the position they gave it, else the time it was added in microseconds. Sort by this, then by `id`; the first
+ * added comes first until the person moves something. `alias` is the table's name in the query.
+ */
+export const orderKeyOf = (alias = 'b'): string => `coalesce(${alias}.position, (extract(epoch from ${alias}.created_at) * 1000000)::bigint)`;
+
 /** `bookmarks` with the message (a thread's first message, or the bookmarked one), its channel and its thread, as the caller's own row-level security lets them see them. */
 export interface BookmarkRow extends Record<string, unknown> {
   id: string;

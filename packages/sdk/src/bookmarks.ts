@@ -6,6 +6,6 @@ import type { PluginTx, ProviderImpl } from './types.ts';
 
 export interface BookmarksProvider extends ProviderImpl {
   id: 'bookmarks';
-  /** The root message ids of the threads the transaction's person bookmarked (at most 500; row-level security keeps it to their own). Empty for a bot. */
+  /** The root message ids of the threads the transaction's person bookmarked, in the order they keep them: the first added first until they move one (at most 500; row-level security keeps it to their own). Empty for a bot. */
   threadRootIds(tx: PluginTx): Promise<string[]>;
 }

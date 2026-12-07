@@ -5,7 +5,7 @@ import { LaterTab, type LaterView } from '../later/LaterPanes';
 import { useLater } from '../later/RemindMenu';
 import { laterStore } from '../later/store';
 import { isApiError } from '../api/client';
-import { fetchThread, fetchThreadInbox } from '../api/endpoints';
+import { fetchThread, fetchThreadInbox, orderBookmarkedThreads } from '../api/endpoints';
 import { typingIn } from '../app/quick-switcher';
 import { useQuery } from '../app/useQuery';
 import { ThreadBody } from '../channels/ThreadPanel';
@@ -25,6 +25,7 @@ import { useInboxWork } from '../inbox/useInboxWork';
 import { usePeople } from '../channels/hooks';
 import { ThreadGridCard } from '../inbox/ThreadGridCard';
 import { ThreadColumns } from '../inbox/ThreadColumns';
+import { applyOrder, moveBeside, moveStep, useDragOrder } from '../inbox/reorder';
 import { readLayout, writeLayout, type ThreadsLayout } from '../inbox/viewMode';
 import { EmptyState, type EmptyStateAction } from '../components/EmptyState';
 import { SkeletonRows } from '../components/Skeleton';
@@ -240,6 +241,16 @@ export function ThreadsInbox() {
     },
     [setParams],
   );
+  // the Bookmarked list with no filter is in the person's own order (the first added first until they drag one): no Needs-you group and no day groups, which would break it up.
+  // A drag puts the new order here at once and asks the server to keep it; the next read of the list replaces it.
+  const ownOrder = bookmarkedOnly && !filtering;
+  const [dragged, setDragged] = useState<{ key: string; ids: readonly string[] } | null>(null);
+  const [orderFailed, setOrderFailed] = useState(false);
+  const rowsOwn = useMemo<readonly ThreadInboxItem[]>(() => (ownOrder ? applyOrder(rowsBase, dragged?.key === pageKey ? dragged.ids : null) : rowsBase), [ownOrder, rowsBase, dragged, pageKey]);
+  const firstRead = q.status === 'ok' ? q.data : null;
+  useEffect(() => {
+    setDragged(null);
+  }, [firstRead]);
   const needsMap = useMemo(() => {
     const m = new Map<string, NeedsYou>();
     for (const r of rowsBase) m.set(r.rootMessageId, needsYou(r, workOf(r.rootMessageId).questions));
@@ -247,9 +258,31 @@ export function ThreadsInbox() {
   }, [rowsBase, workOf]);
   const needsOf = useCallback((root: string): NeedsYou => needsMap.get(root) ?? NOT_NEEDED, [needsMap]);
   // a filtered list keeps its own order (channel-name matches first), so it has neither the Needs-you group nor the day groups; the chips still show
-  const ordered = useMemo(() => orderThreads(rowsBase, needsOf, filtering || !needsFirst ? 'time' : 'needs'), [rowsBase, needsOf, needsFirst, filtering]);
+  const ordered = useMemo(() => orderThreads(rowsOwn, needsOf, filtering || ownOrder || !needsFirst ? 'time' : 'needs'), [rowsOwn, needsOf, needsFirst, filtering, ownOrder]);
   const items = useMemo(() => [...ordered.needs, ...ordered.rest], [ordered]);
-  const groups = useMemo(() => (filtering ? [] : groupThreads(ordered.rest, new Date())), [ordered.rest, filtering]);
+  const groups = useMemo(() => (filtering || ownOrder ? [] : groupThreads(ordered.rest, new Date())), [ordered.rest, filtering, ownOrder]);
+  const arrange = useCallback(
+    (next: readonly string[]): void => {
+      setDragged({ key: pageKey, ids: next });
+      setOrderFailed(false);
+      orderBookmarkedThreads([...next]).catch(() => {
+        setDragged(null);
+        setOrderFailed(true);
+        q.reload();
+      });
+    },
+    [pageKey, q],
+  );
+  const itemIds = useMemo(() => items.map((i) => i.rootMessageId), [items]);
+  const onDragMove = useCallback((id: string, target: string, after: boolean): void => {
+    const next = moveBeside(itemIds, id, target, after);
+    if (next !== itemIds) arrange(next);
+  }, [itemIds, arrange]);
+  const onStep = useCallback((id: string, step: -1 | 1): void => {
+    const next = moveStep(itemIds, id, step);
+    if (next !== itemIds) arrange(next);
+  }, [itemIds, arrange]);
+  useDragOrder(listRef, { enabled: ownOrder && !narrow && !columns, axis: grid ? 'x' : 'y', onMove: onDragMove });
   const absent = q.status === 'error' && isApiError(q.error) && q.error.status === 404;
 
   const open = useCallback(
@@ -339,7 +372,7 @@ export function ThreadsInbox() {
     void navigate(to);
   }, [navigate]);
   const card = (it: ThreadInboxItem): ReactNode => grid ? (
-    <ThreadGridCard key={it.rootMessageId} item={it} slug={slug} onOpen={onOpenRow} words={words} work={workOf(it.rootMessageId)} needs={needsOf(it.rootMessageId)} />
+    <ThreadGridCard key={it.rootMessageId} item={it} slug={slug} onOpen={onOpenRow} words={words} work={workOf(it.rootMessageId)} needs={needsOf(it.rootMessageId)} reorderable={ownOrder && !narrow} />
   ) : (
     <ThreadCard
       key={it.rootMessageId}
@@ -353,9 +386,18 @@ export function ThreadsInbox() {
       words={words}
       work={workOf(it.rootMessageId)}
       needs={needsOf(it.rootMessageId)}
+      {...(ownOrder ? { onStep, canUp: it.rootMessageId !== itemIds[0], canDown: it.rootMessageId !== itemIds[itemIds.length - 1] } : {})}
     />
   );
-  const filterStatus = !filtering
+  const filterStatus = orderFailed
+    ? 'Could not keep that order. Try again.'
+    : ownOrder && items.length > 1
+      ? narrow
+        ? 'In your order · Actions moves a thread'
+        : columns
+          ? 'In your order · drag a column by its grip'
+          : 'In your order · drag a thread to move it'
+      : !filtering
     ? null
     : unmatchedName
       ? `No one is called @${resolveNames(parsed.names, roster).unmatched.join(', @')}`
@@ -473,6 +515,7 @@ export function ThreadsInbox() {
               failed={extra?.failed === true}
               onMore={() => void showMore()}
               label={`${TABS.find((t) => t.id === tab)?.label ?? ''} threads, side by side`}
+              {...(ownOrder ? { reorder: { onMove: onDragMove, onStep } } : {})}
             />
           ) : (
             <ul className={grid ? 'inlist thg-grid' : 'inlist'} ref={listRef} role={grid ? undefined : 'listbox'} aria-label={`${TABS.find((t) => t.id === tab)?.label ?? ''} threads`} aria-busy={searching}>
@@ -480,7 +523,7 @@ export function ThreadsInbox() {
                 <li role="presentation" className="thc-day thc-needs-h" data-testid="thread-needs-group">{`Needs you · ${ordered.needs.length}`}</li>
               ) : null}
               {ordered.needs.map((it) => card(it))}
-              {filtering ? ordered.rest.map((it) => card(it)) : null}
+              {filtering || ownOrder ? ordered.rest.map((it) => card(it)) : null}
               {groups.map((g) => (
                 <Fragment key={g.day}>
                   <li role="presentation" className="thc-day" data-testid="thread-day">{ordered.needs.length > 0 && g.day === groups[0]?.day ? `${g.day} · everything else` : g.day}</li>
