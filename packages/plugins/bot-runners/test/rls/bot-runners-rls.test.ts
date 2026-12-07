@@ -246,3 +246,48 @@ describe('the team sign-in table (P35-10a, bot-runners 0011)', () => {
     expect(await code(as(omar, (tx) => tx.query(`UPDATE app.bot_runners SET sign_in_scope = 'everyone' WHERE id = $1`, [sharedId])))).toBe('23514');
   });
 });
+
+describe('the pod network setting (P47-10)', () => {
+  const save = (p: Persona, mode: string) =>
+    as(p, (tx) =>
+      tx.query(
+        `INSERT INTO app.pod_network_settings (workspace_id, default_network) VALUES ($1, $2)
+         ON CONFLICT (workspace_id) DO UPDATE SET default_network = EXCLUDED.default_network RETURNING workspace_id`,
+        [omar.workspaceId, mode],
+      ),
+    );
+
+  it('passes the RLS harness, and a workspace admin writes and reads it while a member and a team lead neither', async () => {
+    const admin = testClient({ connectionString: db.ownerUrl });
+    await admin.connect();
+    try {
+      expect(await explainRlsViolations(admin)).toEqual([]);
+      expect(await findPerRowPolicyCalls(admin, 'pod_network_settings')).toEqual([]);
+    } finally {
+      await admin.end();
+    }
+    expect((await save(omar, 'closed')).rows).toHaveLength(1);
+    expect((await q(omar, 'SELECT default_network FROM app.pod_network_settings'))[0]).toEqual({ default_network: 'closed' });
+    for (const who of [nadia, tariq]) {
+      expect(await q(who, 'SELECT default_network FROM app.pod_network_settings')).toEqual([]);
+      expect(await code(save(who, 'open'))).toBe('42501');
+      expect((await as(who, (tx) => tx.query(`UPDATE app.pod_network_settings SET default_network = 'open' RETURNING workspace_id`))).rows).toHaveLength(0);
+    }
+    expect((await sys((tx) => tx.query<{ default_network: string }>('SELECT default_network FROM app.pod_network_settings'))).rows[0]).toEqual({ default_network: 'closed' });
+  });
+
+  it('refuses a mode that is not open or closed, and more than 100 hosts', async () => {
+    expect(await code(save(omar, 'sometimes'))).toBe('23514');
+    const many = Array.from({ length: 101 }, (_, i) => `h${i}.example.com`);
+    expect(await code(as(omar, (tx) => tx.query('UPDATE app.pod_network_settings SET hosts = $1::text[]', [many])))).toBe('23514');
+  });
+
+  it('a runner\'s own choice is inherit, open or closed, and only a Claude Code or Codex pod runner may leave inherit', async () => {
+    const claude = (await insertRunner(omar, 'net-claude', 'claude_cli')).rows[0]!.id;
+    const hermes = (await insertRunner(omar, 'net-hermes')).rows[0]!.id;
+    expect((await q<{ network: string }>(omar, 'SELECT network FROM app.bot_runners WHERE id = $1', [claude]))[0]).toEqual({ network: 'inherit' });
+    await as(omar, (tx) => tx.query(`UPDATE app.bot_runners SET network = 'closed' WHERE id = $1`, [claude]));
+    expect(await code(as(omar, (tx) => tx.query(`UPDATE app.bot_runners SET network = 'sometimes' WHERE id = $1`, [claude])))).toBe('23514');
+    expect(await code(as(omar, (tx) => tx.query(`UPDATE app.bot_runners SET network = 'closed' WHERE id = $1`, [hermes])))).toBe('23514');
+  });
+});

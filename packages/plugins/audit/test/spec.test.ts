@@ -72,6 +72,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'bot_runner.default.changed': { runnerId: id(73), previousRunnerId: null, actorId: id(13), at: AT },
   'bot_server.server.changed': { serverId: id(74), name: 'devbox', change: 'enrolled', actorId: id(13), at: AT },
   'bot_runner.node.changed': { runnerId: id(73), name: 'team-pod', wasPinned: false, isPinned: true, recreatesWorkVolume: true, actorId: id(13), at: AT },
+  'bot_runner.pod_network.changed': { runnerId: null, mode: 'closed', groupCount: 2, hostCount: 3, actorId: id(13), at: AT },
   'bot_runner.terms.accepted': { runnerId: id(73), name: 'host', acceptedBy: id(13), at: AT },
   'claude_pod.credentials.uploaded': { runnerId: id(73), name: 'claude-a', actorId: id(13), at: AT },
   'claude_pod.credentials.replaced': { runnerId: id(73), name: 'claude-a', actorId: id(13), at: AT },
