@@ -10,7 +10,7 @@ Owner decisions, 2026-12-07 (answers to the first draft's three questions):
 3. **No harness is part of an image.** Claude Code, Codex, OpenCode, pi, FreeHand, dsh and Hermes' agent programs are downloaded and installed from their original location (npm, PyPI, GitHub
    releases) when a pod or a host needs them. The pod image holds the bridge, the repository sync and the publisher only (section 3, "Installed where it runs").
 
-Status: OpenCode is measured and runs on the bridge (P47-03, 2026-12-07: `docs/spikes/harnesses-measured.md`); nothing else here is built yet; PLAN rows P47-01 to P47-10 carry the work.
+Status: OpenCode is measured and runs on the bridge (P47-03, 2026-12-07: `docs/spikes/harnesses-measured.md`); the harness table (`tools/agent-bridge/src/harnesses.ts`, four rows) and OpenCode as an enrolled-server agent (`<server>-opencode`) are built, not deployed; nothing else here is built yet; PLAN rows P47-01 to P47-10 carry the work.
 
 ## 1. What exists today (read before changing anything)
 

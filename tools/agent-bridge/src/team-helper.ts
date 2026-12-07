@@ -10,7 +10,7 @@ import { AGENTS_GROUP, isKind, isRunTag, isSlug, KINDS, launchEnv, MAX_HEADER_BY
 // rule that lets the bridge's user run exactly two commands of it:
 //
 //   mt-team-helper ensure-user <team>        make the team's user `mt-team-<team>` and its home (idempotent)
-//   mt-team-helper run <team> <kind>         start one fixed program as that user: <kind> is claude, codex, hermes (the adapters), sync (the repository sync), clean-kube, clean-codex, or one
+//   mt-team-helper run <team> <kind>         start one fixed program as that user: <kind> is claude, codex, hermes, opencode (the adapters), sync (the repository sync), clean-kube, clean-codex, or one
 //                                            of the kinds of a team's own sign-in (claude-login, claude-logout, codex-key, codex-logout, clean-signin; P35-10b)
 //
 // Everything the sudoers rule cannot say (it only matches words) is checked here: the slug, the kind, that there are no more arguments. The programs come from a table the installer
@@ -41,7 +41,7 @@ export interface AgentProgram {
 export interface HelperConfig {
   /** The bridge's data folder (`server.root`). */
   dataRoot: string;
-  agents: Partial<Record<'claude' | 'codex' | 'hermes', AgentProgram>>;
+  agents: Partial<Record<'claude' | 'codex' | 'hermes' | 'opencode', AgentProgram>>;
   /** The pod's `repo-sync.sh` (from the release's tools folder), run with `sh`. */
   syncScript?: string | undefined;
   /** The group of the publisher service; the team home belongs to it (mode 2750) so the publisher can read a bot's clone. Absent: the home is 0700. */
@@ -87,7 +87,7 @@ export function parseHelperConfig(text: string): HelperConfig {
   if (!isRecord(agentsRaw)) throw new Error('the helper table needs agents');
   const agents: HelperConfig['agents'] = {};
   for (const [k, v] of Object.entries(agentsRaw)) {
-    if (k !== 'claude' && k !== 'codex' && k !== 'hermes') throw new Error(`the helper table has an unknown agent ${k.slice(0, 20)}`);
+    if (k !== 'claude' && k !== 'codex' && k !== 'hermes' && k !== 'opencode') throw new Error(`the helper table has an unknown agent ${k.slice(0, 20)}`);
     if (!isRecord(v) || !absolute(v['command']) || (v['args'] !== undefined && (!Array.isArray(v['args']) || v['args'].some((a) => typeof a !== 'string' || a.includes('\0'))))) throw new Error(`the helper table's ${k} needs an absolute command`);
     if (v['cli'] !== undefined && (k !== 'codex' || !absolute(v['cli']))) throw new Error(`the helper table's ${k} cli must be an absolute path (Codex only)`);
     agents[k] = { command: v['command'], args: (v['args'] as string[] | undefined) ?? [], ...(typeof v['cli'] === 'string' ? { cli: v['cli'] } : {}) };
@@ -264,7 +264,7 @@ export function setprivArgv(setpriv: string, uid: number, gid: number, argv: rea
 }
 
 /** The kinds that are a bot's run (an adapter) and get a scope of their own; the repository sync and the sign-in kinds do not. */
-export const SCOPED_KINDS: readonly Kind[] = ['claude', 'codex', 'hermes'];
+export const SCOPED_KINDS: readonly Kind[] = ['claude', 'codex', 'hermes', 'opencode'];
 
 /**
  * The words that start `argv` in a scope of its own (P31-04): `systemd-run --scope` runs the program in place (the same pid, process group and signals; the helper's watch is

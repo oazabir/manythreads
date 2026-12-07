@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseConfig, profileFor } from '../src/config.ts';
+import { parseConfig, parseServerProfileName, profileFor } from '../src/config.ts';
 import { startBridge, type Bridge } from '../src/server.ts';
 import { helloFor, keyFiles, readServerKey, serverSigninDirs, storeServerKey } from '../src/server-mode.ts';
 import { childEnv } from '../src/runs.ts';
@@ -119,6 +119,20 @@ describe('profiles made from the template', () => {
     expect(p.acp?.gives).toEqual(['files', 'shell']);
   });
 
+  it('opencode--team--bot is an OpenCode profile over ACP in the bot\'s own folder, with no Hermes home and no sign-in folder of the platform\'s', () => {
+    const root = tmp();
+    const cfg = parseConfig({ profiles: { s: { agent: 'opencode', workdir: join(root, 's') } }, server: { root, agents: { opencode: { acp: { command: '/opt/o/opencode', args: ['acp'] }, passEnv: ['ANTHROPIC_API_KEY'] } }, instructions: 'Team {team}, bot {bot}.' } });
+    const p = profileFor(cfg, 'opencode--eng--coder')!.profile;
+    expect(p).toMatchObject({ agent: 'opencode', driver: 'acp', workdir: join(root, 'work', 'eng', 'coder'), acp: { command: '/opt/o/opencode', args: ['acp'] }, passEnv: ['ANTHROPIC_API_KEY'], instructions: 'Team eng, bot coder.' });
+    expect(p.env?.['HERMES_HOME']).toBeUndefined();
+    expect(p.authHome).toBeUndefined();
+    expect(p.fullAccess).toBeUndefined();
+    expect(parseServerProfileName('opencode--eng--coder')).toEqual({ agentKey: 'opencode', team: 'eng', bot: 'coder' });
+    // with team users: still no Hermes or Codex home
+    cfg.server!.teamUsers = { helper: '/opt/h', sudo: '/usr/bin/sudo' };
+    expect(profileFor(cfg, 'opencode--eng--other')!.profile.env).toBeUndefined();
+  });
+
   it.each([
     ['default'],
     ['claude'],
@@ -151,6 +165,41 @@ describe('profiles made from the template', () => {
     expect(() => parseConfig({ profiles: { s: { agent: 'codex', workdir: '/w' } }, server: { root: '/r', agents: { gemini: {} } } })).toThrow(/gemini/);
     expect(() => parseConfig({ profiles: { s: { agent: 'codex', workdir: '/w' } }, server: { root: '/r', agents: { hermes: { fullAccess: true } } } })).toThrow(/only for claude-code and codex/);
     expect(() => parseConfig({ profiles: { s: { agent: 'codex', workdir: '/w' } }, server: { root: '/r', agents: { claude: { hermesHome: '/h' } } } })).toThrow(/Hermes only/);
+    expect(() => parseConfig({ profiles: { s: { agent: 'codex', workdir: '/w' } }, server: { root: '/r', agents: { opencode: { hermesHome: '/h' } } } })).toThrow(/Hermes only/);
+    expect(() => parseConfig({ profiles: { s: { agent: 'codex', workdir: '/w' } }, server: { root: '/r', agents: { opencode: { fullAccess: 'allowed' } } } })).toThrow(/only for claude-code and codex/);
+  });
+});
+
+describe('the agents a server reports', () => {
+  /** A program that prints a version, as `opencode --version` does (a bare number). */
+  const program = (root: string, name: string, text: string): string => {
+    const file = join(root, name);
+    writeFileSync(file, `#!/bin/sh\necho '${text}'\n`);
+    chmodSync(file, 0o755);
+    return file;
+  };
+
+  it('OpenCode is reported with the version its own program prints, and only when the server has an opencode template', async () => {
+    const root = tmp();
+    const opencode = program(root, 'opencode', '1.19.6');
+    const withIt = parseConfig({ profiles: { s: { agent: 'opencode', workdir: root } }, bin: { claude: FAKE_CLAUDE, codex: FAKE_CODEX }, server: { root, agents: { opencode: { acp: { command: opencode, args: ['acp'] } } } } });
+    expect((await helloFor(withIt)).agents).toEqual([{ agent: 'opencode', version: '1.19.6' }]);
+    const without = parseConfig({ profiles: { s: { agent: 'codex', workdir: root } }, bin: { claude: FAKE_CLAUDE, codex: FAKE_CODEX }, server: { root, agents: { claude: {} } } });
+    expect((await helloFor(without)).agents.map((a) => a.agent)).toEqual(['claude-code']);
+  });
+
+  it('every agent of a server is reported, in the order Claude Code, Codex, Hermes, OpenCode; a program that does not answer has the version null', async () => {
+    const root = tmp();
+    const hermes = program(root, 'hermes', 'Hermes Agent v0.9.1');
+    const cfg = parseConfig({
+      profiles: { s: { agent: 'codex', workdir: root } },
+      bin: { claude: FAKE_CLAUDE, codex: FAKE_CODEX },
+      server: { root, agents: { opencode: { acp: { command: join(root, 'not-there') } }, hermes: { acp: { command: hermes, args: ['acp'] } }, codex: {}, claude: {} } },
+    });
+    const agents = (await helloFor(cfg)).agents;
+    expect(agents.map((a) => a.agent)).toEqual(['claude-code', 'codex', 'hermes-acp', 'opencode']);
+    expect(agents.find((a) => a.agent === 'hermes-acp')!.version).toBe('0.9.1');
+    expect(agents.find((a) => a.agent === 'opencode')!.version).toBeNull();
   });
 });
 

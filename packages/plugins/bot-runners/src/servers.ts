@@ -60,11 +60,15 @@ export function toBotServer(r: ServerRow, connected: boolean, now: number = Date
 }
 
 /** What each agent a server can have is called in a runner's name, in its label, and in the bridge's profile. */
-export const SERVER_AGENTS: Readonly<Record<BotServerAgentName, { suffix: 'claude' | 'codex' | 'hermes'; title: string }>> = {
+export const SERVER_AGENTS: Readonly<Record<BotServerAgentName, { suffix: 'claude' | 'codex' | 'hermes' | 'opencode'; title: string }>> = {
   'claude-code': { suffix: 'claude', title: 'Claude Code' },
   codex: { suffix: 'codex', title: 'Codex' },
   'hermes-acp': { suffix: 'hermes', title: 'Hermes' },
+  opencode: { suffix: 'opencode', title: 'OpenCode' },
 };
+
+/** Whether the platform signs this agent in (Claude Code and Codex). Hermes and OpenCode keep their own login and keys on the machine, so their runner is ready when the server is connected. */
+export const hasPlatformSignin = (agent: BotServerAgentName): boolean => agent === 'claude-code' || agent === 'codex';
 
 /** `devbox-claude`: the runner of one agent on one server. The server's name leaves room for the longest suffix (BotServerName allows 31 characters). */
 export const runnerNameOf = (serverName: string, agent: BotServerAgentName): string => `${serverName}-${SERVER_AGENTS[agent].suffix}`;
@@ -88,8 +92,8 @@ export async function syncServerRunners(tx: PluginTx, server: Pick<ServerRow, 'i
   const out = new Map<BotServerAgentName, string>();
   for (const found of agents) {
     const meta = SERVER_AGENTS[found.agent];
-    // an agent with a sign-in of its own waits for it until the bridge says it is signed in (`markRunnerSignedIn`); Hermes has none of its own
-    const status = !connected ? 'not_set_up' : found.agent === 'hermes-acp' ? 'ready' : 'waiting_for_sign_in';
+    // an agent with a sign-in of its own waits for it until the bridge says it is signed in (`markRunnerSignedIn`); Hermes and OpenCode have none of their own (their login and keys stay on the machine)
+    const status = !connected ? 'not_set_up' : !hasPlatformSignin(found.agent) ? 'ready' : 'waiting_for_sign_in';
     const detail = !connected ? NOT_CONNECTED : status === 'waiting_for_sign_in' ? SIGN_IN_NEEDED : null;
     const row = (
       await tx.query<{ id: string }>(
@@ -98,7 +102,7 @@ export async function syncServerRunners(tx: PluginTx, server: Pick<ServerRow, 'i
          ON CONFLICT (workspace_id, name) DO UPDATE
             SET agent = EXCLUDED.agent, updated_at = now(),
                 -- A connection that ends sets every runner back to "not set up". A connection that starts moves a runner out of "not set up" (to "waiting for a sign-in", or "ready" for
-                -- Hermes) and out of "waiting for a sign-in" the same way; a runner that is already "ready" stays ready: a reconnect in the middle of a run must not turn the runner away
+                -- Hermes and OpenCode) and out of "waiting for a sign-in" the same way; a runner that is already "ready" stays ready: a reconnect in the middle of a run must not turn the runner away
                 -- for the seconds until the bridge says again whether the agent is signed in (the sign-in check after the connect sets the real state). A state an admin or a limit gave
                 -- (paused, needs a new sign-in) is kept.
                 status = CASE WHEN NOT $9::boolean OR app.bot_runners.status IN ('not_set_up', 'waiting_for_sign_in') THEN EXCLUDED.status ELSE app.bot_runners.status END,

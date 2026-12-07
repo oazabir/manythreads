@@ -3,6 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, w
 import { arch, hostname, platform, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { BridgeConfig } from './config.ts';
+import { harnessOfServerKey } from './harnesses.ts';
 import { BRIDGE_VERSION } from './version.ts';
 import type { TunnelHello } from './tunnel.ts';
 import { hasTeamUsers } from './server-team.ts';
@@ -46,10 +47,10 @@ export function storeServerKey(stateDir: string): (key: string) => Promise<void>
   };
 }
 
-function versionOf(program: string, args: string[]): Promise<string | null> {
+function versionOf(program: string, args: readonly string[]): Promise<string | null> {
   return new Promise((resolve) => {
     // a minimal environment: the check must not read an account or start an agent
-    const child = execFile(program, args, { timeout: 8000, env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: process.env['HOME'] ?? '/' }, maxBuffer: 64 * 1024 }, (err, stdout) => {
+    const child = execFile(program, [...args], { timeout: 8000, env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: process.env['HOME'] ?? '/' }, maxBuffer: 64 * 1024 }, (err, stdout) => {
       if (err) return resolve(null);
       const line = String(stdout).split('\n').find((l) => l.trim() !== '');
       resolve(line === undefined ? null : (/\d+\.\d+\.\d+[\w.+-]*/.exec(line)?.[0] ?? line.trim()).slice(0, 80));
@@ -75,7 +76,13 @@ export async function detectAgents(config: BridgeConfig): Promise<TunnelHello['a
   const t = config.server?.agents ?? {};
   if (t.claude) out.push({ agent: 'claude-code', version: await versionOf(config.bin.claude, ['--version']) });
   if (t.codex) out.push({ agent: 'codex', version: await versionOf(config.bin.codex, ['--version']) });
-  if (t.hermes) out.push({ agent: 'hermes-acp', version: await versionOf(t.hermes.acp?.command ?? 'hermes', ['--version']) });
+  // the agents with a program of their own: the template's program, else the harness table's (the version command is the table's too)
+  for (const key of ['hermes', 'opencode'] as const) {
+    const template = t[key];
+    if (!template) continue;
+    const h = harnessOfServerKey(key);
+    out.push({ agent: h.id, version: await versionOf(template.acp?.command ?? h.acp.command, h.versionArgs) });
+  }
   return out;
 }
 

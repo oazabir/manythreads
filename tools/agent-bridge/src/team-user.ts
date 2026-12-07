@@ -56,7 +56,7 @@ export const teamSigninRoot = (root: string, team: string): string => posix.join
 export const teamSigninDir = (root: string, team: string, agent: 'claude' | 'codex'): string => posix.join(teamSigninRoot(root, team), agent);
 
 /**
- * What the helper starts as the team's user. `claude`, `codex` and `hermes` are the adapters (the helper's own table says which program); `sync` is the repository sync; `clean-kube`
+ * What the helper starts as the team's user. `claude`, `codex`, `hermes` and `opencode` are the adapters (the helper's own table says which program); `sync` is the repository sync; `clean-kube`
  * empties the team's kube folder; `clean-codex` removes the team's copy of the Codex sign-in (at bridge start and after a sign-out). The `clean-*` kinds start no program.
  *
  * The sign-in kinds of a team's own sign-in (P35-10b): `claude-login` and `claude-logout` start Claude's own terminal sign-in or sign-out under a terminal the HELPER makes (`script`, as
@@ -65,7 +65,7 @@ export const teamSigninDir = (root: string, team: string, agent: 'claude' | 'cod
  * table and the kind: the bridge chooses no argument. Codex's device-code sign-in needs no terminal: it goes through the adapter (`codex`), as a run does. `signin-facts` reads the team's
  * own sign-in file as the team user and prints only its dates (never a token), so the bridge can hold one renewing run of that team at a time.
  */
-export const KINDS = ['claude', 'codex', 'hermes', 'sync', 'clean-kube', 'clean-codex', 'claude-login', 'claude-logout', 'codex-key', 'codex-logout', 'clean-signin', 'signin-facts'] as const;
+export const KINDS = ['claude', 'codex', 'hermes', 'opencode', 'sync', 'clean-kube', 'clean-codex', 'claude-login', 'claude-logout', 'codex-key', 'codex-logout', 'clean-signin', 'signin-facts'] as const;
 export type Kind = (typeof KINDS)[number];
 export const isKind = (v: unknown): v is Kind => typeof v === 'string' && (KINDS as readonly string[]).includes(v);
 
@@ -135,9 +135,10 @@ const MAX_VALUE = 64 * 1024;
 
 /**
  * The environment names a team's program may be given. Everything else the bridge's own environment holds (and anything a profile's `env` adds that is not here) is dropped: the helper is
- * the door, and it opens for this list only. The home, the user's names, the shell and the temporary folder are the helper's own, never taken from the header.
+ * the door, and it opens for this list only. OpenCode's five names are the run's own config (its grants, as `opencodeEnv` writes them) and its switches: without them an OpenCode run of a team
+ * would start without the bot's limits. The home, the user's names, the shell and the temporary folder are the helper's own, never taken from the header.
  */
-export const ENV_ALLOW = /^(PATH|LANG|LC_[A-Z_]+|TERM|TZ|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|DISABLE_AUTOUPDATER|NODE_ENV|CLAUDE_CONFIG_DIR|CLAUDE_CODE_EXECUTABLE|CODEX_HOME|CODEX_PATH|INITIAL_AGENT_MODE|HERMES_HOME|KUBECONFIG|PLAYWRIGHT_BROWSERS_PATH|MT_PUBLISH_SOCKET|MANYTHREADS_RUN_TOKEN|MANYTHREADS_LLM_URL|MANYTHREADS_LLM_MODEL)$/;
+export const ENV_ALLOW = /^(PATH|LANG|LC_[A-Z_]+|TERM|TZ|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|DISABLE_AUTOUPDATER|NODE_ENV|CLAUDE_CONFIG_DIR|CLAUDE_CODE_EXECUTABLE|CODEX_HOME|CODEX_PATH|INITIAL_AGENT_MODE|HERMES_HOME|OPENCODE_CONFIG_CONTENT|OPENCODE_DISABLE_PROJECT_CONFIG|OPENCODE_DISABLE_CLAUDE_CODE|OPENCODE_DISABLE_EXTERNAL_SKILLS|OPENCODE_DISABLE_AUTOUPDATE|KUBECONFIG|PLAYWRIGHT_BROWSERS_PATH|MT_PUBLISH_SOCKET|MANYTHREADS_RUN_TOKEN|MANYTHREADS_LLM_URL|MANYTHREADS_LLM_MODEL)$/;
 /** What only the repository sync is given (it runs the pod's `repo-sync.sh`, which reads these). */
 export const SYNC_ENV = /^(PATH|LANG|LC_[A-Z_]+|REPO_SYNC_LIST|REPO_SYNC_FALLBACK|REPO_SYNC_WORK|REPO_SYNC_SCRATCH|REPO_SYNC_INTERVAL)$/;
 /** The names the helper sets itself, whatever the header says. */

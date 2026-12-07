@@ -5,7 +5,7 @@ import { BotServerId, WorkspaceId } from '../ids.ts';
 // An enrolled server (PLAN Phase 26, P26-12/13, docs/plans/agents-anywhere.md §5): a machine outside the cluster where the installer put the agent bridge. Every enum
 // matches a CHECK of the bot-runners migration 0008_bot_servers.sql; the kernel's schema-enums test compares the two.
 
-/** A server's name: short, lower case, never changes. Each agent found on it becomes a runner called `<name>-claude`, `<name>-codex` or `<name>-hermes`, so the name leaves room for that. */
+/** A server's name: short, lower case, never changes. Each agent found on it becomes a runner called `<name>-claude`, `<name>-codex`, `<name>-hermes` or `<name>-opencode`, so the name leaves room for that. */
 export const BotServerName = z.string().regex(/^[a-z0-9][a-z0-9-]{0,30}$/, 'lowercase letters, digits and "-", at most 31 characters');
 export type BotServerName = z.infer<typeof BotServerName>;
 
@@ -14,7 +14,7 @@ export const BotServerStatus = z.enum(['waiting', 'connected', 'offline']);
 export type BotServerStatus = z.infer<typeof BotServerStatus>;
 
 /** The agents the bridge can find on a machine, in the words the bridge's config uses. */
-export const BotServerAgentName = z.enum(['claude-code', 'codex', 'hermes-acp']);
+export const BotServerAgentName = z.enum(['claude-code', 'codex', 'hermes-acp', 'opencode']);
 export type BotServerAgentName = z.infer<typeof BotServerAgentName>;
 
 export const BotServerAgent = z.object({ agent: BotServerAgentName, version: z.string().max(80).nullable() });

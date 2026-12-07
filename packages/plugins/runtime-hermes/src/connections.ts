@@ -120,7 +120,7 @@ async function targetOfRunner(ctx: PluginContext, teamId: string, runner: string
   }
   if (target.kind === 'server_agent') {
     // One agent on an enrolled server: the run goes through the server's open connection (`target.fetch`). The bridge's profile is `<agent>--<team>--<bot>`, made from a template there,
-    // so the team's slug is put into the rule here. Claude Code and Codex are counted and paused on a plan limit like a pod runner; Hermes has no plan of its own.
+    // so the team's slug is put into the rule here. Claude Code and Codex are counted and paused on a plan limit like a pod runner; Hermes and OpenCode have no plan of ours.
     if (!target.fetch) return cannot('whose server is not connected.');
     const slug = (await ctx.db.system(async (tx) => (await tx.query<{ slug: string }>('SELECT slug FROM app.teams WHERE id = $1::uuid', [teamId])).rows[0]))?.slug;
     if (!slug) return cannot('but the bot\'s team could not be found.');
@@ -134,7 +134,7 @@ async function targetOfRunner(ctx: PluginContext, teamId: string, runner: string
       runner,
       fetch: target.fetch,
       ...(target.fullAccess !== undefined ? { fullAccess: target.fullAccess } : {}),
-      ...(target.agent === 'hermes-acp' ? {} : { claudeRunner: runner }),
+      ...(target.agent === 'hermes-acp' || target.agent === 'opencode' ? {} : { claudeRunner: runner }),
     };
   }
   if (target.kind === 'hermes_pod') {

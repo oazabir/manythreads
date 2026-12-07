@@ -253,6 +253,25 @@ describe('a runner of an enrolled server (P26-15)', () => {
   });
 });
 
+describe('an OpenCode runner of an enrolled server', () => {
+  const tunnel = { reachable: () => true, fetchFor: () => fetch } as never;
+
+  it('resolves to an OpenCode target with its own profile rule and no full-access switch (its tools are held to the bot\'s grants by the bridge, not by the site)', async () => {
+    const serverId = (
+      await sys((tx) => tx.query<{ id: string }>("INSERT INTO app.bot_servers (workspace_id, name, label, key_hash, status) VALUES ($1, 'oc-res', 'Box', $2, 'connected') RETURNING id", [omar.workspaceId, 'c'.repeat(64)]))
+    ).rows[0]!.id;
+    await insertRunner('oc-res-opencode', { kind: 'server_agent', agent: 'opencode', teams: [TEAM_IDS.Engineering], serverId });
+    await sys((tx) => tx.query("UPDATE app.bot_runners SET profile_rule = 'opencode--{team}--{bot}' WHERE name = 'oc-res-opencode'"));
+    const r = await resolveRunner(ctx, { teamId: TEAM_IDS.Engineering, runner: 'oc-res-opencode' }, tunnel);
+    if (!r.ok) throw new Error(r.message);
+    expect(r.target).toMatchObject({ kind: 'server_agent', agent: 'opencode', profileRule: 'opencode--{team}--{bot}' });
+    expect(r.target.fullAccess).toBeUndefined();
+    // a server that is not connected cannot serve it
+    const gone = await resolveRunner(ctx, { teamId: TEAM_IDS.Engineering, runner: 'oc-res-opencode' }, { reachable: () => false, fetchFor: () => fetch } as never);
+    expect(gone).toMatchObject({ ok: false, reason: 'not_ready' });
+  });
+});
+
 describe('a server runner where each team signs in (P35-10b)', () => {
   const HASH = 'b'.repeat(64);
   const tunnel = { reachable: () => true, fetchFor: () => fetch } as never;

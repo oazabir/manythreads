@@ -5,10 +5,13 @@ import { BotServerName, type BotServer, type BotServerAgentName } from '@manythr
  * on their own. Every sentence an admin reads about a server is chosen here. A code is shown once and never kept; a key is never here at all.
  */
 
-export const AGENT_TITLE: Readonly<Record<BotServerAgentName, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', 'hermes-acp': 'Hermes' };
+export const AGENT_TITLE: Readonly<Record<BotServerAgentName, string>> = { 'claude-code': 'Claude Code', codex: 'Codex', 'hermes-acp': 'Hermes', opencode: 'OpenCode' };
 
-/** Which agents of a server have a sign-in of their own on this page. Hermes uses the workspace's model gateway and has none. */
-export const hasOwnSignin = (agent: BotServerAgentName): boolean => agent !== 'hermes-acp';
+/** Which agents of a server have a sign-in of their own on this page. Hermes uses the workspace's model gateway and has none; OpenCode keeps its own login and provider keys on the machine. */
+export const hasOwnSignin = (agent: BotServerAgentName): boolean => agent === 'claude-code' || agent === 'codex';
+
+/** What stands in place of the Sign-in button for an agent without one. */
+export const noSigninWords = (agent: BotServerAgentName): string => (agent === 'opencode' ? 'its login and keys stay on the machine' : 'no sign-in needed');
 
 /**
  * What the commands need to know about a site that made its own certificate (tls.mode=selfsigned): `sha256` is the hash of the whole certificate (`--ca-sha256`, which the

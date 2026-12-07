@@ -368,7 +368,7 @@ export function registerRoutes(ctx: PluginContext, tunnel?: TunnelRegistry): voi
         // Reachable and healthy is not the same as ready: a sign-in the agent still waits for keeps the runner's own state.
         status = effectiveStatus(current);
         if (ok && status === 'not_set_up') {
-          status = current.agent === 'hermes-acp' ? 'ready' : 'waiting_for_sign_in';
+          status = current.agent === 'hermes-acp' || current.agent === 'opencode' ? 'ready' : 'waiting_for_sign_in';
           await tx.query('UPDATE app.bot_runners SET status = $2, status_detail = NULL, last_checked_at = now(), updated_at = now() WHERE id = $1::uuid', [id, status]);
         }
       } else {

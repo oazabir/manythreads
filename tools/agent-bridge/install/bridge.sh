@@ -32,13 +32,16 @@
 #                       that file and run --update to allow it again; a plain --uninstall keeps it. (--allow-full-access, the old opt-in, is accepted and ignored.)
 #   --hermes-bin PATH   the Hermes program to use, when it is not on root's PATH or in /usr/local/bin, /usr/bin or /opt/*/bin. This script never installs Hermes: install it
 #                       system-wide first (for example under /opt/hermes). It is used only if the team users can run it (not under /root or /home, which the service cannot see)
+#   --opencode-bin PATH  the OpenCode program to use, when it is not on root's PATH or in /usr/local/bin, /usr/bin or /opt/*/bin. This script never installs OpenCode (npm install -g
+#                       opencode-ai@1.19.6 is the version measured); it only finds it, as it does Hermes, and the same rule applies: the team users must be able to run it. Its own login
+#                       and provider keys stay on the machine (the platform signs nothing in for it); a server's `opencode` template may name them in `env` or `passEnv`
 #   --codex-model NAME  the model every Codex run on this machine uses (default gpt-6.2-sol, owner 2026-11-20, P35-11); an empty NAME leaves it to Codex's own default
 #   --codex-effort LEVEL  the reasoning effort of every Codex run: low (the default, "light"), medium, high, xhigh or max; it wins over a bot's own effort; empty leaves it to the bot.
 #                       Like the other options, give them again on every --update (the config is written from this run's options)
 #   --run-memory SIZE   the most memory one run may use (default 4G, the most a run pod may have; it can only be lowered, to 256M at the least). With systemd 253 or later each run
 #                       is started in a scope of its own (mtruns.slice) with that limit: a command that needs more is stopped by the kernel and the run goes on (P31-04)
 #   --runs-memory SIZE  the most memory all runs together may use (the slice mtruns.slice; default 40 % of this machine's memory, can only be lowered). SIZE: 3G, 2048M or bytes
-#   --no-hermes --no-claude --no-codex --no-browser --no-publisher   leave one out (without the publisher no bot on this machine can publish)
+#   --no-hermes --no-opencode --no-claude --no-codex --no-browser --no-publisher   leave one out (without the publisher no bot on this machine can publish)
 #
 # The hash of this script is shown on the Runners page. It is checked against the same site, so it guards against a broken download, not against a site that was taken over.
 
@@ -56,7 +59,7 @@ main() {
   local HELPER_DIR="$PREFIX/helper" HELPER="$PREFIX/helper/mt-team-helper" SUDOERS=/etc/sudoers.d/manythreads-bridge AGENTS_GROUP=mt-agents TEAM_TABLE="$ETC/team-agents.json"
   local PUB_USER=manythreads-publisher PUB_UNIT=manythreads-publisher.service PUB_UNIT_FILE=/etc/systemd/system/manythreads-publisher.service PUB_SOCKET=/run/manythreads-publisher/publisher.sock PUBLISH_GROUP=mt-publish
 
-  local mode='' code='' code_file='' allow_full=1 no_full=0 old_full_flag=0 hermes_arg='' want_hermes=1 want_claude=1 want_codex=1 want_browser=1 want_publisher=1 purge=0 insecure=0 ca_sha='' codex_model='gpt-6.2-sol' codex_effort='low' run_memory='' runs_memory=''
+  local mode='' code='' code_file='' allow_full=1 no_full=0 old_full_flag=0 hermes_arg='' want_hermes=1 opencode_arg='' want_opencode=1 want_claude=1 want_codex=1 want_browser=1 want_publisher=1 purge=0 insecure=0 ca_sha='' codex_model='gpt-6.2-sol' codex_effort='low' run_memory='' runs_memory=''
   while [ $# -gt 0 ]; do
     case "$1" in
       --enrol) mode=enrol; shift; [ $# -gt 0 ] || die "--enrol needs a code, or - to type it"; code="$1" ;;
@@ -67,11 +70,13 @@ main() {
       --no-full-access) no_full=1 ;;
       --allow-full-access) old_full_flag=1 ;;
       --hermes-bin) shift; [ $# -gt 0 ] || die "--hermes-bin needs the path of the hermes program"; hermes_arg="$1" ;;
+      --opencode-bin) shift; [ $# -gt 0 ] || die "--opencode-bin needs the path of the opencode program"; opencode_arg="$1" ;;
       --codex-model) shift; [ $# -gt 0 ] || die "--codex-model needs a model name (or '' for Codex's own default)"; codex_model="$1" ;;
       --codex-effort) shift; [ $# -gt 0 ] || die "--codex-effort needs low, medium, high, xhigh or max (or '' to leave it to the bot)"; codex_effort="$1" ;;
       --run-memory) shift; [ $# -gt 0 ] || die "--run-memory needs a size (for example 3G)"; run_memory="$1" ;;
       --runs-memory) shift; [ $# -gt 0 ] || die "--runs-memory needs a size (for example 6G)"; runs_memory="$1" ;;
       --no-hermes) want_hermes=0 ;;
+      --no-opencode) want_opencode=0 ;;
       --no-claude) want_claude=0 ;;
       --no-codex) want_codex=0 ;;
       --no-browser) want_browser=0 ;;
@@ -273,8 +278,21 @@ main() {
   say "$hermes_line"
   [ ! -d "$DATA/hermes-install" ] || say "note: $DATA/hermes-install is a Hermes an older version of this script installed; it is not used any more (delete it, and install Hermes system-wide)"
 
+  # ---- OpenCode: found on this machine, never installed here (same rule as Hermes) ---------------------------------------------------------------------------
+  local opencode_bin='' opencode_line='' opencode_warn=''
+  if [ "$want_opencode" -eq 1 ]; then
+    find_opencode "$opencode_arg" "$TEAM_TABLE" "$AGENTS_GROUP" "$node"
+    opencode_bin="$OPENCODE_FOUND_BIN"
+    opencode_line="$OPENCODE_FOUND_LINE"
+    opencode_warn="$OPENCODE_FOUND_WARN"
+  else
+    opencode_line="OpenCode: left out (--no-opencode)"
+  fi
+  [ -z "$opencode_warn" ] || warn "$opencode_warn"
+  say "$opencode_line"
+
   local agents_line
-  agents_line="Claude Code ($([ "$want_claude" -eq 1 ] && echo 'installed by this script' || echo 'left out')), Codex ($([ "$want_codex" -eq 1 ] && echo 'installed by this script' || echo 'left out')), $hermes_line"
+  agents_line="Claude Code ($([ "$want_claude" -eq 1 ] && echo 'installed by this script' || echo 'left out')), Codex ($([ "$want_codex" -eq 1 ] && echo 'installed by this script' || echo 'left out')), $hermes_line, $opencode_line"
 
   # ---- the helper for the per-team users and the rule that lets the bridge's user run it -----------------------------------------------------------------------
   # root's copy of the helper, from the bundle whose hash was checked above, in a folder only root can change; it is run by sudo as root, so the Node that runs it must be root's too
@@ -316,9 +334,9 @@ EOF
     rm -f "$RUNS_SLICE_FILE"
     say "memory: no scope per run here (it needs systemd-run and systemd 253 or later); a command that runs out of memory is still the first the kernel stops"
   fi
-  # the table of programs the helper may start: it names a kind (claude, codex, hermes), never a program, so the table is the only place a path is. Codex's own program (`cli`) is
+  # the table of programs the helper may start: it names a kind (claude, codex, hermes, opencode), never a program, so the table is the only place a path is. Codex's own program (`cli`) is
   # there for a team's own sign-in with an API key and its sign-out (P35-10b); Claude's sign-in program is its adapter's own (`--cli auth login`)
-  CFG_DATA="$DATA" CFG_CLAUDE_ACP="$([ "$want_claude" -eq 1 ] && printf %s "$claude_acp")" CFG_CODEX_ACP="$([ "$want_codex" -eq 1 ] && printf %s "$codex_acp")" CFG_CODEX_CLI="$([ "$want_codex" -eq 1 ] && printf %s "$codex_bin")" CFG_HERMES_BIN="$hermes_bin" \
+  CFG_DATA="$DATA" CFG_CLAUDE_ACP="$([ "$want_claude" -eq 1 ] && printf %s "$claude_acp")" CFG_CODEX_ACP="$([ "$want_codex" -eq 1 ] && printf %s "$codex_acp")" CFG_CODEX_CLI="$([ "$want_codex" -eq 1 ] && printf %s "$codex_bin")" CFG_HERMES_BIN="$hermes_bin" CFG_OPENCODE_BIN="$opencode_bin" \
     CFG_SCOPE_RUN="$scope_run" CFG_SCOPE_BYTES="$run_mem_bytes" CFG_SCOPE_UNIT="$UNIT" \
     CFG_SYNC="$PREFIX/current/tools/repo-sync.sh" CFG_BRIDGE_USER="$SVC_USER" CFG_PUBLISHER="$([ "$want_publisher" -eq 1 ] && printf %s "$PUB_USER")" CFG_PUBLISH_GROUP="$PUBLISH_GROUP" \
     "$node" -e '
@@ -327,6 +345,7 @@ EOF
       if (e.CFG_CLAUDE_ACP) agents.claude = { command: e.CFG_CLAUDE_ACP };
       if (e.CFG_CODEX_ACP) agents.codex = { command: e.CFG_CODEX_ACP, ...(e.CFG_CODEX_CLI ? { cli: e.CFG_CODEX_CLI } : {}) };
       if (e.CFG_HERMES_BIN) agents.hermes = { command: e.CFG_HERMES_BIN, args: ["acp"] };
+      if (e.CFG_OPENCODE_BIN) agents.opencode = { command: e.CFG_OPENCODE_BIN, args: ["acp"] };
       const runScope = e.CFG_SCOPE_RUN ? { runScope: { systemdRun: e.CFG_SCOPE_RUN, memoryMaxBytes: Number(e.CFG_SCOPE_BYTES), bindsTo: e.CFG_SCOPE_UNIT } } : {};
       const table = { dataRoot: e.CFG_DATA, agents, syncScript: e.CFG_SYNC, bridgeUser: e.CFG_BRIDGE_USER, ...(e.CFG_PUBLISHER ? { publisherGroup: e.CFG_PUBLISHER, publishClientsGroup: e.CFG_PUBLISH_GROUP } : {}), ...runScope };
       process.stdout.write(JSON.stringify(table, null, 2) + "\n");
@@ -370,7 +389,7 @@ EOF
   [ "$want_browser" -eq 1 ] && playwright_env="$browsers"
   local pub_socket=''
   [ "$want_publisher" -eq 1 ] && pub_socket="$PUB_SOCKET"
-  CFG_HELPER="$HELPER" CFG_TOOLS="$PREFIX/current/tools" CFG_PUB_SOCKET="$pub_socket" CFG_DATA="$DATA" CFG_CLAUDE_ACP="$claude_acp" CFG_CODEX_ACP="$codex_acp" CFG_CLAUDE_BIN="$claude_bin" CFG_CODEX_BIN="$codex_bin" CFG_HERMES_BIN="$hermes_bin" \
+  CFG_HELPER="$HELPER" CFG_TOOLS="$PREFIX/current/tools" CFG_PUB_SOCKET="$pub_socket" CFG_DATA="$DATA" CFG_CLAUDE_ACP="$claude_acp" CFG_CODEX_ACP="$codex_acp" CFG_CLAUDE_BIN="$claude_bin" CFG_CODEX_BIN="$codex_bin" CFG_HERMES_BIN="$hermes_bin" CFG_OPENCODE_BIN="$opencode_bin" \
     CFG_WANT_CLAUDE="$want_claude" CFG_WANT_CODEX="$want_codex" CFG_FULL="$allow_full" CFG_BROWSERS="$playwright_env" CFG_CODEX_MODEL="$codex_model" CFG_CODEX_EFFORT="$codex_effort" \
     "$node" -e '
       const e = process.env;
@@ -389,8 +408,12 @@ EOF
       if (e.CFG_HERMES_BIN) {
         agents.hermes = { hermesHome: root + "/hermes", acp: { command: e.CFG_HERMES_BIN, args: ["acp"] }, ...shared };
       }
-      if (Object.keys(profiles).length === 0 && !agents.hermes) { console.error("no agent is left to run"); process.exit(2); }
-      if (Object.keys(profiles).length === 0) profiles["hermes-placeholder"] = { agent: "hermes-acp", driver: "acp", workdir: root + "/signin", acp: { command: e.CFG_HERMES_BIN, args: ["acp"] } };
+      if (e.CFG_OPENCODE_BIN) {
+        agents.opencode = { acp: { command: e.CFG_OPENCODE_BIN, args: ["acp"] }, ...shared };
+      }
+      if (Object.keys(profiles).length === 0 && !agents.hermes && !agents.opencode) { console.error("no agent is left to run"); process.exit(2); }
+      if (Object.keys(profiles).length === 0 && agents.hermes) profiles["hermes-placeholder"] = { agent: "hermes-acp", driver: "acp", workdir: root + "/signin", acp: { command: e.CFG_HERMES_BIN, args: ["acp"] } };
+      if (Object.keys(profiles).length === 0) profiles["opencode-placeholder"] = { agent: "opencode", driver: "acp", workdir: root + "/signin", acp: { command: e.CFG_OPENCODE_BIN, args: ["acp"] } };
       const config = { profiles, bin: { claude: e.CFG_CLAUDE_BIN || "claude", codex: e.CFG_CODEX_BIN || "codex" }, maxConcurrentRuns: 4, mcpTokenInFile: true, server: { root, agents, toolsDir: e.CFG_TOOLS, teamUsers: { helper: e.CFG_HELPER }, ...(e.CFG_PUB_SOCKET ? { publisherSocket: e.CFG_PUB_SOCKET } : {}) } };
       process.stdout.write(JSON.stringify(config, null, 2) + "\n");
     ' >"$ETC/config.json.new" || die "could not write the config"
@@ -525,6 +548,7 @@ EOF
       say "connected. Sign each agent in from the Runners page: $SITE/ (Settings, Runners)"
       say "agents on this server: $agents_line"
       [ -z "$hermes_warn" ] || warn "$hermes_warn"
+      [ -z "$opencode_warn" ] || warn "$opencode_warn"
       return 0
     fi
     sleep 2
@@ -669,7 +693,7 @@ host_has() {
   return 1
 }
 
-# The Claude Code and Codex that the machine has are only reported: the bridge runs its own pinned copies. (Hermes is reported by find_hermes.)
+# The Claude Code and Codex that the machine has are only reported: the bridge runs its own pinned copies. (Hermes is reported by find_hermes, OpenCode by find_opencode.)
 report_host_agents() {
   local who="${1:-}" p found=''
   for p in claude codex; do
@@ -754,6 +778,53 @@ find_hermes() {
     HERMES_FOUND_LINE="Hermes: not found at $arg, so the server is set up without it ($fix)"
   else
     HERMES_FOUND_LINE="Hermes: not found, so the server is set up without it (this script does not install Hermes; $fix, then run this command again with --update)"
+  fi
+  return 0
+}
+
+# Looks for OpenCode and sets OPENCODE_FOUND_BIN (the path to use, or empty), OPENCODE_FOUND_LINE (the report line) and OPENCODE_FOUND_WARN (one plain sentence when OpenCode was found
+# but cannot be used). The same search and the same check as Hermes (`hermes_usable` only runs `--version` as the team users' kind of user in a throwaway home, so it serves any program).
+# Never installs it: the version measured is opencode-ai 1.19.6 (docs/spikes/harnesses-measured.md). Order: --opencode-bin; else root's PATH, /usr/local/bin, /usr/bin, /opt/*/bin, and the
+# program an earlier run recorded in the table; a copy in a home folder is looked for only to say it cannot be used.
+find_opencode() {
+  local arg="$1" table="$2" group="$3" node="$4" c cand seen='' first_bad='' reason ver prev='' fix
+  OPENCODE_FOUND_BIN='' OPENCODE_FOUND_LINE='' OPENCODE_FOUND_WARN=''
+  fix="install OpenCode system-wide (npm install -g opencode-ai@1.19.6), or pass --opencode-bin <path>"
+  local -a cands=()
+  if [ -n "$arg" ]; then
+    case "$arg" in /*) ;; *) die "--opencode-bin needs an absolute path (starting with /)" ;; esac
+    cands=("$arg")
+  else
+    c="$(command -v opencode 2>/dev/null || true)"
+    [ -z "$c" ] || cands+=("$c")
+    cands+=(/usr/local/bin/opencode /usr/bin/opencode)
+    for c in /opt/*/bin/opencode; do cands+=("$c"); done
+    if [ -s "$table" ]; then
+      prev="$("$node" -e 'try { const a = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).agents || {}; if (a.opencode && typeof a.opencode.command === "string") process.stdout.write(a.opencode.command); } catch (e) {}' "$table" 2>/dev/null || true)"
+      [ -z "$prev" ] || cands+=("$prev")
+    fi
+    cands+=(/root/.local/bin/opencode /root/.opencode/bin/opencode)
+  fi
+  for cand in "${cands[@]}"; do
+    case "$cand" in *[[:space:]]*|*..*) continue ;; esac
+    case " $seen " in *" $cand "*) continue ;; esac
+    seen="$seen $cand"
+    [ -e "$cand" ] || continue
+    if reason="$(hermes_usable "$cand" "$group")"; then
+      ver="$reason"
+      OPENCODE_FOUND_BIN="$cand"
+      OPENCODE_FOUND_LINE="OpenCode: found at $cand${ver:+ ($ver)}; its runner appears on the Runners page"
+      return 0
+    fi
+    [ -n "$first_bad" ] || first_bad="$cand ($reason)"
+  done
+  if [ -n "$first_bad" ]; then
+    OPENCODE_FOUND_LINE="OpenCode: found but not usable, so the server is set up without it"
+    OPENCODE_FOUND_WARN="OpenCode was found at ${first_bad%% (*} but the team users cannot use it (${first_bad#* (}: $fix; the server is set up without OpenCode and the rest goes on."
+  elif [ -n "$arg" ]; then
+    OPENCODE_FOUND_LINE="OpenCode: not found at $arg, so the server is set up without it ($fix)"
+  else
+    OPENCODE_FOUND_LINE="OpenCode: not found, so the server is set up without it (this script does not install OpenCode; $fix, then run this command again with --update)"
   fi
   return 0
 }

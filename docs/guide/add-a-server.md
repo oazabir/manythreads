@@ -1,6 +1,6 @@
 # Add a server
 
-A **server** is a machine of your own (a build box, a workstation, a cloud machine) where Claude Code, Codex or Hermes can do the work of your bots. You paste one
+A **server** is a machine of your own (a build box, a workstation, a cloud machine) where Claude Code, Codex, Hermes or OpenCode can do the work of your bots. You paste one
 command on it. The machine connects **out** to manythreads, so you open no port and give no address. This page is for the workspace admin.
 
 ## Before you start
@@ -11,7 +11,8 @@ command on it. The machine connects **out** to manythreads, so you open no port 
   - **Hermes**: install it **system-wide before you run the command**, for example under `/opt/hermes`, so that the program (for example `/usr/local/bin/hermes`, or `/opt/hermes/bin/hermes`) can be run by every user of the machine. `hermes --version` must work for a user such as `nobody`.
     The installer looks for `hermes` on root's `PATH`, in `/usr/local/bin`, `/usr/bin` and `/opt/*/bin`. Put it somewhere else and add `--hermes-bin /path/to/hermes` to the command.
     A Hermes inside someone's home folder (`/root/.local/bin`, `/home/<you>/.local/bin`) is found but **cannot be used**: the bridge's service and the team users cannot see a home folder. The installer says so in one sentence and sets the server up without Hermes. Hermes needs no sign-in and no model key: it uses this site's model gateway, and each team gets a Hermes home of its own inside its own folder, never your `~/.hermes`.
-  - Installed Hermes later? Run the same command again with `--update`: it looks again and adds the Hermes runner.
+  - **OpenCode**: install it **system-wide before you run the command** (for example `npm install -g opencode-ai@1.19.6`, the version checked), so that `opencode --version` works for a user such as `nobody`. The installer looks for it where it looks for Hermes (`--opencode-bin /path/to/opencode` names another place; `--no-opencode` leaves it out) and never installs it. OpenCode needs no sign-in from this site: its own login and model keys stay on the machine, and its runner is ready as soon as the server is connected. On a server where each team runs as its own user, the login or key has to be in the team's own home (see `docs/agent-bridge.md`, step 7); that part is not finished.
+  - Installed Hermes or OpenCode later? Run the same command again with `--update`: it looks again and adds the runner.
 - A login for each paid agent (see `runner-signin-files.md` for which login to use). You sign in from this site later, so nothing is typed on the machine.
 
 ## Steps
@@ -23,7 +24,7 @@ command on it. The machine connects **out** to manythreads, so you open no port 
    - To read the script first, use "The careful way": download it, read it, check the hash, run it.
 4. The dialog says "Waiting for <name> to connect…" and then lists the machine and the agents it found. The installer's own output ends with a line for each agent, and Hermes is either `found at <path>`, `not found` or `found but not usable`; this page shows a Hermes that is not usable as not found, so read the installer's sentence.
 5. Press **Sign-in** next to each agent and follow the steps. The agent signs in to a folder of its own on the server; your own account on that machine is not touched.
-6. The agents are now runners named `<name>-claude`, `<name>-codex` and `<name>-hermes` on the Runners page. Share them with teams and place bots on them like any runner.
+6. The agents are now runners named `<name>-claude`, `<name>-codex`, `<name>-hermes` and `<name>-opencode` on the Runners page. Share them with teams and place bots on them like any runner.
 
 ## What the installer changes on the machine
 

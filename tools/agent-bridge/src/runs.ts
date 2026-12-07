@@ -108,7 +108,7 @@ export const teamNotSignedInHere = (team: string, agent: 'claude' | 'codex'): st
   `Team ${team} has not signed in to ${agent === 'codex' ? 'Codex' : 'Claude Code'} on this server yet. An admin can sign it in on the Runners page.`;
 
 /** What the helper starts for a server-mode agent key. */
-const AGENT_KIND = { claude: 'claude', codex: 'codex', hermes: 'hermes' } as const;
+const AGENT_KIND = { claude: 'claude', codex: 'codex', hermes: 'hermes', opencode: 'opencode' } as const;
 
 const drivers: Record<string, Driver> = { 'claude-code': claudeCodeDriver, codex: codexDriver, acp: acpDriver };
 

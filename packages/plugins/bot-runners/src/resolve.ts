@@ -117,7 +117,7 @@ export async function resolveRunner(ctx: PluginContext, query: { teamId: string;
       const server = runner.server_id === null ? undefined : (await tx.query<{ name: string; key_hash: string | null }>('SELECT name, key_hash FROM app.bot_servers WHERE id = $1::uuid', [runner.server_id])).rows[0];
       if (!server || runner.server_id === null || tunnel === undefined || server.key_hash === null) return refuse('not_set_up', `This bot runs on ${runner.label}, whose server is not set up yet.`);
       if (!tunnel.reachable(runner.server_id)) return refuse('not_ready', `This bot runs on ${runner.label}, whose server is not connected. Check that the machine is on and the bridge is running.`);
-      const agent = runner.agent === 'claude-code' || runner.agent === 'codex' || runner.agent === 'hermes-acp' ? runner.agent : null;
+      const agent = runner.agent === 'claude-code' || runner.agent === 'codex' || runner.agent === 'hermes-acp' || runner.agent === 'opencode' ? runner.agent : null;
       if (agent === null) return refuse('not_set_up', `This bot runs on ${runner.label}, which has no agent set.`);
       const target: RunnerTarget = {
         ...base,
@@ -128,7 +128,7 @@ export async function resolveRunner(ctx: PluginContext, query: { teamId: string;
         guard: false,
         profileRule: runner.profile_rule ?? serverProfileRule(agent),
         fetch: tunnel.fetchFor(runner.server_id, server.name),
-        // the site's half of full access, for the two agents that have it (P35-01); Hermes has no command questions of its own to bypass
+        // the site's half of full access, for the two agents that have it (P35-01); Hermes and OpenCode have no command questions of their own to bypass
         ...(agent === 'codex' || agent === 'claude-code' ? { fullAccess: runner.full_access } : {}),
       };
       return { ok: true, target };

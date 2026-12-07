@@ -20,6 +20,7 @@ import {
   carefulSteps,
   codeWords,
   hasOwnSignin,
+  noSigninWords,
   hostLine,
   installCommand,
   removeWords,
@@ -95,7 +96,7 @@ export function ServersSection({ onRunnersChanged }: { onRunnersChanged?: () => 
       </h2>
       <div className="block-body">
         <p className="lede">
-          A server is a machine of your own where Claude Code, Codex or Hermes run for your teams. You paste one command on it; it connects out to this site, so it needs no open port.
+          A server is a machine of your own where Claude Code, Codex, Hermes or OpenCode run for your teams. You paste one command on it; it connects out to this site, so it needs no open port.
           Each agent it has becomes a runner above.
         </p>
         <p>
@@ -211,7 +212,7 @@ function ServerRow({ server: s, onCode, onRotate, onRemove, onSignin }: { server
                 {hasOwnSignin(a.agent) ? (
                   <button type="button" className="btn sm" onClick={() => onSignin(a.agent)} disabled={s.status !== 'connected'} aria-label={`Sign-in for ${AGENT_TITLE[a.agent]} on ${s.label}`} data-testid="server-agent-signin">Sign-in</button>
                 ) : (
-                  <span className="faint">no sign-in needed</span>
+                  <span className="faint">{noSigninWords(a.agent)}</span>
                 )}
               </li>
             ))}

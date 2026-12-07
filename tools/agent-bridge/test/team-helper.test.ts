@@ -34,12 +34,12 @@ import {
 describe('the helper\'s arguments (after the sudoers rule matched its words)', () => {
   it('takes exactly ensure-user <team> and run <team> <kind>', () => {
     expect(parseArgv(['ensure-user', 'eng'])).toEqual({ ok: true, command: 'ensure-user', team: 'eng' });
-    for (const kind of ['claude', 'codex', 'hermes', 'sync', 'clean-kube', 'clean-codex']) expect(parseArgv(['run', 'eng', kind])).toEqual({ ok: true, command: 'run', team: 'eng', kind });
+    for (const kind of ['claude', 'codex', 'hermes', 'opencode', 'sync', 'clean-kube', 'clean-codex']) expect(parseArgv(['run', 'eng', kind])).toEqual({ ok: true, command: 'run', team: 'eng', kind });
   });
   it('names every kind when it refuses one (clean-codex and the sign-in kinds of P35-10b among them)', () => {
     expect(parseArgv(['run', 'eng', 'bash'])).toEqual({
       ok: false,
-      error: 'the kinds are claude, codex, hermes, sync, clean-kube, clean-codex, claude-login, claude-logout, codex-key, codex-logout, clean-signin and signin-facts, and nothing follows them',
+      error: 'the kinds are claude, codex, hermes, opencode, sync, clean-kube, clean-codex, claude-login, claude-logout, codex-key, codex-logout, clean-signin and signin-facts, and nothing follows them',
     });
     expect(parseArgv(['run', 'eng', 'clean-signin'])).toMatchObject({ ok: true, kind: 'clean-signin' });
     expect(parseArgv(['run', 'eng', 'claude-login', 'extra'])).toMatchObject({ ok: false });
@@ -73,11 +73,12 @@ describe('the helper\'s arguments (after the sudoers rule matched its words)', (
 });
 
 describe('the table the installer writes', () => {
-  const good = { dataRoot: '/var/lib/manythreads-bridge', agents: { claude: { command: '/opt/acp/claude-agent-acp' }, hermes: { command: '/opt/h/hermes', args: ['acp'] } }, syncScript: '/opt/manythreads-bridge/current/tools/repo-sync.sh', publisherGroup: 'manythreads-publisher' };
+  const good = { dataRoot: '/var/lib/manythreads-bridge', agents: { claude: { command: '/opt/acp/claude-agent-acp' }, hermes: { command: '/opt/h/hermes', args: ['acp'] }, opencode: { command: '/opt/o/opencode', args: ['acp'] } }, syncScript: '/opt/manythreads-bridge/current/tools/repo-sync.sh', publisherGroup: 'manythreads-publisher' };
   it('parses, with no arguments by default', () => {
     const cfg = parseHelperConfig(JSON.stringify(good));
     expect(cfg.agents.claude).toEqual({ command: '/opt/acp/claude-agent-acp', args: [] });
     expect(cfg.agents.hermes).toEqual({ command: '/opt/h/hermes', args: ['acp'] });
+    expect(cfg.agents.opencode).toEqual({ command: '/opt/o/opencode', args: ['acp'] });
     expect(cfg.publisherGroup).toBe('manythreads-publisher');
     expect(cfg.bridgeUser).toBeUndefined();
   });
@@ -105,10 +106,11 @@ describe('the table the installer writes', () => {
 });
 
 describe('the program a kind starts: from the table, never from the bridge', () => {
-  const cfg = parseHelperConfig(JSON.stringify({ dataRoot: '/d', agents: { claude: { command: '/a/claude-agent-acp' }, hermes: { command: '/a/hermes', args: ['acp'] } }, syncScript: '/t/repo-sync.sh' }));
+  const cfg = parseHelperConfig(JSON.stringify({ dataRoot: '/d', agents: { claude: { command: '/a/claude-agent-acp' }, hermes: { command: '/a/hermes', args: ['acp'] }, opencode: { command: '/a/opencode', args: ['acp'] } }, syncScript: '/t/repo-sync.sh' }));
   it('adapters come from the table with their own arguments', () => {
     expect(programFor(cfg, 'claude')).toEqual({ argv: ['/a/claude-agent-acp'], umask: '0007' });
     expect(programFor(cfg, 'hermes')).toEqual({ argv: ['/a/hermes', 'acp'], umask: '0007' });
+    expect(programFor(cfg, 'opencode')).toEqual({ argv: ['/a/opencode', 'acp'], umask: '0007' });
   });
   it('the sync is the pod\'s script under sh, with the stricter umask; clean-kube starts nothing', () => {
     expect(programFor(cfg, 'sync')).toEqual({ argv: ['/bin/sh', '/t/repo-sync.sh'], umask: '0027' });
