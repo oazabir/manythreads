@@ -117,8 +117,44 @@
   -webkit-line-clamp: 2;
 }
 
+/* an unread thread stands out (owner, 2026-12-07): a blue bar at the left edge, a bold first message, the sender and the time in the accent colour */
+.thc.unread::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--human);
+  content: "";
+}
+
+.thc.unread:not(.on) {
+  background: var(--human-wash);
+}
+
 .thc.unread .thc-text {
   color: var(--ink);
+  font-weight: 600;
+}
+
+.thc.unread .thc-who {
+  font-weight: 700;
+}
+
+.thc.unread .thc-time {
+  color: var(--human);
+  font-weight: 600;
+}
+
+.thg.unread {
+  border-color: var(--human);
+  background: var(--human-wash);
+}
+
+.thg.unread .thc-text {
+  font-weight: 600;
+}
+
+.thg.unread .thc-who {
+  font-weight: 700;
 }
 
 .thc-day {
