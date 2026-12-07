@@ -5,19 +5,21 @@ import type { ThreadInboxItem } from '@manythreads/shared';
  */
 
 /**
- * The place a thread lives, as the row's badge says it. A conversation with a bot names the bot (the thread's author or repliers of kind `agent`); "a bot" only
- * when the list does not name one.
+ * The place a thread lives, as the row's badge says it (owner, 2026-12-07): a channel is `#dev`; a chat with a bot or a direct message is `@Name`, the bot or the other
+ * person (the thread's authors that are not the reader). "Direct message" and "Conversation with a bot" only when the list does not name them.
  */
 export function channelLabel(
   channel: Pick<ThreadInboxItem['channel'], 'kind' | 'name'>,
-  who?: Pick<ThreadInboxItem, 'rootAuthor' | 'participants'>,
+  who?: Pick<ThreadInboxItem, 'rootAuthor' | 'participants'> & Partial<Pick<ThreadInboxItem, 'mine' | 'rootAuthorId'>>,
 ): string {
-  if (channel.kind === 'dm') return 'Direct message';
-  if (channel.kind === 'bot_conversation') {
-    const bot = [who?.rootAuthor, ...(who?.participants ?? [])].find((a) => a?.kind === 'bot')?.displayName.trim();
-    return bot ? `Conversation with ${bot}` : 'Conversation with a bot';
+  const authors = [who?.rootAuthor, ...(who?.participants ?? [])].filter((a): a is NonNullable<typeof a> => !!a);
+  const handle = (name: string | undefined): string | null => (name?.trim() ? `@${name.trim().replace(/^@/, '')}` : null);
+  if (channel.kind === 'dm') {
+    const other = who?.mine ? authors.find((a) => a.actorId !== who.rootAuthorId) : who?.rootAuthor;
+    return handle(other?.displayName) ?? 'Direct message';
   }
-  return channel.name.replace(/^#/, '');
+  if (channel.kind === 'bot_conversation') return handle(authors.find((a) => a.kind === 'bot')?.displayName) ?? 'Conversation with a bot';
+  return `#${channel.name.replace(/^#/, '')}`;
 }
 
 /** The line under the text: "3 new replies" when something is unread, else "98 replies". */

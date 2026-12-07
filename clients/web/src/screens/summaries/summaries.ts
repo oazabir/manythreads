@@ -115,8 +115,7 @@ const clip = (text: string, max: number): string => {
 
 /** A thread's place, as a person says it: "#dev", "Direct message". */
 const placeOf = (channel: Pick<ThreadInboxItem['channel'], 'kind' | 'name'>): string => {
-  const label = channelLabel(channel);
-  return channel.kind === 'dm' || channel.kind === 'bot_conversation' || label === '' ? label || 'Conversation' : `#${label}`;
+  return channel.kind !== 'dm' && channel.kind !== 'bot_conversation' && channel.name.replace(/^#/, '') === '' ? 'Conversation' : channelLabel(channel);
 };
 
 // ---- 1. needs your attention ----------------------------------------------------------------------------------------------------

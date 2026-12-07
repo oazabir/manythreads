@@ -2,15 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { channelLabel, followEntry, markerLabel, repliesLine, withHandles } from '../src/screens/threadCard';
 
 describe('the words of a Threads row', () => {
-  it('names the place: a channel without its hash, a direct message, a bot conversation', () => {
-    expect(channelLabel({ kind: 'channel', name: 'dev' })).toBe('dev');
-    expect(channelLabel({ kind: 'channel', name: '#dev' })).toBe('dev');
+  it('names the place: #channel, @bot for a bot conversation, @person for a direct message', () => {
+    expect(channelLabel({ kind: 'channel', name: 'dev' })).toBe('#dev');
+    expect(channelLabel({ kind: 'channel', name: '#dev' })).toBe('#dev');
     expect(channelLabel({ kind: 'dm', name: 'x' })).toBe('Direct message');
     expect(channelLabel({ kind: 'bot_conversation', name: 'x' })).toBe('Conversation with a bot');
     const person = { actorId: 'a1', displayName: 'Omar', kind: 'person' } as const;
     const brain = { actorId: 'a2', displayName: 'Brain', kind: 'bot' } as const;
-    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: person, participants: [person, brain] } as never)).toBe('Conversation with Brain');
-    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: brain, participants: [] } as never)).toBe('Conversation with Brain');
+    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: person, participants: [person, brain] } as never)).toBe('@Brain');
+    expect(channelLabel({ kind: 'bot_conversation', name: 'x' }, { rootAuthor: brain, participants: [] } as never)).toBe('@Brain');
+    // a direct message names the other person: the root author when the reader did not write it, else the other author
+    const nadia = { actorId: 'a3', displayName: 'Nadia', kind: 'person' } as const;
+    expect(channelLabel({ kind: 'dm', name: '' }, { rootAuthor: nadia, participants: [nadia, person], mine: false, rootAuthorId: 'a3' } as never)).toBe('@Nadia');
+    expect(channelLabel({ kind: 'dm', name: '' }, { rootAuthor: person, participants: [person, nadia], mine: true, rootAuthorId: 'a1' } as never)).toBe('@Nadia');
+    expect(channelLabel({ kind: 'dm', name: '' }, { rootAuthor: person, participants: [person], mine: true, rootAuthorId: 'a1' } as never)).toBe('Direct message');
   });
 
   it('counts new replies when there are some, all replies when there are none', () => {
