@@ -1,14 +1,14 @@
 import { PageHeader } from '../../../components/PageHeader';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import type { BotRunner, OldConnection, RunnerPlacement } from '@manythreads/shared';
-import { hasSignInScopeChoice } from '@manythreads/shared';
+import type { BotRunner, GetPodNetworkResponse, OldConnection, PodNetworkRunner, RunnerPlacement } from '@manythreads/shared';
+import { hasPodNetworkChoice, hasSignInScopeChoice } from '@manythreads/shared';
 import { isApiError } from '../../../api/client';
 import { fetchLlmAliases, fetchTeams } from '../../../api/endpoints';
 import { useQuery } from '../../../app/useQuery';
 import { QueryView } from '../../../components/states';
 import { Alert, Toggle } from '../../../components/ui';
-import { fetchAgentAuthTeams, fetchBotRunners, fetchOldConnections, fetchRunnerNodes, setDefaultBotRunner, testBotRunner, updateBotRunner } from './api';
+import { fetchAgentAuthTeams, fetchBotRunners, fetchOldConnections, fetchPodNetwork, fetchRunnerNodes, setDefaultBotRunner, testBotRunner, updateBotRunner } from './api';
 import {
   addedWords,
   boundAliases,
@@ -39,6 +39,9 @@ import {
 } from './commands';
 import { AddRunnerDialog, AdoptDialog, DeleteDialog, EditRunnerDialog, FullAccessDialog, NodeDialog, TeamsDialog, TestDialog } from './dialogs';
 import { CredentialsDialog } from './CredentialsCard';
+import { NetworkDialog } from './NetworkDialog';
+import { PodNetworkSection } from './PodNetworkSection';
+import { networkLine } from './pod-network';
 import { AgentSignInDialog } from './AgentSignInDialog';
 import { hasAgentSignin, isPerTeam, isPodAgent, scopeLine, type TeamRef } from './agent-auth';
 import { SignInScopeDialog, TeamSignInsDialog } from './TeamSignIns';
@@ -64,10 +67,14 @@ type Dialogs =
   | { kind: 'team-signins'; runner: BotRunner }
   | { kind: 'scope'; runner: BotRunner }
   | { kind: 'full-access'; runner: BotRunner }
+  | { kind: 'network'; runner: BotRunner }
   | { kind: 'test'; runner: BotRunner }
   | { kind: 'delete'; runner: BotRunner }
   | { kind: 'adopt'; connection: OldConnection }
   | null;
+
+/** A pod runner the network list did not name (the list is read after the runners, so it can lag one reload): follows the workspace. */
+const NO_NETWORK = (r: BotRunner): PodNetworkRunner => ({ id: r.id, name: r.name, label: r.label, kind: r.kind, network: 'inherit', effective: 'open', note: null });
 
 const message = (e: unknown): string => (isApiError(e) ? e.message : e instanceof Error ? e.message : 'Something went wrong. Try again.');
 
@@ -87,7 +94,9 @@ export function RunnersScreen() {
         placements[r.id] = await fetchRunnerNodes(r.id).then((n) => n.placement, () => null);
       }),
     );
-    return { runners: runners.items, claudePodsAvailable: runners.claudePodsAvailable, placements, old: old.items, teams: teams.teams.map((t) => ({ id: t.id as string, name: t.name })), aliases: boundAliases(aliases.aliases) };
+    // what pods may reach on the internet (P47-10): a failure here must not fail the list of runners
+    const network: GetPodNetworkResponse | null = await fetchPodNetwork().catch(() => null);
+    return { network, runners: runners.items, claudePodsAvailable: runners.claudePodsAvailable, placements, old: old.items, teams: teams.teams.map((t) => ({ id: t.id as string, name: t.name })), aliases: boundAliases(aliases.aliases) };
   });
   const heading = useRef<HTMLHeadingElement>(null);
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -227,6 +236,8 @@ export function RunnersScreen() {
                       onEdit={() => setDialog({ kind: 'edit', runner: r })}
                       onTeams={() => setDialog({ kind: 'teams', runner: r })}
                       onNode={() => setDialog({ kind: 'node', runner: r })}
+                      network={data.network?.runners.find((n) => n.id === r.id) ?? null}
+                      onNetwork={() => setDialog({ kind: 'network', runner: r })}
                       onFullAccess={() => setDialog({ kind: 'full-access', runner: r })}
                       onSignin={() => setDialog(isPerTeam(r) ? { kind: 'team-signins', runner: r } : { kind: hasAgentSignin(r) ? 'agent-signin' : 'signin', runner: r })}
                       onScope={() => setDialog({ kind: 'scope', runner: r })}
@@ -244,6 +255,17 @@ export function RunnersScreen() {
                 </ul>
               </section>
             )}
+
+            {data.network ? (
+              <PodNetworkSection
+                key={JSON.stringify(data.network.setting)}
+                data={data.network}
+                onSaved={(_next, text) => {
+                  say(text);
+                  q.reload();
+                }}
+              />
+            ) : null}
 
             <OldSection items={data.old} onAdopt={(connection) => setDialog({ kind: 'adopt', connection })} />
 
@@ -341,6 +363,18 @@ export function RunnersScreen() {
                 }}
               />
             ) : null}
+            {dialog?.kind === 'network' ? (
+              <NetworkDialog
+                runner={dialog.runner}
+                current={data.network?.runners.find((n) => n.id === dialog.runner.id) ?? NO_NETWORK(dialog.runner)}
+                onClose={close}
+                onDone={(_next, text) => {
+                  close();
+                  say(text);
+                  q.reload();
+                }}
+              />
+            ) : null}
             {dialog?.kind === 'full-access' ? (
               <FullAccessDialog
                 runner={data.runners.find((x) => x.id === dialog.runner.id) ?? dialog.runner}
@@ -427,6 +461,8 @@ function RunnerRow({
   onEdit,
   onTeams,
   onNode,
+  network,
+  onNetwork,
   onFullAccess,
   onSignin,
   onScope,
@@ -441,6 +477,8 @@ function RunnerRow({
   onEdit: () => void;
   onTeams: () => void;
   onNode: () => void;
+  network: PodNetworkRunner | null;
+  onNetwork: () => void;
   onFullAccess: () => void;
   onSignin: () => void;
   onScope: () => void;
@@ -491,6 +529,12 @@ function RunnerRow({
         {warnsServerSignin(r) ? <div className="rn-detail rn-warn" data-testid="runner-server-signin-warning">{SERVER_SHARED_SIGNIN_WARNING}</div> : null}
         {gateway ? <div className="rn-detail mono">{gateway}</div> : null}
         {r.kind === 'llm_gateway' ? <div className="rn-detail">Model name: <span className="mono">{r.modelAlias ?? 'none chosen'}</span></div> : null}
+        {network ? (
+          <div className="rn-detail" data-testid="runner-network" data-mode={network.effective}>
+            Network: {networkLine(network)}
+            {network.note ? <span className="rn-warn"> {network.note}</span> : null}
+          </div>
+        ) : null}
         {where ? <div className={`rn-detail rn-place ${where.tone}`} data-testid="runner-place" data-state={placement?.state ?? 'unknown'}>{where.text}</div> : null}
         {r.status !== 'ready' && r.status !== 'off' && r.statusDetail ? <div className="rn-detail">{r.statusDetail}</div> : null}
         {stuckOn ? <div className="rn-detail faint" id={stuckId}>{stuckOn}</div> : null}
@@ -519,6 +563,9 @@ function RunnerRow({
         ) : null}
         {hasFullAccessChoice(r) ? (
           <button type="button" className="btn sm" onClick={onFullAccess} disabled={busy} data-testid="runner-full-access-open" aria-label={`Full access for ${r.label}`}>Full access</button>
+        ) : null}
+        {hasPodNetworkChoice(r) && network ? (
+          <button type="button" className="btn sm" onClick={onNetwork} disabled={busy} data-testid="runner-network-open" aria-label={`Network for ${r.label}`}>Network</button>
         ) : null}
         {hasNodeChoice(r) ? (
           <button type="button" className="btn sm" onClick={onNode} disabled={busy} data-testid="runner-node-open" aria-label={`Machine for ${r.label}`}>Machine</button>

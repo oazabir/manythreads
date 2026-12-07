@@ -40,6 +40,13 @@ import {
   setBotRunnerTeamsRoute,
   setDefaultBotRunnerRoute,
   setRunnerNodeRoute,
+  getPodNetworkRoute,
+  putPodNetworkRoute,
+  setRunnerNetworkRoute,
+  POD_NETWORK_GROUPS,
+  cleanPodNetwork,
+  podNetworkProblem,
+  effectivePodNetwork,
   testBotRunnerRoute,
   updateBotRunnerRoute,
   createProjectRoute,
@@ -966,6 +973,40 @@ export function createMockTransport(options: MockOptions = {}): Transport {
     }
     r['node'] = node;
     return { runner: runnerBody(r), recreatesWorkVolume: recreates };
+  });
+  // What pods may reach on the internet (P47-10): the workspace choice and each Claude Code or Codex runner's own, in memory. The words of every refusal are the server's (pod-network.ts of the bot-runners plugin).
+  let podNetwork = { default: 'open', groups: [] as string[], hosts: [] as string[] };
+  const networkOf = new Map<string, string>();
+  const podNetworkBody = () => {
+    seedRunners();
+    const nothing = podNetwork.groups.length === 0 && podNetwork.hosts.length === 0;
+    return {
+      setting: podNetwork,
+      groups: POD_NETWORK_GROUPS.map((g) => ({ id: g.id, label: g.label, hint: g.hint, hosts: [...g.hosts], locked: g.locked === true })),
+      runners: runners
+        .filter((r) => r['kind'] === 'claude_cli' || r['kind'] === 'codex_cli')
+        .map((r) => {
+          const network = networkOf.get(r.id) ?? 'inherit';
+          const effective = effectivePodNetwork(network as 'inherit', podNetwork.default as 'open');
+          return { id: r.id, name: r.name, label: r['label'], kind: r['kind'], network, effective, note: effective === 'closed' && nothing ? 'Closed, and no site is allowed yet: this pod can reach only this platform and its own agent service. Tick a group or add a host in Pod network to let it reach more.' : null };
+        }),
+      enforced: true,
+    };
+  };
+  on(getPodNetworkRoute, () => (requireAdmin(), podNetworkBody()));
+  on(putPodNetworkRoute, ({ body }) => {
+    requireAdmin();
+    const problem = podNetworkProblem({ groups: body['groups'] as string[], hosts: body['hosts'] as string[] });
+    if (problem !== null) throw new MockHttpError(400, 'validation_failed', problem);
+    podNetwork = cleanPodNetwork(body as never);
+    return podNetworkBody();
+  });
+  on(setRunnerNetworkRoute, ({ params, body }) => {
+    requireAdmin();
+    const r = runnerOf(params.id);
+    if (r['kind'] !== 'claude_cli' && r['kind'] !== 'codex_cli') throw new MockHttpError(400, 'validation_failed', 'A network choice belongs to a Claude Code or Codex runner only.');
+    networkOf.set(r.id, String(body['network']));
+    return podNetworkBody();
   });
   on(listOldConnectionsRoute, () => (requireAdmin(), seedRunners(), { items: oldConnections ?? [] }));
   on(adoptConnectionRoute, ({ params, body }) => {

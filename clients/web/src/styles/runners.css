@@ -460,3 +460,84 @@ p.rn-place {
 .sv-wait {
   margin-top: 12px;
 }
+
+/* ---- what pods may reach on the internet (P47-10): the Pod network block and its save bar ---- */
+.rn-net-groups,
+.rn-net-own {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rn-net-group .check {
+  font-size: var(--fs-small);
+}
+
+.rn-net-group .fld-hint {
+  display: block;
+  margin: 0 0 0 22px;
+}
+
+.rn-net-hosts {
+  display: block;
+  margin: 2px 0 0 22px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.rn-net-tag {
+  margin-left: 8px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+
+.rn-net-own li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-small);
+}
+
+.rn-net-add {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  margin-top: 8px;
+}
+
+.rn-net-add .fld {
+  flex: 1;
+  margin: 0;
+}
+
+.rn-net-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px -4px 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+  box-shadow: var(--savebar-shadow);
+}
+
+.rn-net-state {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.rn-net-act {
+  display: flex;
+  gap: 8px;
+}
