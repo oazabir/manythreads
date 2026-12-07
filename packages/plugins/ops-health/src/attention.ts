@@ -11,7 +11,7 @@ type RunnerRow = { id: string; label: string; kind: string; agent: string | null
 type KeyRow = { provider_id: string | null; provider: string | null; aliases: string[] };
 type TeamRow = { id: string; label: string; kind: string; agent: string | null; team_id: string; team_slug: string; team_name: string; state: string };
 
-const AGENT_WORDS: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', hermes: 'Hermes', 'hermes-acp': 'Hermes' };
+const AGENT_WORDS: Record<string, string> = { 'claude-code': 'Claude Code', codex: 'Codex', hermes: 'Hermes', 'hermes-acp': 'Hermes', opencode: 'OpenCode' };
 
 /** The tool a runner signs in to, in the words a person knows. */
 export function agentWords(r: Pick<RunnerRow, 'kind' | 'agent'>): string {

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { AGENT_KINDS, harnessOf, HARNESSES, SERVER_AGENT_KEYS, type AgentKind, type ServerAgentKey } from './harnesses.ts';
 import { SLUG as SLUG_PATTERN, teamCodexHome, teamHermesHome, teamSigninDir } from './team-user.ts';
 
 // The bridge's config file: which agent CLI serves which profile.
@@ -14,8 +15,8 @@ import { SLUG as SLUG_PATTERN, teamCodexHome, teamHermesHome, teamSigninDir } fr
 //
 // A profile is the name a manythreads bot puts in its URL (`/p/<profile>/v1`). A profile that is not listed uses `default`.
 
-export type AgentKind = 'claude-code' | 'codex' | 'hermes-acp' | 'opencode' | 'pi';
-const AGENT_KINDS: readonly AgentKind[] = ['claude-code', 'codex', 'hermes-acp', 'opencode', 'pi'];
+// The list of agents, their server-mode keys and what each one is lives in the harness table (harnesses.ts).
+export type { AgentKind, ServerAgentKey } from './harnesses.ts';
 
 /** How a profile's agent is driven: `cli` (the tool's own stream-json / exec mode) or `acp` (the Agent Client Protocol over an adapter process, P25-03). */
 export type DriverKind = 'cli' | 'acp';
@@ -96,7 +97,7 @@ export interface ProfileConfig {
 
 /**
  * Server mode (an enrolled server, PLAN P26-15, docs/plans/agents-anywhere.md §5.4): the bridge answers ANY profile name of the form `<agent>--<team>--<bot>` from a template
- * per agent, so adding a bot or a team needs nothing on the machine. `agent` is `claude`, `codex` or `hermes`; `team` and `bot` are slugs. A name of another form is a 404
+ * per agent, so adding a bot or a team needs nothing on the machine. `agent` is `claude`, `codex`, `hermes` or `opencode`; `team` and `bot` are slugs. A name of another form is a 404
  * (there is no `default` to fall back to). The bot's folder is `<root>/work/<team>/<bot>`; the team's repository of record is `<root>/work/<team>/repos`.
  */
 export interface ServerAgentTemplate {
@@ -125,7 +126,7 @@ export interface TeamUsersConfig {
 export interface ServerModeConfig {
   root: string;
   teamUsers?: TeamUsersConfig | undefined;
-  agents: Partial<Record<'claude' | 'codex' | 'hermes', ServerAgentTemplate>>;
+  agents: Partial<Record<ServerAgentKey, ServerAgentTemplate>>;
   /** Appended after the bot's BOT.md in every run (where it runs); `{team}`, `{bot}`, `{workdir}`, `{repos}` are filled in. */
   instructions?: string | undefined;
   /** The folder with `mt-git`, `mt-publish` and `repo-sync.sh` (the installer makes it inside the release). It goes first on every run's PATH, and the repo-sync step is started from it. */
@@ -171,12 +172,10 @@ const positive = (v: unknown, fallback: number, what: string): number => {
   return v;
 };
 
-const SERVER_AGENT_KEYS = ['claude', 'codex', 'hermes'] as const;
-type ServerAgentKey = (typeof SERVER_AGENT_KEYS)[number];
-const AGENT_OF_KEY: Record<ServerAgentKey, AgentKind> = { claude: 'claude-code', codex: 'codex', hermes: 'hermes-acp' };
+const AGENT_OF_KEY = Object.fromEntries(HARNESSES.flatMap((h) => (h.serverKey === null ? [] : [[h.serverKey, h.id]]))) as Record<ServerAgentKey, AgentKind>;
 /** A team or bot slug as it may become a folder name: no dot, no slash, no `--`. */
 const SLUG = SLUG_PATTERN;
-const SERVER_PROFILE = /^(claude|codex|hermes)--([^-]|-(?!-))+--([^-]|-(?!-))+$/;
+const SERVER_PROFILE = new RegExp(`^(${SERVER_AGENT_KEYS.join('|')})--([^-]|-(?!-))+--([^-]|-(?!-))+$`);
 
 function parseServerMode(raw: unknown): ServerModeConfig | undefined {
   if (raw === undefined) return undefined;
@@ -239,7 +238,7 @@ export function parseConfig(raw: unknown): BridgeConfig {
     if (!isRecord(p)) throw new Error(`config: profile "${name}" must be an object`);
     const agent = AGENT_KINDS.find((k) => k === p['agent']);
     if (agent === undefined) throw new Error(`config: profile "${name}": agent must be one of ${AGENT_KINDS.map((k) => `"${k}"`).join(', ')}`);
-    const onlyAcp = agent === 'hermes-acp' || agent === 'opencode' || agent === 'pi';
+    const onlyAcp = !harnessOf(agent).cliDriver;
     const driverRaw = p['driver'];
     if (driverRaw !== undefined && driverRaw !== 'cli' && driverRaw !== 'acp') throw new Error(`config: profile "${name}": driver must be "cli" or "acp"`);
     const driver: DriverKind = driverRaw ?? (onlyAcp ? 'acp' : 'cli');
@@ -374,7 +373,7 @@ export function setServerSigninScope(config: BridgeConfig, agent: SigninAgentKey
 }
 
 /** The parts of a server-mode profile name (`claude--team--bot`), or null when the name does not have the form. */
-export function parseServerProfileName(name: string): { agentKey: 'claude' | 'codex' | 'hermes'; team: string; bot: string } | null {
+export function parseServerProfileName(name: string): { agentKey: ServerAgentKey; team: string; bot: string } | null {
   if (!SERVER_PROFILE.test(name)) return null;
   const [agentKey, team, bot, ...rest] = name.split('--') as [ServerAgentKey, string, string, ...string[]];
   if (rest.length > 0 || !SLUG.test(team) || !SLUG.test(bot)) return null;

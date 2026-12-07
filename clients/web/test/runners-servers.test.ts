@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AGENT_TITLE,
   HASH_NOTE,
   REACH_NOTE,
   agentLine,
@@ -7,6 +8,7 @@ import {
   carefulSteps,
   codeWords,
   hasOwnSignin,
+  noSigninWords,
   hostLine,
   installCommand,
   removeWords,
@@ -72,6 +74,14 @@ describe('what a server shows', () => {
     expect(hasOwnSignin('claude-code')).toBe(true);
     expect(hasOwnSignin('codex')).toBe(true);
     expect(hasOwnSignin('hermes-acp')).toBe(false);
+  });
+  it('names OpenCode, which keeps its own login and keys on the machine and so has no Sign-in button', () => {
+    expect(AGENT_TITLE['opencode']).toBe('OpenCode');
+    expect(agentLine({ agent: 'opencode', version: '1.19.6' } as never)).toBe('OpenCode 1.19.6');
+    expect(agentLine({ agent: 'opencode', version: null } as never)).toBe('OpenCode');
+    expect(hasOwnSignin('opencode')).toBe(false);
+    expect(noSigninWords('opencode')).toBe('its login and keys stay on the machine');
+    expect(noSigninWords('hermes-acp')).toBe('no sign-in needed');
   });
   it('counts the minutes a code has left', () => {
     const now = Date.parse('2026-11-15T10:00:00Z');

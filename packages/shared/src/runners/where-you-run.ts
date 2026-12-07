@@ -9,7 +9,7 @@
 export type RunPlace = 'hermes_pod' | 'agent_pod' | 'server';
 
 /** The agent program of a pod or server run; only the notes that agent needs differ. */
-export type RunAgent = 'hermes' | 'claude' | 'codex';
+export type RunAgent = 'hermes' | 'claude' | 'codex' | 'opencode';
 
 /** A kube deploy needs a kaniko build of 10 to 25 minutes (`kubectl wait --timeout=40m`): a deployer's run must be allowed at least this long. */
 export const DEPLOYER_MIN_RUN_MINUTES = 45;

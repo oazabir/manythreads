@@ -267,6 +267,32 @@ describe('the tunnel socket', () => {
     expect(JSON.stringify(await w.system(async (tx) => (await tx.query("SELECT payload FROM app.events WHERE type = 'bot_server.server.changed'")).rows))).not.toMatch(/mtb_|mte_|hash/);
   });
 
+  it('OpenCode is an agent of a server like Hermes: its runner is <server>-opencode, ready as soon as the server is connected (its login stays on the machine), with no full access of the platform\'s and its own profile rule', async () => {
+    const agents = [{ agent: 'claude-code', version: '2.1.3' }, { agent: 'codex', version: '0.166.0' }, { agent: 'hermes-acp', version: null }, { agent: 'opencode', version: '1.19.6' }];
+    const made = await create('oc-box');
+    const k = (await enrol(made.body.code, { agents })).body.key as string;
+    // enrolling alone does not connect: every runner exists and none is set up
+    expect(await runnersOf('oc-box')).toEqual([
+      expect.objectContaining({ name: 'oc-box-claude', agent: 'claude-code', status: 'not_set_up' }),
+      expect.objectContaining({ name: 'oc-box-codex', agent: 'codex', status: 'not_set_up' }),
+      expect.objectContaining({ name: 'oc-box-hermes', agent: 'hermes-acp', status: 'not_set_up' }),
+      expect.objectContaining({ name: 'oc-box-opencode', kind: 'server_agent', agent: 'opencode', status: 'not_set_up', profile_rule: 'opencode--{team}--{bot}' }),
+    ]);
+    const b = await bridge(k);
+    b.ws.send(JSON.stringify({ ...HELLO, agents }));
+    await until(() => b.frames.some((f) => f.type === 'welcome'));
+    await until(async () => (await runnersOf('oc-box')).some((r) => r.status !== 'not_set_up'));
+    const byName = Object.fromEntries((await runnersOf('oc-box')).map((r) => [r.name, r]));
+    expect(byName['oc-box-opencode']).toMatchObject({ status: 'ready', status_detail: null });
+    expect(byName['oc-box-hermes']).toMatchObject({ status: 'ready', status_detail: null });
+    expect(byName['oc-box-claude']).toMatchObject({ status: 'waiting_for_sign_in' });
+    expect(byName['oc-box-codex']).toMatchObject({ status: 'waiting_for_sign_in' });
+    const full = await w.system(async (tx) => (await tx.query<{ name: string; full_access: boolean }>("SELECT name, full_access FROM app.bot_runners WHERE name LIKE 'oc-box-%' ORDER BY name")).rows);
+    expect(Object.fromEntries(full.map((r) => [r.name, r.full_access]))).toEqual({ 'oc-box-claude': true, 'oc-box-codex': true, 'oc-box-hermes': false, 'oc-box-opencode': false });
+    expect((await list()).find((x) => x.name === 'oc-box')?.agents).toEqual(agents);
+    b.ws.close();
+  });
+
   it('a frame that is not part of the protocol closes the socket', async () => {
     const b = await bridge(key);
     b.ws.send(JSON.stringify({ type: 'nonsense' }));

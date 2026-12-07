@@ -80,7 +80,8 @@
                 "enum": [
                   "claude-code",
                   "codex",
-                  "hermes-acp"
+                  "hermes-acp",
+                  "opencode"
                 ]
               },
               "version": {

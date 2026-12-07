@@ -52,7 +52,7 @@ function setup(over: { publisher?: boolean; tools?: boolean } = {}) {
     profiles: { s: { agent: 'claude-code', driver: 'acp', workdir: join(root, 'work', '.signin') } },
     server: {
       root,
-      agents: { claude: { env: { PLAYWRIGHT_BROWSERS_PATH: '/opt/pw' } }, codex: { fullAccess: 'allowed' }, hermes: { hermesHome: join(root, 'hermes') } },
+      agents: { claude: { env: { PLAYWRIGHT_BROWSERS_PATH: '/opt/pw' } }, codex: { fullAccess: 'allowed' }, hermes: { hermesHome: join(root, 'hermes') }, opencode: {} },
       ...(over.tools === false ? {} : { toolsDir: '/opt/manythreads-bridge/current/tools' }),
       ...(over.publisher === false ? {} : { publisherSocket: '/run/manythreads-publisher/publisher.sock' }),
     },
@@ -236,6 +236,32 @@ describe('Hermes on a server', () => {
     expect(readFileSync(join(home, 'config.yaml'), 'utf8')).toBe(HERMES_SEED);
     expect(readFileSync(join(home, 'memory.md'), 'utf8')).toBe('kept\n');
     expect(JSON.stringify(readdirSync(root))).not.toContain('.hermes');
+  });
+});
+
+describe('OpenCode on a server', () => {
+  it('is told where it runs like the other agents, gets the run\'s token only if it may publish, and has no Hermes home, no model proxy and no Claude-only tool list', async () => {
+    const { root, config } = setup();
+    const p = await prepare(config, 'opencode--eng--coder', requestWith(TOKEN, { model: { alias: 'fast' } }));
+    expect(p.agent).toBe('opencode');
+    expect(p.instructions).toContain(`Your working folder is ${root}/work/eng/coder`);
+    expect(p.instructions).toContain('mt-publish check <project>');
+    expect(p.env?.['PATH']).toContain('/opt/manythreads-bridge/current/tools');
+    expect(p.env?.['MT_PUBLISH_SOCKET']).toBe('/run/manythreads-publisher/publisher.sock');
+    expect(p.env?.['HERMES_HOME']).toBeUndefined();
+    expect(p.env?.['MANYTHREADS_LLM_URL']).toBeUndefined();
+    expect(p.env?.['MANYTHREADS_LLM_MODEL']).toBeUndefined();
+    expect(p.extraAllowedTools).toBeUndefined();
+    expect(existsSync(join(root, 'hermes'))).toBe(false);
+  });
+
+  it('a bot that may not publish gets no token and no publisher socket', async () => {
+    state.mayPublish = false;
+    const { config } = setup();
+    const p = await prepare(config, 'opencode--eng--coder');
+    expect(p.env?.['MANYTHREADS_RUN_TOKEN']).toBeUndefined();
+    expect(p.env?.['MT_PUBLISH_SOCKET']).toBeUndefined();
+    expect(p.instructions).not.toContain('mt-publish check');
   });
 });
 

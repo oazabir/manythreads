@@ -170,6 +170,12 @@ describe('what the bridge sends', () => {
     for (const k of Object.keys(header.env)) expect(ENV_ALLOW.test(k)).toBe(true);
     expect(buildHeader({ cwd: `${ROOT}/work/eng/b`, env, kind: 'codex' })).not.toContain('AGENT_BRIDGE_API_KEY');
   });
+  it('an OpenCode run of a team keeps the run\'s own config and switches (its grants), and nothing else of OpenCode\'s', () => {
+    const env = { PATH: '/p', OPENCODE_CONFIG_CONTENT: '{"permission":{}}', OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_CONFIG: '/root/loose.json', OPENCODE_PERMISSION: '{"bash":"allow"}' };
+    const header = JSON.parse(buildHeader({ cwd: `${ROOT}/work/eng/b`, env, kind: 'opencode' })) as { env: Record<string, string> };
+    expect(Object.keys(header.env).sort()).toEqual(['OPENCODE_CONFIG_CONTENT', 'OPENCODE_DISABLE_AUTOUPDATE', 'OPENCODE_DISABLE_CLAUDE_CODE', 'OPENCODE_DISABLE_EXTERNAL_SKILLS', 'OPENCODE_DISABLE_PROJECT_CONFIG', 'PATH']);
+    expect(parseHeader(buildHeader({ cwd: `${ROOT}/work/eng/b`, env, kind: 'opencode' }), ctx('opencode'))).toMatchObject({ ok: true, dropped: [] });
+  });
   it('a header the bridge builds is one the helper accepts', () => {
     const text = buildHeader({ cwd: `${ROOT}/work/eng/b`, env: { PATH: '/p', CLAUDE_CONFIG_DIR: `${ROOT}/auth/claude` }, files: [{ path: `${ROOT}/work/eng/hermes/b/config.yaml`, text: 'x', mode: '0600' }], removeAtEnd: [], kind: 'claude' });
     expect(parseHeader(text, ctx())).toMatchObject({ ok: true, dropped: [] });

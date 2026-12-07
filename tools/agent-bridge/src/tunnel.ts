@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
 import { WebSocket } from 'ws';
+import type { AgentKind } from './harnesses.ts';
 
 // The server half of the outbound tunnel (PLAN P26-12, docs/plans/agents-anywhere.md §5.3). The bridge dials the site, says what the machine is, and then answers the site's HTTP
 // requests inside that one socket: each request is handed to the bridge's own request handler (a Unix socket in the state folder, with a key that exists only in this
@@ -20,7 +21,7 @@ const STREAM_ID = /^[A-Za-z0-9_-]{6,40}$/;
 export interface TunnelHello {
   bridgeVersion: string;
   host: { hostname: string; system: string; arch: string };
-  agents: Array<{ agent: 'claude-code' | 'codex' | 'hermes-acp'; version: string | null }>;
+  agents: Array<{ agent: AgentKind; version: string | null }>;
   allowFullAccess: boolean;
   /** Each team runs as a Unix user of its own on this machine (P26-22): only then may a team sign in on its own (P35-10b). An old bridge leaves it out (the site reads no). */
   teamUsers?: boolean;

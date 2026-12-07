@@ -207,6 +207,39 @@ describe('bridge.sh', () => {
     expect(script).toContain('install Hermes system-wide, for example under /opt/hermes, or pass --hermes-bin <path>');
   });
 
+  it('never installs OpenCode either: it only finds it next to Hermes, and --opencode-bin / --no-opencode say what to do (P47-03)', () => {
+    expect(script).not.toMatch(/install_opencode|opencode\.ai|OPENCODE_INSTALLER|opencode-linux/);
+    const help = run('https://site.example', ['--help']).out;
+    expect(help).toContain('--opencode-bin');
+    expect(help).toContain('--no-opencode');
+    const r = run('https://site.example', ['--update', '--opencode-bin']);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('--opencode-bin needs the path');
+    expect(r.out).not.toMatch(/as root|systemd/);
+    // the table the helper reads and the config the bridge reads both get the program, with its ACP argument
+    expect(script).toContain('agents.opencode = { command: e.CFG_OPENCODE_BIN, args: ["acp"] }');
+    expect(script).toContain('agents.opencode = { acp: { command: e.CFG_OPENCODE_BIN, args: ["acp"] }, ...shared }');
+    expect(script).toContain('profiles["opencode-placeholder"]');
+  });
+
+  it('find_opencode reports each case in words: not found, not found at the named path, and found where the service cannot see it', () => {
+    const functions = [/^hidden_from_service\(\) \{[\s\S]*?^\}/m, /^hermes_usable\(\) \{[\s\S]*?^\}/m, /^find_opencode\(\) \{[\s\S]*?^\}/m].map((re) => script.match(re)?.[0] ?? '');
+    expect(functions.every((f) => f !== '')).toBe(true);
+    const hidden = join(dir, 'opencode');
+    writeFileSync(hidden, '#!/bin/sh\necho 1.19.6\n', { mode: 0o755 });
+    const probe = (arg: string): string =>
+      spawnSync('bash', ['-c', `die() { echo "$*"; exit 1; }\n${functions.join('\n')}\nfind_opencode "$1" /nonexistent/table mt-agents node\nprintf '%s\\n%s\\n%s' "$OPENCODE_FOUND_BIN" "$OPENCODE_FOUND_LINE" "$OPENCODE_FOUND_WARN"`, 'probe', arg], { encoding: 'utf8', env: { PATH: `${dir}-none:/usr/bin:/bin` } }).stdout;
+    const named = probe('/nonexistent/bin/opencode').split('\n');
+    expect(named[0]).toBe('');
+    expect(named[1]).toContain('OpenCode: not found at /nonexistent/bin/opencode, so the server is set up without it');
+    expect(named[1]).toContain('(npm install -g opencode-ai@1.19.6), or pass --opencode-bin <path>');
+    const seen = probe(hidden).split('\n');
+    expect(seen[0]).toBe('');
+    expect(seen[1]).toBe('OpenCode: found but not usable, so the server is set up without it');
+    expect(seen[2]).toContain('the team users cannot use it (it is in a home or temporary folder, which the bridge service cannot see');
+    expect(probe('relative/opencode')).toContain('--opencode-bin needs an absolute path');
+  });
+
   it('reads and removes the key where the bridge keeps it after a rotation, not only the installer\'s copy', () => {
     expect(script).toMatch(/live_key_file\(\)/);
     expect(script).toContain('rm -f "$DATA/state/key"');

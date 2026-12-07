@@ -1,4 +1,5 @@
 import { HERMES_GROUPS, type AgentKind, type ProfileConfig } from '../config.ts';
+import { harnessOf, type Flavor } from '../harnesses.ts';
 import type { DriverJob } from '../drivers/types.ts';
 import { claudeToolFlags, MCP_SERVER_NAME } from '../drivers/claude-code.ts';
 import { CLAUDE_FULL_ACCESS_MODE, CODEX_FULL_ACCESS_MODE, fullAccessOn } from '../full-access.ts';
@@ -7,21 +8,14 @@ import { CLAUDE_FULL_ACCESS_MODE, CODEX_FULL_ACCESS_MODE, fullAccessOn } from '.
 // ids of the permission options it offers. The ids are the adapter's own: the bridge answers with the id of the option whose KIND it wants, never with the
 // kind's word (the fake agent accepts a wrong id as "allow"; a real adapter does not).
 
-export type Flavor = 'claude' | 'codex' | 'hermes' | 'opencode' | 'pi';
+export type { Flavor };
 
-export const flavorOf = (agent: AgentKind): Flavor => (agent === 'claude-code' ? 'claude' : agent === 'codex' ? 'codex' : agent === 'hermes-acp' ? 'hermes' : agent === 'pi' ? 'pi' : 'opencode');
+export const flavorOf = (agent: AgentKind): Flavor => harnessOf(agent).flavor;
 
 /** The adapter's program and arguments: the profile's `acp` block, else the usual names (pinned versions are installed by the operator, never fetched here). */
 export function adapterCommand(profile: ProfileConfig): { command: string; args: string[] } {
-  const defaults: Record<AgentKind, { command: string; args: string[] }> = {
-    'claude-code': { command: 'claude-agent-acp', args: [] },
-    codex: { command: 'codex-acp', args: [] },
-    'hermes-acp': { command: 'hermes', args: ['acp'] },
-    opencode: { command: 'opencode', args: ['acp'] },
-    pi: { command: 'pi-acp', args: [] },
-  };
-  const d = defaults[profile.agent];
-  return { command: profile.acp?.command ?? d.command, args: profile.acp?.args ?? d.args };
+  const d = harnessOf(profile.agent).acp;
+  return { command: profile.acp?.command ?? d.command, args: profile.acp?.args ?? [...d.args] };
 }
 
 /** Run the bridge's own `claude`/`codex` under the adapter (one version, one sign-in store per tool) when `bin` names a path. */

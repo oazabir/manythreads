@@ -166,11 +166,11 @@ export function statusOf(text: string): { name: string; ppid: number; rssBytes: 
 }
 
 /**
- * The base names an agent program goes by: Claude Code, Codex (the native `codex` and the `codex.js` that `node` runs) and Hermes, and the names of the programs this bridge's config
+ * The base names an agent program goes by: Claude Code, Codex (the native `codex` and the `codex.js` that `node` runs) Hermes and OpenCode, and the names of the programs this bridge's config
  * points the adapters at.
  */
 export const agentNames = (bins: readonly string[]): Set<string> =>
-  new Set(['claude', 'codex', 'codex.js', 'hermes', ...bins.map((b) => posix.basename(b)).filter((b) => b !== '' && b !== 'node')]);
+  new Set(['claude', 'codex', 'codex.js', 'hermes', 'opencode', ...bins.map((b) => posix.basename(b)).filter((b) => b !== '' && b !== 'node')]);
 
 /**
  * Whether a `/proc/<pid>/cmdline` (words split by NUL) is an agent program: its program, or the script a runtime runs (`node …/claude`, `node --flag …/codex.js`: the first word
