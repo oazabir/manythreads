@@ -98,6 +98,7 @@ A harness whose grants cannot be held to the bot's is allowed only for bots that
 | P47-06 | **FreeHand:** host and pod; its one `bash` tool and the refusal rule | as above |
 | P47-07 | **dsh (DeepSeek Harness):** measure `dsh --profile acp` (MCP with headers, permission policy, tools per grant), then host and pod as P47-03 and P47-04 | as above |
 | P47-09 | **Install where it runs:** the harness table's install source and pin, the pod `tools` volume and install init container, the `installOnly` network mode, the bridge installer reading the same table; Claude Code and Codex move out of the image; the updater changes pins instead of building images | the image no longer contains an agent program; a pod installs its harness at start and a run passes on it |
+| P47-10 | **Pod network access, set by the admin (owner, 2026-12-07):** a pod has either **open internet** or **closed internet with allowed sites only**; the admin picks it per runner (and a workspace default) in Settings; Settings offers **predefined destinations** (Microsoft services, Google services, npm, PyPI, GitHub, plus the hosts of each harness's own service) to switch on, and lets the admin add their own host names. A NetworkPolicy cannot name a host, so closed mode sends a pod's web traffic through a small allow-list proxy that the platform runs in the pod namespace and reads its list from what Settings saved | a pod set to closed reaches an allowed host and is refused every other, shown in a live check; the install step of P47-09 uses the npm, PyPI and GitHub destinations instead of a mode of its own |
 | P47-08 | **Docs and onboarding:** docs/agent-bridge.md, claude-pods.md, runners.md, the onboarding Runners step lists the harnesses; STATUS.md | pages read end to end |
 
 ## 6. Installed where it runs (owner decision 3)
@@ -111,8 +112,8 @@ Today the agent pod image holds Claude Code, Codex and their adapters (about 1.1
   command for the runner's harness into `/tools/<harness>/<version>` when that version is not there yet, checks the integrity hash, and writes `current`. The bridge starts the adapter from `/tools/<harness>/current`.
   A pod with no network to the source stays `starting` with the reason in words ("could not download opencode-ai 1.19.6: …"), never half installed (install into a new folder, move into place).
 - **A host** is installed by `bridge.sh`, which already installs from the original location; it gains the same table (and the same version pins) instead of its own list.
-- **Network:** the install needs the registries. The pod NetworkPolicy's `egress.mode=serverOnly` cannot install; `public443` can. A new mode `installOnly` lets out only the table's hosts (registry.npmjs.org,
-  pypi.org and files.pythonhosted.org, github.com and objects.githubusercontent.com) during the init container, which is a separate pod phase and its own policy.
+- **Network:** the install needs the registries. It uses the pod's network setting of P47-10: open internet, or closed with the npm, PyPI and GitHub destinations switched on (registry.npmjs.org,
+  pypi.org and files.pythonhosted.org, github.com and objects.githubusercontent.com); a pod set to closed with none of them says in words that it cannot download.
 - **Updates** (agent-updates plugin): the updater no longer builds an image. For a harness it looks up the newest release, installs it into a **candidate** folder on the devbox, runs the smoke test
   (`initialize` answers, the version prints), and only then changes the pin the server hands to the pods; the pods install the new version at their next start and keep the old folder until a run
   has passed on the new one. The smoke test is the same one that exists today, run on the folder instead of the image.
@@ -120,5 +121,5 @@ Today the agent pod image holds Claude Code, Codex and their adapters (about 1.1
 
 ## 7. What the owner decides (open)
 
-1. **The registries and hosts the install may reach** (the `installOnly` list above), and whether the operator may mirror them.
+1. ~~The registries and hosts the install may reach~~ — answered 2026-12-07: the admin decides in Settings (P47-10), from predefined destinations and their own list.
 2. **Whether a harness pinned as "developer preview" (dsh) may be updated by the nightly updater**, or only by an admin pressing Update now.

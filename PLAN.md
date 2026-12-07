@@ -1193,6 +1193,7 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 | P47-06 | **FreeHand, host and pod:** its one `bash` tool and the refusal rule | Planned |
 | P47-07 | **dsh (DeepSeek Harness, deepseek-ai/deepseek-harness):** measure `dsh --profile acp`, then host and pod | Planned; the owner named the repository 2026-12-07 |
 | P47-09 | **Install where it runs (owner, 2026-12-07: no harness is part of an image; Claude, Codex, dsh, everything is downloaded from its original location):** the harness table carries each source and pinned version; a pod installs into a `tools` volume at start; the updater changes pins instead of building images | Planned |
+| P47-10 | **Pod network access set by the admin (owner, 2026-12-07):** open internet, or closed with allowed sites only; predefined destinations (Microsoft, Google, npm, PyPI, GitHub, each harness's own service) and the admin's own hosts, edited in Settings; closed mode goes through an allow-list proxy the platform runs | Planned |
 | P47-08 | **Docs and onboarding for the harnesses** | Planned |
 
 
