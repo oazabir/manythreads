@@ -2,9 +2,15 @@
 
 Owner request, 2026-12-07: "Add support for more harness. Deepseek harness dsh, open code, pi.dev, Microsoft FreeHand. User should be able to deploy these harness on pods or
 connect with existing host running them." The owner named FreeHand as https://microsoft.github.io/FreeHand/ and chose to build **OpenCode and pi first**.
-"dsh" is a harness the owner has not yet described (no link, no repository): it is **not built** until the owner gives a name that can be installed.
+"dsh" is DeepSeek Harness, https://github.com/deepseek-ai/deepseek-harness (command `dsh`, npm `@deepseek-ai/dsh`, MIT, "developer preview: compatibility-breaking changes expected").
 
-Status: draft, measured once (see the table). Nothing here is built yet; PLAN rows P47-01 to P47-08 carry the work.
+Owner decisions, 2026-12-07 (answers to the first draft's three questions):
+1. dsh is the repository above.
+2. A team may share one person's own sign-in (subscription) on a harness runner, as it does for Claude and Codex.
+3. **No harness is part of an image.** Claude Code, Codex, OpenCode, pi, FreeHand, dsh and Hermes' agent programs are downloaded and installed from their original location (npm, PyPI, GitHub
+   releases) when a pod or a host needs them. The pod image holds the bridge, the repository sync and the publisher only (section 3, "Installed where it runs").
+
+Status: draft, measured once (see the table). Nothing here is built yet; PLAN rows P47-01 to P47-09 carry the work.
 
 ## 1. What exists today (read before changing anything)
 
@@ -30,6 +36,11 @@ Status: draft, measured once (see the table). Nothing here is built yet; PLAN ro
 | Our model gateway | custom provider in its config with our LiteLLM address and the run token | custom provider (`models.json`) with the same | `--provider openai-chat --api-base <our proxy>` |
 | Install | npm `opencode-ai` (a small package that fetches a platform binary) | npm, 11 MB plus dependencies | `uv tool install freehand-ai` or `pip install freehand-ai`, Python 3.10+ |
 | Sandbox | its own permission prompts (`session/request_permission`) | **none by design** (the tools are read, bash, edit, write, run as the user) | **none** ("no sandbox: commands run with your permissions and nothing asks first") |
+
+**dsh (from its README and CLI README, 2026-12-07; not run yet):** `dsh --profile acp` serves ACP over stdio; `dsh --profile headless "job"` runs one job; `dsh --profile sdk` is a JSON-RPC stdio server. Models:
+a custom provider in `$DSH_HOME/profiles/<profile>/cordis.patch.yml` (`baseURL`, `apiKeyEnv`, `api: openai-completions | openai-responses | anthropic-messages`), which takes our model gateway; keys live in
+`$DSH_HOME/.credentials.yaml`. Tools: read and edit files, run commands, delegate, keep a plan; approvals follow "the active permission policy" (format not found). **MCP with HTTP headers is not confirmed**, there is
+no published release list, and the project says its interface will break: the version is pinned and each bump is measured. Install: `npx @deepseek-ai/dsh` (Node), or the Python wheel the CLI README mentions.
 
 What follows from the table:
 
@@ -85,11 +96,29 @@ A harness whose grants cannot be held to the bot's is allowed only for bots that
 | P47-04 | **Pod, OpenCode:** image layer, kind `opencode_pod`, renderer, creation on the Runners page ("Deploy on a pod" and "Connect a host" as the two ways) | a pod runner starts, signs in, and a bot answers in a thread (live, screenshot) |
 | P47-05 | **pi:** the extension that gives pi the run's platform tools; host and pod as P47-03 and P47-04; refused without a real boundary | a pi bot posts a reply and creates a card through the platform's tools |
 | P47-06 | **FreeHand:** host and pod; its one `bash` tool and the refusal rule | as above |
-| P47-07 | **"dsh":** once the owner names it. Until then no row is built | the owner's answer |
+| P47-07 | **dsh (DeepSeek Harness):** measure `dsh --profile acp` (MCP with headers, permission policy, tools per grant), then host and pod as P47-03 and P47-04 | as above |
+| P47-09 | **Install where it runs:** the harness table's install source and pin, the pod `tools` volume and install init container, the `installOnly` network mode, the bridge installer reading the same table; Claude Code and Codex move out of the image; the updater changes pins instead of building images | the image no longer contains an agent program; a pod installs its harness at start and a run passes on it |
 | P47-08 | **Docs and onboarding:** docs/agent-bridge.md, claude-pods.md, runners.md, the onboarding Runners step lists the harnesses; STATUS.md | pages read end to end |
 
-## 6. What the owner decides
+## 6. Installed where it runs (owner decision 3)
 
-1. **dsh:** the repository or install command. Nothing can be built from the name alone.
-2. **Subscription logins:** whether a runner signed in with a person's own OpenCode or pi OAuth account may be shared by a team (the same question as the shared Claude subscription, runners-admin-catalog).
-3. **Image size:** each harness adds to the pod image (the agent image is 5.2 GB today and the devbox disk is above 85%); one image with all of them, or one image per harness.
+Today the agent pod image holds Claude Code, Codex and their adapters (about 1.15 GB of the image), and the agent updater rebuilds the image to change a version. That ends:
+
+- **The harness table carries, for each harness, where it comes from and which version is pinned:** an npm package and version, a PyPI package and version, or a GitHub release asset with its
+  SHA-256. Claude Code and Codex are the adapters' own dependencies today (`@agentclientprotocol/claude-agent-acp` brings the Claude Code build, `@agentclientprotocol/codex-acp` the Codex one); the table
+  names them the same way.
+- **A pod** gets a `tools` volume (shared by the runner's team pods, like the state volume) and an `install` init container: the bridge image plus Node and `uv`, which runs the table's install
+  command for the runner's harness into `/tools/<harness>/<version>` when that version is not there yet, checks the integrity hash, and writes `current`. The bridge starts the adapter from `/tools/<harness>/current`.
+  A pod with no network to the source stays `starting` with the reason in words ("could not download opencode-ai 1.19.6: …"), never half installed (install into a new folder, move into place).
+- **A host** is installed by `bridge.sh`, which already installs from the original location; it gains the same table (and the same version pins) instead of its own list.
+- **Network:** the install needs the registries. The pod NetworkPolicy's `egress.mode=serverOnly` cannot install; `public443` can. A new mode `installOnly` lets out only the table's hosts (registry.npmjs.org,
+  pypi.org and files.pythonhosted.org, github.com and objects.githubusercontent.com) during the init container, which is a separate pod phase and its own policy.
+- **Updates** (agent-updates plugin): the updater no longer builds an image. For a harness it looks up the newest release, installs it into a **candidate** folder on the devbox, runs the smoke test
+  (`initialize` answers, the version prints), and only then changes the pin the server hands to the pods; the pods install the new version at their next start and keep the old folder until a run
+  has passed on the new one. The smoke test is the same one that exists today, run on the folder instead of the image.
+- **The image** is built from the bridge, repo-sync, publisher, Node, `uv`, git and the browser the pod already needs; it loses the two agent programs. Its size is measured before and after and written here.
+
+## 7. What the owner decides (open)
+
+1. **The registries and hosts the install may reach** (the `installOnly` list above), and whether the operator may mirror them.
+2. **Whether a harness pinned as "developer preview" (dsh) may be updated by the nightly updater**, or only by an admin pressing Update now.

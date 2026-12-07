@@ -1191,7 +1191,8 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 | P47-04 | **OpenCode on a pod:** image layer, runner kind `opencode_pod`, "Deploy on a pod" and "Connect a host" on the Runners page | Planned |
 | P47-05 | **pi, host and pod:** an extension that gives pi the run's platform tools (pi has no MCP); refused without a real sandbox boundary | Planned |
 | P47-06 | **FreeHand, host and pod:** its one `bash` tool and the refusal rule | Planned |
-| P47-07 | **"dsh":** waits for the owner to name the repository or install command | Blocked on the owner |
+| P47-07 | **dsh (DeepSeek Harness, deepseek-ai/deepseek-harness):** measure `dsh --profile acp`, then host and pod | Planned; the owner named the repository 2026-12-07 |
+| P47-09 | **Install where it runs (owner, 2026-12-07: no harness is part of an image; Claude, Codex, dsh, everything is downloaded from its original location):** the harness table carries each source and pinned version; a pod installs into a `tools` volume at start; the updater changes pins instead of building images | Planned |
 | P47-08 | **Docs and onboarding for the harnesses** | Planned |
 
 
