@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PodAgent, PodRunnerInfo } from '@manythreads/sdk';
-import { GIT_TOOLS, GIT_WRAPPER, PUBLISH_TOOL, RECORD_TOOLS, whereYouRun } from '@manythreads/shared';
+import { GIT_TOOLS, GIT_WRAPPER, POD_NETWORK_AGENT_HOSTS, PUBLISH_TOOL, RECORD_TOOLS, podNetworkHostProblem, whereYouRun } from '@manythreads/shared';
 import { HOSTNAME_LABEL, isNodeLabelValue, MOVE_HELD_ANNOTATION, MOVING_ANNOTATION, NODE_ANNOTATION, type K8sObject } from '@manythreads/sdk/pods';
 import { runMemoryMiB, type ClaudePodConfig } from './config.ts';
 
@@ -25,6 +25,124 @@ export const PNPM_STORE = '/work/.pnpm-store';
 /** The label that lets a pod reach the Kubernetes API (chart: claude-pods.yaml): the keeper's and the deployer's pod only. */
 export const KUBE_API_LABEL = 'manythreads.io/kube-api';
 export const COMPONENT = 'claude-pod';
+
+// ---- closed internet (P47-10): the allow-list proxy a closed pod's web traffic goes through --------------------------------------------------------------------------------------
+/** The proxy's Deployment and Service. Its component label differs from the pods' (`COMPONENT`), so the chart's pod policies never select it and the "runner is gone" sweep never touches it. */
+export const EGRESS_PROXY_COMPONENT = 'claude-egress-proxy';
+export const EGRESS_PROXY_NAME = 'claude-egress-proxy';
+/** The ConfigMap that holds the list the proxy reads (the kubelet puts it at `EGRESS_ALLOW_FILE`; the proxy reads it again every few seconds, so a changed list needs no restart). */
+export const EGRESS_ALLOW_MAP = 'claude-egress-allow';
+export const EGRESS_PROXY_PORT = 3128;
+export const EGRESS_ALLOW_FILE = '/etc/egress/allow.txt';
+/** The pod label the chart's closed-internet policy selects (templates/claude-pods.yaml): a pod with it reaches the internet only through the proxy. */
+export const EGRESS_LABEL = 'manythreads.io/egress';
+export const EGRESS_CLOSED = 'closed';
+/** A pod runner as the controller reads it says whether its pods are closed. */
+export const isClosed = (runner: { network?: 'open' | 'closed' | undefined }): boolean => runner.network === 'closed';
+
+/** Where a closed pod finds the proxy. */
+export const egressProxyUrl = (cfg: Pick<ClaudePodConfig, 'namespace'>): string => `http://${EGRESS_PROXY_NAME}.${cfg.namespace}.svc:${EGRESS_PROXY_PORT}`;
+
+/**
+ * The names a closed pod reaches directly: itself, the cluster's own names and the platform's address (the policy lets the pod reach the server, and nothing else in the cluster). A name
+ * outside the cluster goes through the proxy.
+ */
+export function noProxyFor(cfg: Pick<ClaudePodConfig, 'serverUrl'>): string {
+  const names = ['localhost', '127.0.0.1', '::1', '.svc', '.cluster.local'];
+  try {
+    if (cfg.serverUrl !== '') names.push(new URL(cfg.serverUrl).hostname);
+  } catch {
+    // an address that does not parse stays out: the cluster's own suffixes above cover the in-cluster name
+  }
+  return [...new Set(names)].join(',');
+}
+
+/** The environment that sends a closed pod's web traffic through the proxy (both spellings: tools differ). */
+export function proxyEnvFor(cfg: Pick<ClaudePodConfig, 'namespace' | 'serverUrl'>): { name: string; value: string }[] {
+  const url = egressProxyUrl(cfg);
+  const no = noProxyFor(cfg);
+  return [
+    { name: 'HTTPS_PROXY', value: url },
+    { name: 'HTTP_PROXY', value: url },
+    { name: 'https_proxy', value: url },
+    { name: 'http_proxy', value: url },
+    { name: 'NO_PROXY', value: no },
+    { name: 'no_proxy', value: no },
+  ];
+}
+
+/**
+ * The sites the proxy lets through: what the admins allowed, plus the service of each agent that has a closed runner (a Claude Code pod must reach Claude, a Codex pod Codex, whatever was
+ * ticked). Names that are not valid host names are dropped (a row written by hand cannot put one on the list), repeats are dropped, the order is fixed so an unchanged list renders the same.
+ */
+export function allowListFor(allowed: readonly string[], agents: ReadonlySet<PodAgent>): string[] {
+  const out = new Set<string>();
+  for (const h of allowed) if (podNetworkHostProblem(h) === null) out.add(h);
+  for (const a of agents) for (const h of POD_NETWORK_AGENT_HOSTS[a]) out.add(h);
+  return [...out].sort();
+}
+
+const proxyLabels = (): Record<string, string> => ({ 'app.kubernetes.io/name': 'manythreads', 'app.kubernetes.io/component': EGRESS_PROXY_COMPONENT, 'app.kubernetes.io/managed-by': MANAGED_BY });
+
+export function buildEgressAllowMap(cfg: Pick<ClaudePodConfig, 'namespace'>, hosts: readonly string[]): K8sObject {
+  return {
+    apiVersion: 'v1',
+    kind: 'ConfigMap',
+    metadata: { name: EGRESS_ALLOW_MAP, namespace: cfg.namespace, labels: proxyLabels() },
+    data: { 'allow.txt': `# The sites a closed pod may reach (written by the platform from Settings > Runners > Pod network; one per line).\n${hosts.join('\n')}${hosts.length > 0 ? '\n' : ''}` },
+  };
+}
+
+export function buildEgressProxyService(cfg: Pick<ClaudePodConfig, 'namespace'>): K8sObject {
+  return {
+    apiVersion: 'v1',
+    kind: 'Service',
+    metadata: { name: EGRESS_PROXY_NAME, namespace: cfg.namespace, labels: proxyLabels() },
+    spec: { selector: { 'app.kubernetes.io/component': EGRESS_PROXY_COMPONENT, 'app.kubernetes.io/managed-by': MANAGED_BY }, ports: [{ name: 'proxy', port: EGRESS_PROXY_PORT, targetPort: EGRESS_PROXY_PORT }] },
+  };
+}
+
+/** One replica of the proxy (the same image as the pods, started as `egress-proxy.mjs`): no token, no volume but the list, a read-only root, its own non-root user. `replicas` 0 while no runner is closed. */
+export function buildEgressProxyDeployment(cfg: Pick<ClaudePodConfig, 'namespace' | 'image' | 'runtimeClassName'>, replicas: number): K8sObject {
+  return {
+    apiVersion: 'apps/v1',
+    kind: 'Deployment',
+    metadata: { name: EGRESS_PROXY_NAME, namespace: cfg.namespace, labels: proxyLabels() },
+    spec: {
+      replicas,
+      selector: { matchLabels: { 'app.kubernetes.io/component': EGRESS_PROXY_COMPONENT, 'app.kubernetes.io/managed-by': MANAGED_BY } },
+      template: {
+        metadata: { labels: proxyLabels() },
+        spec: {
+          automountServiceAccountToken: false,
+          ...(cfg.runtimeClassName !== undefined && cfg.runtimeClassName !== '' ? { runtimeClassName: cfg.runtimeClassName } : {}),
+          enableServiceLinks: false,
+          terminationGracePeriodSeconds: 10,
+          securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: 'RuntimeDefault' } },
+          containers: [
+            {
+              name: 'proxy',
+              image: cfg.image,
+              imagePullPolicy: 'IfNotPresent',
+              command: ['/usr/bin/tini', '--', 'node', '/opt/claude-pod/egress-proxy.mjs'],
+              env: [
+                { name: 'EGRESS_ALLOW_FILE', value: EGRESS_ALLOW_FILE },
+                { name: 'EGRESS_PORT', value: String(EGRESS_PROXY_PORT) },
+              ],
+              ports: [{ name: 'proxy', containerPort: EGRESS_PROXY_PORT }],
+              securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: ['ALL'] }, seccompProfile: { type: 'RuntimeDefault' }, readOnlyRootFilesystem: true },
+              readinessProbe: { tcpSocket: { port: EGRESS_PROXY_PORT }, initialDelaySeconds: 2, periodSeconds: 5 },
+              livenessProbe: { tcpSocket: { port: EGRESS_PROXY_PORT }, initialDelaySeconds: 15, periodSeconds: 20, failureThreshold: 6 },
+              resources: { requests: { cpu: '10m', memory: '32Mi' }, limits: { memory: '192Mi' } },
+              volumeMounts: [{ name: 'allow', mountPath: '/etc/egress', readOnly: true }],
+            },
+          ],
+          volumes: [{ name: 'allow', configMap: { name: EGRESS_ALLOW_MAP } }],
+        },
+      },
+    },
+  };
+}
 export const MANAGED_BY = 'manythreads-claude-pods';
 /** The home of the agent's processes: one folder per team inside the shared state volume (the sign-in is the one thing the teams share, not the shell's home). */
 export const homeDirFor = (team: string | null): string => (team === null ? '/state/home' : `/state/home/${team}`);
@@ -189,6 +307,8 @@ export interface InstructionOptions {
   fullAccess?: boolean;
   /** The run container's memory limit in MiB (capped at the chart's maximum), said in the "Where you run" text. */
   memoryMiB?: number;
+  /** The pod's internet is closed (P47-10): only the sites an admin allowed answer. */
+  closedNetwork?: boolean;
 }
 
 export function instructionsFor(teamSlug: string, botSlug: string, mayPublish = false, agent: PodAgent = 'claude', extra: InstructionOptions = {}): string {
@@ -208,7 +328,14 @@ export function instructionsFor(teamSlug: string, botSlug: string, mayPublish = 
     where,
     'Post your answer and reports with the manythreads tools, not by writing files for people to find.',
     ...(extra.acp === true ? ['Install packages with `pnpm install --frozen-lockfile`; the pod keeps one package store for all clones. There is no database in this pod, so run only tests that need none.'] : []),
-    ...(extra.fullAccess === true ? ['Your commands run without a question in this pod (the pod is the sandbox): the pod reaches the platform and the internet on port 443 and no other address in the cluster. Still keep to your own folders, and never touch /state, /etc/bridge or the environment.'] : []),
+    ...(extra.fullAccess === true
+      ? [
+          extra.closedNetwork === true
+            ? 'Your commands run without a question in this pod (the pod is the sandbox): the pod reaches the platform and the sites an admin allowed, and no other address. Still keep to your own folders, and never touch /state, /etc/bridge or the environment.'
+            : 'Your commands run without a question in this pod (the pod is the sandbox): the pod reaches the platform and the internet on port 443 and no other address in the cluster. Still keep to your own folders, and never touch /state, /etc/bridge or the environment.',
+        ]
+      : []),
+    ...(extra.closedNetwork === true ? ['Your network is closed: only the sites an admin allowed can be reached, through the pod\'s proxy. A site that is not allowed answers "403 Blocked by the pod network allow list"; do not try to get around it, say which site you need so an admin can allow it.'] : []),
   ].join('\n');
 }
 
@@ -255,6 +382,8 @@ export function buildBridgeConfig(cfg: ClaudePodConfig, runner: PodRunner, publi
     const driven = acp ? { driver: 'acp', acp: { command: spec.acpCommand }, authHome: spec.dir } : {};
     const tools = acp ? { npm_config_store_dir: PNPM_STORE, PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' } : {};
     const kube = kubeconfig !== null ? { KUBECONFIG: kubeconfig } : {};
+    // a closed pod's agent and every command it runs reach the web through the allow-list proxy (the bridge hands a child only the variables its profile names)
+    const net = isClosed(runner) ? Object.fromEntries(proxyEnvFor(cfg).map((e) => [e.name, e.value])) : {};
     profiles[runner.bots.length > 0 ? profileName(b.teamSlug, b.botSlug) : 'default'] =
       agent === 'codex'
         ? {
@@ -269,8 +398,8 @@ export function buildBridgeConfig(cfg: ClaudePodConfig, runner: PodRunner, publi
             ...(fullAccess ? { fullAccess: true } : {}),
             ...(mayPublish && acp ? { publish: true } : {}),
             // No `extraAllowedTools`: that list is Claude Code's. Codex runs with its own sandbox and approval policy, set by the bridge's driver.
-            env: { CODEX_HOME: CODEX_HOME_DIR, HOME: homeDirFor(names.team), ...tools, ...kube },
-            instructions: instructionsFor(b.teamSlug, b.botSlug, mayPublish, 'codex', { acp, kubeconfig, fullAccess, memoryMiB: runMemoryMiB(cfg.resources) }),
+            env: { CODEX_HOME: CODEX_HOME_DIR, HOME: homeDirFor(names.team), ...tools, ...kube, ...net },
+            instructions: instructionsFor(b.teamSlug, b.botSlug, mayPublish, 'codex', { acp, kubeconfig, fullAccess, memoryMiB: runMemoryMiB(cfg.resources), closedNetwork: isClosed(runner) }),
           }
         : {
             agent: 'claude-code',
@@ -281,8 +410,8 @@ export function buildBridgeConfig(cfg: ClaudePodConfig, runner: PodRunner, publi
             // the same switch as Codex's: `bypassPermissions` without `restricted` (the bridge's adapter), only when the run does not say no
             ...(fullAccess ? { fullAccess: true } : {}),
             ...(mayPublish && acp ? { publish: true } : {}),
-            env: { CLAUDE_CONFIG_DIR, HOME: homeDirFor(names.team), DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', ...tools, ...kube },
-            instructions: instructionsFor(b.teamSlug, b.botSlug, mayPublish, 'claude', { acp, kubeconfig, fullAccess, memoryMiB: runMemoryMiB(cfg.resources) }),
+            env: { CLAUDE_CONFIG_DIR, HOME: homeDirFor(names.team), DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', ...tools, ...kube, ...net },
+            instructions: instructionsFor(b.teamSlug, b.botSlug, mayPublish, 'claude', { acp, kubeconfig, fullAccess, memoryMiB: runMemoryMiB(cfg.resources), closedNetwork: isClosed(runner) }),
           };
   }
   return JSON.stringify({ profiles, maxConcurrentRuns: runner.maxConcurrent ?? cfg.defaultConcurrency }, null, 2);
@@ -393,7 +522,10 @@ export function buildDeployment(cfg: ClaudePodConfig, runner: PodRunner, names: 
   const signinFile = opts.signinFile ?? keeper;
   const deployMounts = [...(opts.deployMounts ?? [])].sort((a, b) => a.teamSlug.localeCompare(b.teamSlug));
   // The pod may reach the Kubernetes API (the chart's second policy): only the keeper's pod and the deployer's pod.
-  const podLabels = ownLabels(runner, names, { 'manythreads.io/pod': names.base, ...(keeper || deployMounts.length > 0 ? { [KUBE_API_LABEL]: 'true' } : {}) });
+  // A closed pod (P47-10) carries the label the chart's closed-internet policy selects, and its containers that reach the web get the proxy's address.
+  const closed = isClosed(runner);
+  const net = closed ? proxyEnvFor(cfg) : [];
+  const podLabels = ownLabels(runner, names, { 'manythreads.io/pod': names.base, ...(keeper || deployMounts.length > 0 ? { [KUBE_API_LABEL]: 'true' } : {}), ...(closed ? { [EGRESS_LABEL]: EGRESS_CLOSED } : {}) });
   const acp = cfg.driver === 'acp';
   const node = isNodeLabelValue(opts.node) ? opts.node : null;
   const publishing = publisherOn(cfg);
@@ -465,6 +597,7 @@ export function buildDeployment(cfg: ClaudePodConfig, runner: PodRunner, names: 
                 { name: spec.homeVar, value: spec.dir },
                 // A Codex process in a pod loses OPENAI_API_KEY (an API key would go around the platform's model gateway): the bridge reads this switch.
                 ...(codex ? [{ name: 'MANYTHREADS_BRIDGE_IN_POD', value: '1' }] : []),
+                ...net,
               ],
               securityContext: { ...NO_PRIVILEGE, readOnlyRootFilesystem: true },
               // /health wants the key, which a probe cannot carry: the port answering is the signal
@@ -518,6 +651,7 @@ export function buildDeployment(cfg: ClaudePodConfig, runner: PodRunner, names: 
               env: [
                 { name: 'HOME', value: '/tmp' },
                 { name: 'REPO_SYNC_SCRATCH', value: REPO_SYNC_SCRATCH },
+                ...net,
               ],
               securityContext: { ...NO_PRIVILEGE, readOnlyRootFilesystem: true },
               resources: { requests: { cpu: '10m', memory: '32Mi' }, limits: { memory: '256Mi' } },
@@ -543,6 +677,7 @@ export function buildDeployment(cfg: ClaudePodConfig, runner: PodRunner, names: 
                     env: [
                       { name: 'PUBLISHER_SERVER_URL', value: cfg.serverUrl },
                       { name: 'HOME', value: '/tmp' },
+                      ...net,
                     ],
                     securityContext: { ...NO_PRIVILEGE, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: PUBLISHER_UID, runAsGroup: PUBLISHER_UID },
                     resources: cfg.publisher.resources,

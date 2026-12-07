@@ -9,6 +9,10 @@ import { BotRunnerId } from '../../ids.ts';
 /** The most host names an admin can add of their own. */
 export const POD_NETWORK_HOSTS_MAX = 100;
 
+/** What a closed runner with nothing allowed says on its row (and in its status detail): it is not silently broken. */
+export const POD_NETWORK_CLOSED_EMPTY =
+  'Closed, and no site is allowed yet: this pod can reach only this platform and its own agent service. Tick a group or add a host in Pod network to let it reach more.';
+
 /** The workspace-wide choice, or a runner's own: `inherit` follows the workspace choice. */
 export const PodNetworkMode = z.enum(['open', 'closed']);
 export type PodNetworkMode = z.infer<typeof PodNetworkMode>;

@@ -536,7 +536,7 @@ function RunnerRow({
           </div>
         ) : null}
         {where ? <div className={`rn-detail rn-place ${where.tone}`} data-testid="runner-place" data-state={placement?.state ?? 'unknown'}>{where.text}</div> : null}
-        {r.status !== 'ready' && r.status !== 'off' && r.statusDetail ? <div className="rn-detail">{r.statusDetail}</div> : null}
+        {r.status !== 'off' && r.statusDetail && (r.status !== 'ready' || r.statusDetail !== network?.note) ? <div className="rn-detail">{r.statusDetail}</div> : null}
         {stuckOn ? <div className="rn-detail faint" id={stuckId}>{stuckOn}</div> : null}
       </div>
       <div className="rn-actions">

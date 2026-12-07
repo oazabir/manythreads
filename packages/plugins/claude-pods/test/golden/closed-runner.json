@@ -1,0 +1,958 @@
+[
+  {
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "metadata": {
+      "name": "claude-egress-allow",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-egress-proxy",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+      }
+    },
+    "data": {
+      "allow.txt": "# The sites a closed pod may reach (written by the platform from Settings > Runners > Pod network; one per line).\n*.githubusercontent.com\napi.anthropic.com\nclaude.ai\nconsole.anthropic.com\ngithub.com\npypi.org\nregistry.npmjs.org\nstatsig.anthropic.com\n"
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "ConfigMap",
+    "metadata": {
+      "name": "claude-team-claude-engineering-config",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+        "manythreads.io/team": "engineering",
+        "manythreads.io/team-id": "t-eng"
+      }
+    },
+    "data": {
+      "config.json": "{\n  \"profiles\": {\n    \"engineering--engineer\": {\n      \"agent\": \"claude-code\",\n      \"driver\": \"acp\",\n      \"acp\": {\n        \"command\": \"claude-agent-acp\"\n      },\n      \"authHome\": \"/state/claude\",\n      \"workdir\": \"/work/engineering/engineer\",\n      \"modelAliases\": {\n        \"smart\": \"opus\",\n        \"fast\": \"haiku\",\n        \"default\": \"sonnet\"\n      },\n      \"extraAllowedTools\": [\n        \"Bash(mt-git status:*)\",\n        \"Bash(mt-git diff:*)\",\n        \"Bash(mt-git log:*)\",\n        \"Bash(mt-git show:*)\",\n        \"Bash(mt-git rev-parse:*)\",\n        \"Bash(mt-git add:*)\",\n        \"Bash(mt-git commit:*)\",\n        \"Bash(mt-git switch:*)\",\n        \"Bash(mt-git checkout -b:*)\",\n        \"Bash(mt-git branch --show-current)\",\n        \"Bash(mt-git fast-forward:*)\",\n        \"Bash(mt-git record-push:*)\",\n        \"Bash(mt-git record-fetch)\",\n        \"Bash(mt-publish:*)\"\n      ],\n      \"publish\": true,\n      \"env\": {\n        \"CLAUDE_CONFIG_DIR\": \"/state/claude\",\n        \"HOME\": \"/state/home/engineering\",\n        \"DISABLE_AUTOUPDATER\": \"1\",\n        \"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC\": \"1\",\n        \"npm_config_store_dir\": \"/work/.pnpm-store\",\n        \"PLAYWRIGHT_BROWSERS_PATH\": \"/ms-playwright\",\n        \"HTTPS_PROXY\": \"http://claude-egress-proxy.bots.svc:3128\",\n        \"HTTP_PROXY\": \"http://claude-egress-proxy.bots.svc:3128\",\n        \"https_proxy\": \"http://claude-egress-proxy.bots.svc:3128\",\n        \"http_proxy\": \"http://claude-egress-proxy.bots.svc:3128\",\n        \"NO_PROXY\": \"localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc\",\n        \"no_proxy\": \"localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc\"\n      },\n      \"instructions\": \"Your runner is a shared Claude Code runner.\\nYou run on the team's agent pod, not on a person's machine. Your working folder is /work/engineering/engineer; work inside it only.\\nThe team's repository of record for each project is /work/engineering/repos/<project>.git: one shared copy per team, which every bot of the team reaches. Your own clone of a project is /work/engineering/engineer/<project>.\\nFor git, use `mt-git` in place of `git`: `status`, `diff`, `log`, `show`, `rev-parse`, `add`, `commit -m \\\"<text>\\\"`, `switch`, `checkout -b <branch>`, `branch --show-current` and `fast-forward <commit or refs/record/branch>`, inside the project folder. Plain `git` is not available to you, and `mt-git` refuses any other command or option.\\nRun each command by itself: go into the project folder with a `cd` of its own (it lasts for your later commands), then one command per call, never joined with `&&`, `;` or `|` (read a file with your Read tool and search with Grep, not `head` or `grep` behind a pipe). A tool result too long to show is saved to a file: read that file with your Read tool, in parts, never with `python3`, `cat` or `jq`. A command joined to another, or one of those, is not on your allowed list and waits for a person to approve it.\\nEvery card is worked on its own branch, `card-` plus the first eight characters of the card id. Share it with `mt-git record-push <branch>` (never `main`) and bring the others' in with `mt-git record-fetch`: their branches appear as `refs/record/<branch>` (start your own from one with `mt-git checkout -b <branch> refs/record/<branch>`; when another bot pushed to the branch you are on, bring yours up to it with `mt-git record-fetch` then `mt-git fast-forward refs/record/<branch>`, never by editing files under `.git`).\\nDo not read, copy or print anything that holds a sign-in or a key (the runner's state folders, `/etc/bridge`, the environment): it is not yours to use.\\nTo publish a tested card, run `mt-publish check <project>` and then `mt-publish publish <project> <card id> <tested commit> \\\"<title>\\\"` with the request's text on standard input. The title starts with the task id the card or the request names (for example `ENG-42: fix the rota`); when neither names one, it is the card's title. When the card names whose name the commit carries, add the author name and email as the last two arguments, exactly as given.\\n`mt-publish` makes one commit of the whole change, pushes the card's branch and opens the pull request (merge request on GitLab). You never hold the push token and never push to the main branch yourself.\\nA browser (Chromium) is installed for Playwright checks; run it headless, there is no display.\\nYour commands and the agent share 4 GB of memory. A command that runs out of memory is stopped (exit code 137, \\\"Killed\\\") and your run goes on: do not run it again as it was. Run focused checks: the typecheck and tests of the package you changed, one test file at a time, `vitest --maxWorkers=1`; never a whole-repository typecheck, lint or test run, and never a bigger `--max-old-space-size` or `NODE_OPTIONS`.\\nA command that takes a long time is waited for in the same turn: poll it until it has ended before you answer.\\nPost your answer and reports with the manythreads tools, not by writing files for people to find.\\nInstall packages with `pnpm install --frozen-lockfile`; the pod keeps one package store for all clones. There is no database in this pod, so run only tests that need none.\\nYour network is closed: only the sites an admin allowed can be reached, through the pod's proxy. A site that is not allowed answers \\\"403 Blocked by the pod network allow list\\\"; do not try to get around it, say which site you need so an admin can allow it.\"\n    }\n  },\n  \"maxConcurrentRuns\": 2\n}",
+      "repos.txt": "engineering engineer app main https://github.com/acme/app.git\n"
+    }
+  },
+  {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "claude-egress-proxy",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-egress-proxy",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+      }
+    },
+    "spec": {
+      "replicas": 1,
+      "selector": {
+        "matchLabels": {
+          "app.kubernetes.io/component": "claude-egress-proxy",
+          "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app.kubernetes.io/name": "manythreads",
+            "app.kubernetes.io/component": "claude-egress-proxy",
+            "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "enableServiceLinks": false,
+          "terminationGracePeriodSeconds": 10,
+          "securityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "runAsGroup": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "containers": [
+            {
+              "name": "proxy",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "/usr/bin/tini",
+                "--",
+                "node",
+                "/opt/claude-pod/egress-proxy.mjs"
+              ],
+              "env": [
+                {
+                  "name": "EGRESS_ALLOW_FILE",
+                  "value": "/etc/egress/allow.txt"
+                },
+                {
+                  "name": "EGRESS_PORT",
+                  "value": "3128"
+                }
+              ],
+              "ports": [
+                {
+                  "name": "proxy",
+                  "containerPort": 3128
+                }
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "readinessProbe": {
+                "tcpSocket": {
+                  "port": 3128
+                },
+                "initialDelaySeconds": 2,
+                "periodSeconds": 5
+              },
+              "livenessProbe": {
+                "tcpSocket": {
+                  "port": 3128
+                },
+                "initialDelaySeconds": 15,
+                "periodSeconds": 20,
+                "failureThreshold": 6
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "32Mi"
+                },
+                "limits": {
+                  "memory": "192Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "allow",
+                  "mountPath": "/etc/egress",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "volumes": [
+            {
+              "name": "allow",
+              "configMap": {
+                "name": "claude-egress-allow"
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "apps/v1",
+    "kind": "Deployment",
+    "metadata": {
+      "name": "claude-team-claude-engineering",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+        "manythreads.io/team": "engineering",
+        "manythreads.io/team-id": "t-eng"
+      }
+    },
+    "spec": {
+      "replicas": 1,
+      "strategy": {
+        "type": "Recreate"
+      },
+      "selector": {
+        "matchLabels": {
+          "manythreads.io/pod": "claude-team-claude-engineering"
+        }
+      },
+      "template": {
+        "metadata": {
+          "labels": {
+            "app.kubernetes.io/name": "manythreads",
+            "app.kubernetes.io/component": "claude-pod",
+            "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+            "manythreads.io/runner": "team-claude",
+            "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+            "manythreads.io/team": "engineering",
+            "manythreads.io/team-id": "t-eng",
+            "manythreads.io/pod": "claude-team-claude-engineering",
+            "manythreads.io/kube-api": "true",
+            "manythreads.io/egress": "closed"
+          },
+          "annotations": {
+            "manythreads.io/upload-id": "up-1",
+            "manythreads.io/profiles-sha": "7a7db24d702533ec"
+          }
+        },
+        "spec": {
+          "automountServiceAccountToken": false,
+          "serviceAccountName": "claude-team-claude-keeper",
+          "enableServiceLinks": false,
+          "terminationGracePeriodSeconds": 30,
+          "securityContext": {
+            "runAsNonRoot": true,
+            "runAsUser": 1000,
+            "runAsGroup": 1000,
+            "seccompProfile": {
+              "type": "RuntimeDefault"
+            }
+          },
+          "initContainers": [
+            {
+              "name": "prepare",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "sh",
+                "-c",
+                "install -d -o 1000 -g 1000 -m 0700 /state/claude /state/home /state/bridge /state/home/engineering /state/bridge/engineering && install -d -o 1000 -g 1000 -m 0755 /work /work/.pnpm-store && if [ -f /creds/.credentials.json ] && { [ ! -f /state/claude/.credentials.json ] || [ \"$(cat /creds/upload-id 2>/dev/null)\" != \"$(cat /state/claude/.upload-id 2>/dev/null)\" ]; }; then install -o 1000 -g 1000 -m 0600 /creds/.credentials.json /state/claude/.credentials.json && install -o 1000 -g 1000 -m 0600 /creds/upload-id /state/claude/.upload-id; fi"
+              ],
+              "securityContext": {
+                "runAsNonRoot": false,
+                "runAsUser": 0,
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ],
+                  "add": [
+                    "CHOWN",
+                    "DAC_OVERRIDE",
+                    "FOWNER"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                }
+              },
+              "resources": {
+                "limits": {
+                  "memory": "64Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "state",
+                  "mountPath": "/state"
+                },
+                {
+                  "name": "work",
+                  "mountPath": "/work"
+                },
+                {
+                  "name": "creds",
+                  "mountPath": "/creds",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "containers": [
+            {
+              "name": "bridge",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "/usr/bin/tini",
+                "--",
+                "node",
+                "/opt/bridge/bridge.mjs",
+                "--config",
+                "/etc/bridge/config.json",
+                "--listen",
+                "0.0.0.0:8650",
+                "--state-dir",
+                "/state/bridge/engineering",
+                "--repos-file",
+                "/run/repos/repos.txt"
+              ],
+              "ports": [
+                {
+                  "name": "bridge",
+                  "containerPort": 8650
+                }
+              ],
+              "env": [
+                {
+                  "name": "AGENT_BRIDGE_API_KEY",
+                  "valueFrom": {
+                    "secretKeyRef": {
+                      "name": "claude-team-claude-engineering-key",
+                      "key": "api-key"
+                    }
+                  }
+                },
+                {
+                  "name": "HOME",
+                  "value": "/state/home/engineering"
+                },
+                {
+                  "name": "CLAUDE_CONFIG_DIR",
+                  "value": "/state/claude"
+                },
+                {
+                  "name": "HTTPS_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "HTTP_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "https_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "http_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "NO_PROXY",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                },
+                {
+                  "name": "no_proxy",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                }
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "readinessProbe": {
+                "tcpSocket": {
+                  "port": 8650
+                },
+                "initialDelaySeconds": 3,
+                "periodSeconds": 5,
+                "failureThreshold": 12
+              },
+              "livenessProbe": {
+                "tcpSocket": {
+                  "port": 8650
+                },
+                "initialDelaySeconds": 30,
+                "periodSeconds": 20,
+                "failureThreshold": 6
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "250m",
+                  "memory": "512Mi"
+                },
+                "limits": {
+                  "memory": "4Gi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "state",
+                  "mountPath": "/state"
+                },
+                {
+                  "name": "work",
+                  "mountPath": "/work"
+                },
+                {
+                  "name": "tmp",
+                  "mountPath": "/tmp"
+                },
+                {
+                  "name": "dshm",
+                  "mountPath": "/dev/shm"
+                },
+                {
+                  "name": "config",
+                  "mountPath": "/etc/bridge",
+                  "readOnly": true
+                },
+                {
+                  "name": "repos",
+                  "mountPath": "/run/repos"
+                },
+                {
+                  "name": "publish",
+                  "mountPath": "/run/publish"
+                }
+              ]
+            },
+            {
+              "name": "keeper",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "node",
+                "/opt/claude-pod/keeper.mjs"
+              ],
+              "env": [
+                {
+                  "name": "KEEPER_NAMESPACE",
+                  "value": "bots"
+                },
+                {
+                  "name": "KEEPER_SECRET",
+                  "value": "claude-team-claude-credentials"
+                }
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "5m",
+                  "memory": "24Mi"
+                },
+                "limits": {
+                  "memory": "96Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "state",
+                  "mountPath": "/state/claude",
+                  "subPath": "claude",
+                  "readOnly": true
+                },
+                {
+                  "name": "keeper-token",
+                  "mountPath": "/var/run/secrets/keeper",
+                  "readOnly": true
+                }
+              ]
+            },
+            {
+              "name": "repo-sync",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "sh",
+                "/opt/claude-pod/repo-sync.sh"
+              ],
+              "env": [
+                {
+                  "name": "HOME",
+                  "value": "/tmp"
+                },
+                {
+                  "name": "REPO_SYNC_SCRATCH",
+                  "value": "/run/sync"
+                },
+                {
+                  "name": "HTTPS_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "HTTP_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "https_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "http_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "NO_PROXY",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                },
+                {
+                  "name": "no_proxy",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                }
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                },
+                "readOnlyRootFilesystem": true
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "10m",
+                  "memory": "32Mi"
+                },
+                "limits": {
+                  "memory": "256Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "work",
+                  "mountPath": "/work"
+                },
+                {
+                  "name": "tmp",
+                  "mountPath": "/tmp"
+                },
+                {
+                  "name": "repo-sync-scratch",
+                  "mountPath": "/run/sync"
+                },
+                {
+                  "name": "config",
+                  "mountPath": "/etc/bridge",
+                  "readOnly": true
+                },
+                {
+                  "name": "repos",
+                  "mountPath": "/run/repos",
+                  "readOnly": true
+                }
+              ]
+            },
+            {
+              "name": "publisher",
+              "image": "manythreads/claude-pod:1",
+              "imagePullPolicy": "IfNotPresent",
+              "command": [
+                "node",
+                "/opt/claude-pod/publisher.mjs",
+                "serve"
+              ],
+              "env": [
+                {
+                  "name": "PUBLISHER_SERVER_URL",
+                  "value": "http://manythreads-server.manythreads.svc:3000"
+                },
+                {
+                  "name": "HOME",
+                  "value": "/tmp"
+                },
+                {
+                  "name": "HTTPS_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "HTTP_PROXY",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "https_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "http_proxy",
+                  "value": "http://claude-egress-proxy.bots.svc:3128"
+                },
+                {
+                  "name": "NO_PROXY",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                },
+                {
+                  "name": "no_proxy",
+                  "value": "localhost,127.0.0.1,::1,.svc,.cluster.local,manythreads-server.manythreads.svc"
+                }
+              ],
+              "securityContext": {
+                "allowPrivilegeEscalation": false,
+                "capabilities": {
+                  "drop": [
+                    "ALL"
+                  ]
+                },
+                "seccompProfile": {
+                  "type": "RuntimeDefault"
+                },
+                "readOnlyRootFilesystem": true,
+                "runAsNonRoot": true,
+                "runAsUser": 1001,
+                "runAsGroup": 1001
+              },
+              "resources": {
+                "requests": {
+                  "cpu": "50m",
+                  "memory": "64Mi"
+                },
+                "limits": {
+                  "memory": "256Mi"
+                }
+              },
+              "volumeMounts": [
+                {
+                  "name": "work",
+                  "mountPath": "/work",
+                  "readOnly": true
+                },
+                {
+                  "name": "publish",
+                  "mountPath": "/run/publish"
+                },
+                {
+                  "name": "publisher-tmp",
+                  "mountPath": "/tmp"
+                },
+                {
+                  "name": "push-0",
+                  "mountPath": "/etc/publisher-push/engineering",
+                  "readOnly": true
+                }
+              ]
+            }
+          ],
+          "volumes": [
+            {
+              "name": "state",
+              "persistentVolumeClaim": {
+                "claimName": "claude-team-claude-state"
+              }
+            },
+            {
+              "name": "work",
+              "persistentVolumeClaim": {
+                "claimName": "claude-team-claude-engineering-work"
+              }
+            },
+            {
+              "name": "tmp",
+              "emptyDir": {
+                "sizeLimit": "2Gi"
+              }
+            },
+            {
+              "name": "config",
+              "configMap": {
+                "name": "claude-team-claude-engineering-config"
+              }
+            },
+            {
+              "name": "repos",
+              "emptyDir": {
+                "sizeLimit": "8Mi"
+              }
+            },
+            {
+              "name": "repo-sync-scratch",
+              "emptyDir": {
+                "medium": "Memory",
+                "sizeLimit": "4Mi"
+              }
+            },
+            {
+              "name": "publish",
+              "emptyDir": {
+                "sizeLimit": "1Mi"
+              }
+            },
+            {
+              "name": "publisher-tmp",
+              "emptyDir": {
+                "medium": "Memory",
+                "sizeLimit": "32Mi"
+              }
+            },
+            {
+              "name": "push-0",
+              "secret": {
+                "secretName": "hermes-engineering-push",
+                "defaultMode": 292,
+                "optional": true
+              }
+            },
+            {
+              "name": "dshm",
+              "emptyDir": {
+                "medium": "Memory",
+                "sizeLimit": "1Gi"
+              }
+            },
+            {
+              "name": "keeper-token",
+              "projected": {
+                "sources": [
+                  {
+                    "serviceAccountToken": {
+                      "path": "token",
+                      "expirationSeconds": 3600
+                    }
+                  },
+                  {
+                    "configMap": {
+                      "name": "kube-root-ca.crt",
+                      "items": [
+                        {
+                          "key": "ca.crt",
+                          "path": "ca.crt"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "creds",
+              "secret": {
+                "secretName": "claude-team-claude-credentials",
+                "defaultMode": 256,
+                "optional": true
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "PersistentVolumeClaim",
+    "metadata": {
+      "name": "claude-team-claude-engineering-work",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+        "manythreads.io/team": "engineering",
+        "manythreads.io/team-id": "t-eng"
+      }
+    },
+    "spec": {
+      "accessModes": [
+        "ReadWriteOnce"
+      ],
+      "storageClassName": "local-path",
+      "resources": {
+        "requests": {
+          "storage": "20Gi"
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "PersistentVolumeClaim",
+    "metadata": {
+      "name": "claude-team-claude-state",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00"
+      }
+    },
+    "spec": {
+      "accessModes": [
+        "ReadWriteOnce"
+      ],
+      "storageClassName": "local-path",
+      "resources": {
+        "requests": {
+          "storage": "256Mi"
+        }
+      }
+    }
+  },
+  {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "Role",
+    "metadata": {
+      "name": "claude-team-claude-keeper",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00"
+      }
+    },
+    "rules": [
+      {
+        "apiGroups": [
+          ""
+        ],
+        "resources": [
+          "secrets"
+        ],
+        "resourceNames": [
+          "claude-team-claude-credentials"
+        ],
+        "verbs": [
+          "get",
+          "patch"
+        ]
+      }
+    ]
+  },
+  {
+    "apiVersion": "rbac.authorization.k8s.io/v1",
+    "kind": "RoleBinding",
+    "metadata": {
+      "name": "claude-team-claude-keeper",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00"
+      }
+    },
+    "roleRef": {
+      "apiGroup": "rbac.authorization.k8s.io",
+      "kind": "Role",
+      "name": "claude-team-claude-keeper"
+    },
+    "subjects": [
+      {
+        "kind": "ServiceAccount",
+        "name": "claude-team-claude-keeper",
+        "namespace": "bots"
+      }
+    ]
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {
+      "name": "claude-team-claude-credentials",
+      "namespace": "bots"
+    },
+    "data": {
+      ".credentials.json": "eyJtYWRlIjoidXAifQ==",
+      "upload-id": "dXAtMQ=="
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {
+      "name": "claude-team-claude-engineering-key",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+        "manythreads.io/team": "engineering",
+        "manythreads.io/team-id": "t-eng"
+      }
+    },
+    "type": "Opaque",
+    "stringData": {
+      "api-key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "claude-egress-proxy",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-egress-proxy",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+      }
+    },
+    "spec": {
+      "selector": {
+        "app.kubernetes.io/component": "claude-egress-proxy",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods"
+      },
+      "ports": [
+        {
+          "name": "proxy",
+          "port": 3128,
+          "targetPort": 3128
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "Service",
+    "metadata": {
+      "name": "claude-team-claude-engineering",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00",
+        "manythreads.io/team": "engineering",
+        "manythreads.io/team-id": "t-eng"
+      }
+    },
+    "spec": {
+      "selector": {
+        "manythreads.io/pod": "claude-team-claude-engineering"
+      },
+      "ports": [
+        {
+          "name": "bridge",
+          "port": 8650,
+          "targetPort": 8650
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "v1",
+    "kind": "ServiceAccount",
+    "metadata": {
+      "name": "claude-team-claude-keeper",
+      "namespace": "bots",
+      "labels": {
+        "app.kubernetes.io/name": "manythreads",
+        "app.kubernetes.io/component": "claude-pod",
+        "app.kubernetes.io/managed-by": "manythreads-claude-pods",
+        "manythreads.io/runner": "team-claude",
+        "manythreads.io/runner-id": "00000000-0000-4000-8000-teamclaude00"
+      }
+    },
+    "automountServiceAccountToken": false
+  }
+]

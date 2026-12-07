@@ -2,6 +2,7 @@ import { invalid, json, route, type PluginContext, type PluginTx } from '@manyth
 import {
   BotRunnerPathParams,
   DEFAULT_POD_NETWORK,
+  POD_NETWORK_CLOSED_EMPTY,
   GetPodNetworkResponse,
   POD_NETWORK_GROUPS,
   PutPodNetworkRequest,
@@ -47,9 +48,6 @@ async function readSetting(tx: PluginTx, workspaceId: string): Promise<PodNetwor
   return settingOf(row);
 }
 
-/** The words for a closed runner when the admin has switched nothing on: it can reach the platform and its own agent service, and nothing else. */
-export const CLOSED_NOTHING_ALLOWED =
-  'Closed, and no site is allowed yet: this pod can reach only this platform and its own agent service. Tick a group or add a host in Pod network to let it reach more.';
 
 async function present(ctx: PluginContext, tx: PluginTx): Promise<GetPodNetworkResponse> {
   const workspaceId = tx.actor.workspaceId;
@@ -63,7 +61,7 @@ async function present(ctx: PluginContext, tx: PluginTx): Promise<GetPodNetworkR
   const nothing = podNetworkAllowList(setting).length === 0;
   const runners = rows.map((r) => {
     const effective = effectivePodNetwork(r.network, setting.default);
-    return { id: r.id, name: r.name, label: r.label, kind: r.kind, network: r.network, effective, note: effective === 'closed' && nothing ? CLOSED_NOTHING_ALLOWED : null } as PodNetworkRunner;
+    return { id: r.id, name: r.name, label: r.label, kind: r.kind, network: r.network, effective, note: effective === 'closed' && nothing ? POD_NETWORK_CLOSED_EMPTY : null } as PodNetworkRunner;
   });
   return GetPodNetworkResponse.parse({
     setting,
