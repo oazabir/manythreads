@@ -199,9 +199,10 @@ describe('the mode, and what is wanted of the model', () => {
 });
 
 describe('the adapters the bridge cannot hold to the bot\'s grants', () => {
-  it('opencode is refused with a plain line, and no process is started', async () => {
-    h = await acpHarness({ flavor: 'claude', profile: { agent: 'opencode', acp: { command: '/nonexistent/opencode', args: ['acp'] } } });
-    expect(last(await runToEnd(h, { input: 'hi' }))).toMatchObject({ event: 'run.failed', error: expect.stringContaining('OpenCode cannot run yet') });
+  it('opencode runs (its tools are limited by its config, P47-03) and is given the run\'s platform tools', async () => {
+    h = await acpHarness({ flavor: 'claude', profile: { agent: 'opencode' } });
+    expect(last(await runToEnd(h, { input: 'hi [[hello]]', manythreads: { tools: ['files'], mcp: MCP } }))['event']).toBe('run.completed');
+    expect(h.sessions()[0]!['mcpServers']).toHaveLength(1);
   });
 
   it('hermes-acp is refused for a bot with fewer tools than its Hermes has, and runs for one with all of them', async () => {

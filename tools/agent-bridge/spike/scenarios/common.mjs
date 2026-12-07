@@ -21,6 +21,16 @@ export const sanitise = makeSanitiser({
     [process.env.HOME, '<home>'],
   ],
 });
+/** The platform's own model gateway key (read from the Hermes host's env file, never printed or written to a fixture: it is in `secrets`). */
+const gatewayKey = () => {
+  try {
+    for (const l of readFileSync(`${process.env.HOME}/.hermes/.env`, 'utf8').split('\n')) if (l.startsWith('LITELLM_API_KEY=')) return l.slice(16).trim().replace(/^['"]|['"]$/g, '');
+  } catch {
+    // none: the probe fails at the model
+  }
+  return '';
+};
+secrets.push(gatewayKey());
 const baseEnv = () => {
   const e = {};
   for (const k of ['PATH', 'HOME', 'LANG', 'TERM', 'TMPDIR', 'USER', 'SHELL']) if (process.env[k]) e[k] = process.env[k];
@@ -32,6 +42,16 @@ export const AGENTS = {
     cmd: process.execPath,
     args: [`${SPIKE}/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js`],
     env: () => ({ ...baseEnv(), CLAUDE_CODE_EXECUTABLE: process.env.CLAUDE_CODE_EXECUTABLE ?? `${process.env.HOME}/.local/bin/claude` }),
+  },
+  opencode: {
+    cmd: `${SPIKE}/node_modules/.bin/opencode`,
+    args: ['acp'],
+    env: () => ({ ...baseEnv(), HOME: `${SPIKE}/home`, XDG_CONFIG_HOME: `${SPIKE}/home/.config`, XDG_DATA_HOME: `${SPIKE}/home/.local/share`, XDG_CACHE_HOME: `${SPIKE}/home/.cache`, GATEWAY_KEY: gatewayKey() }),
+  },
+  pi: {
+    cmd: process.execPath,
+    args: [`${SPIKE}/node_modules/pi-acp/dist/index.js`],
+    env: () => ({ ...baseEnv(), HOME: `${SPIKE}/home`, PI_CODING_AGENT_DIR: `${SPIKE}/home/.pi/agent`, GATEWAY_KEY: gatewayKey() }),
   },
   codex: {
     cmd: process.execPath,

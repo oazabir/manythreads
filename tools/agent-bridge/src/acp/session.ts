@@ -6,7 +6,7 @@ import { MCP_SERVER_NAME } from '../drivers/claude-code.ts';
 import { cgroupMemoryWatch } from '../memory-watch.ts';
 import { lastLine } from '../process.ts';
 import { CLAUDE_FULL_ACCESS_MODE, FULL_ACCESS_NOT_OFFERED } from '../full-access.ts';
-import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, OPENCODE_REFUSAL, optionFor, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
+import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, optionFor, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
 import { approvalOf, clipText, Frames, KIND_WORDS, mcpServerOf, viewOf } from './frames.ts';
 
 // One run on an ACP adapter (P25-03, docs/plans/acp.md §2): start the adapter process, `initialize`, open the thread's session (resume, else load, else new, as measured
@@ -98,6 +98,8 @@ export function isMissingSession(err: unknown): boolean {
   if (!(err instanceof RequestError)) return false;
   if (err.code === -32002) return /resource not found/i.test(err.message);
   if (err.code !== -32603) return false;
+  // OpenCode (measured): "Internal error: OpenCode service failure" with `data.service: "session"` for an id it does not have
+  if (isRecord(err.data) && err.data['service'] === 'session' && /opencode service failure/i.test(err.message)) return true;
   const details = isRecord(err.data) && typeof err.data['details'] === 'string' ? err.data['details'] : '';
   return /no rollout found/i.test(details);
 }
@@ -129,8 +131,7 @@ export async function runAcp(job: DriverJob): Promise<DriverResult> {
   const token = job.request.manythreads.mcp?.token ?? null;
   const secrets = token === null ? [] : [token];
   const flavor = flavorOf(job.profile.agent);
-  // The adapters that cannot be held to the bot's grants are refused before any process starts.
-  if (flavor === 'opencode') return { ok: false, error: OPENCODE_REFUSAL };
+  // The adapters that cannot be held to the bot's grants are refused before any process starts (OpenCode can: `opencodePermission`).
   if (flavor === 'hermes') {
     const problem = hermesGrantProblem(job);
     if (problem !== null) return { ok: false, error: problem };

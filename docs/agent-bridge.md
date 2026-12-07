@@ -143,7 +143,7 @@ owns the agent's sign-in (see "Security notes"); none of it needs root except th
 | `claude` (Claude Code) | 2.1.323 | already on the host, signed in |
 | `codex` (Codex) | 0.166.0 | already on the host, signed in with ChatGPT |
 | `hermes` | 0.21.5 | already on the host |
-| `opencode` | not measured | see step 7: refused at run time |
+| `opencode` (`opencode-ai`) | **1.19.6** | npm, installed by you, exact version; measured 2026-12-07 (step 7) |
 
 **1. Install the two adapters, once, in a folder of their own** (not in the repository, and never with a range such as `^0.107`):
 
@@ -237,9 +237,13 @@ Press **Test** (it asks `/health`). Then open the runner's **Sign-in** button:
 With an `authHome` per profile, signing in or out changes only that profile. Without it the tool's folder of the service user is shared by every profile and every terminal session
 of that user, and the confirm names the machine.
 
-**7. OpenCode is not enabled.** A profile `{"agent": "opencode"}` is accepted by the config and by the runner form, and a run on it is **refused** with "OpenCode cannot run yet: it
-has not been checked that its tools can be limited to what the bot may do." Do not install it for a bot to use before it has been measured like the others
-(`docs/plans/acp.md` section 8, `docs/engineering/conventions.md`). Its Sign-in button answers that sign-in has not been checked.
+**7. OpenCode (P47-03, measured 2026-12-07 on 1.19.6, `docs/spikes/harnesses-measured.md`).** A profile `{"agent": "opencode"}` runs `opencode acp`, one process per run. Its tools are held to the bot's
+grants by the config the bridge puts in `OPENCODE_CONFIG_CONTENT` (the highest layer OpenCode reads): every gated tool (`read`, `edit`, `glob`, `grep`, `list` for files; `bash` for shell; `webfetch`,
+`websearch`, `codesearch` for web) is `allow` when the bot holds that grant and `deny` otherwise, and a denied tool is **not offered to the model at all** (checked against the real program, by the tools it
+lists under each grant, and in a subagent started with `task`, which inherits the denial). Nothing outside the work folder unless the run has full access; no question is ever asked. The project's own
+config, Claude Code's files, other tools' skills and the self-update are switched off for the run. The model is the profile's `model` (`provider/model`, from the machine's own OpenCode config, where
+the provider and its key live); the platform's tools come over HTTP MCP with the bearer header; a thread's session is resumed in a new process with `session/resume`. OpenCode's own sign-in
+(`opencode auth login`) is done on the machine; the Sign-in button still answers that sign-in has not been checked here.
 
 **8. Place a bot and read the card.** In the bot's definition set `placement.runs_on` to the runner's short name, mention the bot in a thread, and watch the run card
 ([Watching a bot work](guide/watching-a-bot-work.md)). One run with a file edit and one with a question to a person (a command the grants do not cover) prove the live steps and the Yes

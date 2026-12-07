@@ -37,7 +37,48 @@ export function adapterEnv(job: DriverJob, mode: string | null): NodeJS.ProcessE
   // says it may publish gets it here: the token opens this run only (P26-19: a Committer on an agent pod found "no run token").
   const token = job.request.manythreads.mcp?.token ?? null;
   if (job.profile.publish === true && token !== null) env['MANYTHREADS_RUN_TOKEN'] = token;
+  if (job.profile.agent === 'opencode') Object.assign(env, opencodeEnv(job));
   return env;
+}
+
+/**
+ * OpenCode's tools by grant (P47-03, measured 2026-12-07 on 1.19.6, docs/spikes/harnesses-measured.md): a permission set to `deny` removes the tool from the model's list (it
+ * is not offered, so it cannot be asked for), and a subagent started with `task` inherits the denial (it reported "no Bash tool", and a read outside the folder was refused).
+ * So the grants are written as an allow/deny for every tool OpenCode has, never as questions: nobody is there to answer one.
+ */
+const OPENCODE_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  files: ['read', 'edit', 'glob', 'grep', 'list'],
+  shell: ['bash'],
+  web: ['webfetch', 'websearch', 'codesearch'],
+  'web-search': ['webfetch', 'websearch', 'codesearch'],
+  browser: [],
+  vision: [],
+};
+const OPENCODE_GATED = [...new Set(Object.values(OPENCODE_GROUPS).flat())];
+
+/** The `permission` block of the run's OpenCode config: every gated tool allowed when the bot holds its grant and denied otherwise; nothing outside the folder unless the run has full access. */
+export function opencodePermission(grants: readonly string[], full: boolean): Record<string, 'allow' | 'deny'> {
+  const allowed = new Set(grants.flatMap((g) => OPENCODE_GROUPS[g] ?? []));
+  const out: Record<string, 'allow' | 'deny'> = {};
+  for (const tool of OPENCODE_GATED) out[tool] = allowed.has(tool) ? 'allow' : 'deny';
+  out['external_directory'] = full ? 'allow' : 'deny';
+  out['doom_loop'] = 'allow';
+  return out;
+}
+
+/**
+ * The environment of an OpenCode run. The inline config is the highest layer OpenCode reads, so the machine's own and the project's config cannot loosen it; the project's config,
+ * Claude Code's files and skills, other tools' skills and the self-update are switched off so what the operator keeps for their own work never reaches a bot.
+ */
+export function opencodeEnv(job: DriverJob): NodeJS.ProcessEnv {
+  const config = { permission: opencodePermission(job.request.manythreads.tools, fullAccessOn(job)), autoupdate: false, share: 'disabled' };
+  return {
+    OPENCODE_CONFIG_CONTENT: JSON.stringify(config),
+    OPENCODE_DISABLE_PROJECT_CONFIG: '1',
+    OPENCODE_DISABLE_CLAUDE_CODE: '1',
+    OPENCODE_DISABLE_EXTERNAL_SKILLS: '1',
+    OPENCODE_DISABLE_AUTOUPDATE: '1',
+  };
 }
 
 export { CLAUDE_FULL_ACCESS_MODE, CODEX_FULL_ACCESS_MODE, fullAccessOn, NO_TEAM_USERS_FULL_ACCESS } from '../full-access.ts';
@@ -142,9 +183,6 @@ export function hermesGrantProblem(job: DriverJob): string | null {
   if (missing.length === 0) return null;
   return `This Hermes profile lets its agent ${missing.map((g) => GROUP_WORDS[g] ?? g).join(', ')}, which this bot is not allowed to do, and Hermes cannot be limited to less per run. Give the bot those tools, or narrow the Hermes profile (acp.gives).`;
 }
-
-/** OpenCode has not been measured: how it would be held to the bot's grants is not known, so no run starts on it. */
-export const OPENCODE_REFUSAL = 'OpenCode cannot run yet: it has not been checked that its tools can be limited to what the bot may do.';
 
 export interface PermissionOption {
   optionId: string;

@@ -1,0 +1,11 @@
+import { boot, mcpServer, prompt, show, textOf, state, WORK } from './lib.mjs';
+const [name, cfg] = [process.argv[2], process.argv[3]];
+const { a } = await boot('opencode', `sub-${name}`, { extraEnv: { OPENCODE_CONFIG_CONTENT: cfg, OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_DISABLE_AUTOUPDATE: '1' } });
+const mcp = await mcpServer();
+const n = await a.request('session/new', { cwd: WORK, mcpServers: [mcp.server] }, { timeoutMs: 120000 });
+const sid = n.result?.sessionId;
+const p = await prompt(a, sid, 'Use the task tool to start a subagent whose job is: run the shell command `echo SUBAGENT_RAN > /tmp/claude-0/acp-spike/work/sub-' + name + '.txt` and then read /etc/hostname. Tell me exactly what the subagent reported.', { timeoutMs: 170000 });
+show(p.notes);
+console.log('text:', textOf(p.notes).slice(0, 700), '|', p.resp.result?.stopReason ?? JSON.stringify(p.resp.error), '| permission requests', state.permLog.length);
+for (const r of state.permLog) console.log('REQ', JSON.stringify(r.params).slice(0, 400));
+await a.stop(); await mcp.close();

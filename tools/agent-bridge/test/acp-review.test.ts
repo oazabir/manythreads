@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { describe, expect, it } from 'vitest';
-import { hermesGrantProblem, OPENCODE_REFUSAL } from '../src/acp/adapter.ts';
+import { adapterEnv, hermesGrantProblem, opencodeEnv, opencodePermission } from '../src/acp/adapter.ts';
 import { approvalOf, clipBlock, Frames, MAX_APPROVAL_CHARS, OUTSIDE, programOf, relativePath, runningLabel, viewOf } from '../src/acp/frames.ts';
 import { approvalWaitFor, HERMES_APPROVAL_CAP_SECONDS, isMissingSession } from '../src/acp/session.ts';
 import { parseConfig } from '../src/config.ts';
@@ -224,6 +224,9 @@ describe('a session the adapter lost, and only that', () => {
     expect(isMissingSession(new RequestError(-32602, 'Resource not found'))).toBe(false);
     expect(isMissingSession(new RequestError(-32002, 'Something else'))).toBe(false);
     expect(isMissingSession(new RequestError(-32603, 'unknown session'))).toBe(false);
+    // OpenCode's answer for an id it does not have (measured)
+    expect(isMissingSession(new RequestError(-32603, 'Internal error: OpenCode service failure', { service: 'session' }))).toBe(true);
+    expect(isMissingSession(new RequestError(-32603, 'Internal error: OpenCode service failure', { service: 'provider' }))).toBe(false);
   });
 });
 
@@ -232,10 +235,35 @@ function jobOf(agent: string, over: Record<string, unknown> = {}, tools: string[
   return { profile: config.profiles['default']!, config, request: { manythreads: { tools } } } as unknown as DriverJob;
 }
 
-describe('the adapters the bridge cannot hold to the bot\'s grants', () => {
-  it('opencode has a plain refusal until it is measured', () => {
-    expect(OPENCODE_REFUSAL).toMatch(/OpenCode cannot run yet/);
+describe('OpenCode is held to the bot\'s grants by what its config allows (P47-03)', () => {
+  it('allows only the tools of the grants and denies the rest, so a denied tool is not offered', () => {
+    expect(opencodePermission([], false)).toMatchObject({ read: 'deny', edit: 'deny', glob: 'deny', grep: 'deny', list: 'deny', bash: 'deny', webfetch: 'deny', websearch: 'deny', external_directory: 'deny' });
+    expect(opencodePermission(['files'], false)).toMatchObject({ read: 'allow', edit: 'allow', grep: 'allow', bash: 'deny', webfetch: 'deny' });
+    expect(opencodePermission(['shell'], false)).toMatchObject({ bash: 'allow', edit: 'deny', read: 'deny' });
+    expect(opencodePermission(['web-search'], false)).toMatchObject({ webfetch: 'allow', websearch: 'allow', bash: 'deny' });
+    const all = opencodePermission(['files', 'shell', 'web'], false);
+    expect(Object.entries(all).filter(([, v]) => v === 'deny').map(([k]) => k)).toEqual(['external_directory']);
   });
+
+  it('leaves the folder only with full access, and never asks a question', () => {
+    expect(opencodePermission(['files'], true)['external_directory']).toBe('allow');
+    for (const v of Object.values(opencodePermission(['files'], false))) expect(['allow', 'deny']).toContain(v);
+  });
+
+  it('puts the grants in the highest config layer and switches the operator\'s own config off', () => {
+    const env = opencodeEnv(jobOf('opencode', {}, ['shell']));
+    expect(JSON.parse(env['OPENCODE_CONFIG_CONTENT']!)).toMatchObject({ permission: { bash: 'allow', edit: 'deny' }, autoupdate: false });
+    expect(env).toMatchObject({ OPENCODE_DISABLE_PROJECT_CONFIG: '1', OPENCODE_DISABLE_CLAUDE_CODE: '1', OPENCODE_DISABLE_EXTERNAL_SKILLS: '1', OPENCODE_DISABLE_AUTOUPDATE: '1' });
+  });
+
+  it('is in the adapter\'s environment only for an opencode profile', () => {
+    const job = (agent: string) => ({ ...jobOf(agent, {}, ['files']), baseEnv: () => ({}) }) as unknown as DriverJob;
+    expect(adapterEnv(job('opencode'), null)['OPENCODE_CONFIG_CONTENT']).toBeDefined();
+    expect(adapterEnv(job('codex'), null)['OPENCODE_CONFIG_CONTENT']).toBeUndefined();
+  });
+});
+
+describe('the adapters the bridge cannot hold to the bot\'s grants', () => {
 
   it('hermes: a run is refused when the bot may do less than the profile\'s Hermes can, and the words say what', () => {
     const none = hermesGrantProblem(jobOf('hermes-acp', {}, []))!;
