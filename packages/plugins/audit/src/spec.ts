@@ -547,6 +547,13 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
           : 'A machine was chosen'
         : 'The cluster chooses the machine again',
   }),
+  // Only the mode and the counts: a host name an admin typed is not in the event, so it is not in the row.
+  'bot_runner.pod_network.changed': (e) => ({
+    action: 'bot_runner.pod_network_changed',
+    who: actor(e['actorId']),
+    target: uuid(e['runnerId']) === null ? of('workspace', null) : of('bot_runner', uuid(e['runnerId'])),
+    reason: e['mode'] === 'closed' ? 'Pods reach only the allowed sites' : 'Pods have open internet',
+  }),
   // The server is named by its slug; the words say what kind of change it was, from a fixed list, and never a code, a key or anything about the machine.
   'bot_server.server.changed': (e) => ({
     action: 'bot_server.changed',

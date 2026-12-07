@@ -13,6 +13,8 @@ export const FIELD_MANAGER = MANAGED_BY;
 const FIRST_PASS_DELAY_MS = 20_000;
 /** The events that change which repositories a runner's pod must have. */
 export const PROJECT_EVENTS = ['project.project.created', 'project.project.updated', 'project.project.deleted'] as const;
+/** An admin changed what pods may reach (P47-10): the proxy's list and the pods' labels are brought up to date within seconds, not at the next pass. */
+export const NETWORK_EVENTS = ['bot_runner.pod_network.changed'] as const;
 /** How long after a project event the controller runs a pass (a burst of events makes one pass). A clone then follows within the sync step's own few seconds. */
 export const WAKE_DELAY_MS = 1_000;
 
@@ -48,7 +50,7 @@ export default definePlugin({
     // `provider.claude.pods`: where each runner's pod stands, and the admin's confirmation of a move (read by bot-runners for the Runners page).
     extends: ['provider.claude.pods', 'event.subscribe'],
     // A project that is added, moved or removed wakes the controller within seconds (the repository list reaches the pod's bridge instead of waiting for the next pass).
-    events: { emits: [], consumes: [...PROJECT_EVENTS] },
+    events: { emits: [], consumes: [...PROJECT_EVENTS, ...NETWORK_EVENTS] },
     dependsOn: ['bot-runners', 'projects', 'teams'],
   },
   register(ctx) {
@@ -75,6 +77,8 @@ export function platformSource(ctx: PluginContext): RunnerSource {
       return [...claude.map((r): PodRunner => ({ ...r, agent: 'claude' })), ...codex.map((r): PodRunner => ({ ...r, agent: 'codex' }))];
     },
     report: (state) => runnersProvider().reportPodState(state),
+    // the sites the admins allowed a closed pod to reach (P47-10); a provider from before that has none to give
+    networkAllow: async () => (await runnersProvider().podNetworkAllow?.()) ?? [],
     // the deployer's login, made by the Hermes pods (P26-11); without that plugin's controller there is none and a deployer bot of an agent pod gets no kubeconfig
     deployerKubeconfig: async (team) => ctx.providers.get<DeployKubeconfigProvider>('deploy.kubeconfig')?.ensure({ team }) ?? null,
     publishersForTeams: (teamIds) =>
@@ -235,7 +239,7 @@ export function startController(ctx: PluginContext, env: NodeJS.ProcessEnv): voi
   }, FIRST_PASS_DELAY_MS).unref();
   // a project change runs a pass soon, so the repository list reaches the pod in seconds
   const wake = createWake(tick);
-  for (const type of PROJECT_EVENTS) ctx.events.subscribe(type, async () => wake());
+  for (const type of [...PROJECT_EVENTS, ...NETWORK_EVENTS]) ctx.events.subscribe(type, async () => wake());
 }
 
 export { namesFor as claudePodNames };

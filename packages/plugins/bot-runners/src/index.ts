@@ -2,6 +2,7 @@ import { definePlugin } from '@manythreads/sdk';
 import { registerDataSteps } from './data-steps.ts';
 import { createModelRuntime } from './model-runtime.ts';
 import { createBotRunnersProvider } from './resolve.ts';
+import { registerPodNetworkRoutes } from './pod-network.ts';
 import { registerRoutes } from './routes.ts';
 import { registerServerRoutes } from './server-routes.ts';
 import { refreshServerSignIns } from './server-signin.ts';
@@ -35,6 +36,7 @@ export default definePlugin({
         'bot_runner.availability.changed',
         'bot_runner.default.changed',
         'bot_runner.node.changed',
+        'bot_runner.pod_network.changed',
         'bot_runner.terms.accepted',
         'bot_server.server.changed',
         'claude_pod.credentials.uploaded',
@@ -60,6 +62,7 @@ export default definePlugin({
     // The runtime that answers a bot placed on an LLM gateway runner (P19-10): a loop of model turns and tool calls, with no process. The run job picks it by the runner's kind.
     ctx.providers.register('bot_runtime', createModelRuntime(ctx));
     registerRoutes(ctx, tunnel);
+    registerPodNetworkRoutes(ctx);
     // One-off changes to existing rows, audited (P35-01: the runners that existed before full access became the default are switched on once).
     registerDataSteps(ctx);
     registerServerRoutes({ ctx, registry: tunnel, socket: { onConnected: (server) => void refreshServerSignIns(ctx, tunnel, server) } });

@@ -385,7 +385,8 @@ botRunners:
 # (deploy/images/agent-pod) and imported into k3s. `useFake` swaps in the stand-in image (a script that prints a canned reply) for a check without a real sign-in: turn it on for
 # a short window only.
 #   egress.mode  public443   the pod reaches the public internet on port 443 (the Claude service and git hosts), like the Hermes pods; no private address
-#                serverOnly  the pod reaches only DNS and the platform's server (the stand-in image needs nothing else)
+#                serverOnly  the pod reaches only DNS and the platform's server (the stand-in image needs nothing else); the allow-list proxy of a closed runner has no public egress either
+#   A runner an admin sets to closed (Settings > Runners > Pod network) is held by a separate policy to DNS, the server and the allow-list proxy; this ceiling still applies to the proxy.
 claudePod:
   enabled: false
   image: manythreads/claude-pod:1

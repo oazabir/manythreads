@@ -53,7 +53,38 @@ describe.skipIf(!haveHelm)('the chart (P19-05)', () => {
     // the main policy no longer lets every pod reach the API address and port
     expect(main).not.toContain(`port: ${port},`);
     expect(main).not.toContain('kube-api');
-    expect(docsOf(r.out, 'NetworkPolicy').filter((d) => d.includes('manythreads-claude-pods')).length).toBe(2);
+    // the main policy, the cluster API policy and the closed-internet policy (P47-10)
+    expect(docsOf(r.out, 'NetworkPolicy').filter((d) => d.includes('manythreads-claude-pods')).length).toBe(3);
+  });
+
+  it('closed internet (P47-10): a pod labelled closed is out of the public-443 policy and may reach only DNS, the server and the allow-list proxy; the proxy takes only closed pods', () => {
+    const r = render(['--set', 'claudePod.enabled=true']);
+    expect(r.code, r.out).toBe(0);
+    const policies = docsOf(r.out, 'NetworkPolicy');
+    const main = policies.find((d) => /name: manythreads-claude-pods$/m.test(d))!;
+    // the main policy leaves a closed pod out (and keeps every pod with no label, so an open runner is exactly as before)
+    expect(main).toMatch(/key: manythreads\.io\/egress, operator: NotIn, values: \[closed\]/);
+    expect(main).toContain('port: 443');
+    const closed = policies.find((d) => /name: manythreads-claude-pods-closed$/m.test(d))!;
+    expect(closed).toContain('app.kubernetes.io/component: claude-pod, manythreads.io/egress: closed');
+    expect(closed).toContain('port: 8650');
+    expect(closed).toContain('k8s-app: kube-dns');
+    expect(closed).toContain('app.kubernetes.io/component: claude-egress-proxy');
+    expect(closed).toContain('port: 3128');
+    // a closed pod has no way to a public address of its own
+    expect(closed).not.toContain('ipBlock');
+    expect(closed).not.toContain('port: 443');
+    const proxy = policies.find((d) => /name: manythreads-claude-egress-proxy$/m.test(d))!;
+    expect(proxy).toContain('app.kubernetes.io/component: claude-egress-proxy');
+    expect(proxy).toContain('manythreads.io/egress: closed');
+    expect(proxy).toContain('port: 3128');
+    expect(proxy).toContain('port: 443');
+    expect(proxy).toContain('port: 80');
+    expect(proxy).toContain('10.0.0.0/8');
+    // the operator's ceiling: with serverOnly the proxy has no public way out either
+    const serverOnly = docsOf(render(['--set', 'claudePod.enabled=true', '--set', 'claudePod.egress.mode=serverOnly']).out, 'NetworkPolicy').find((d) => /name: manythreads-claude-egress-proxy$/m.test(d))!;
+    expect(serverOnly).not.toContain('ipBlock');
+    expect(serverOnly).not.toContain('port: 443');
   });
 
   it('adds one namespaced Role for the keeper identity, and nothing cluster-wide', () => {

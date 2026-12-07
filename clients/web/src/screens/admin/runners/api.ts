@@ -1,5 +1,13 @@
 import {
   AdoptConnectionRequest,
+  GetPodNetworkResponse,
+  PutPodNetworkRequest,
+  PutPodNetworkResponse,
+  SetRunnerNetworkRequest,
+  SetRunnerNetworkResponse,
+  getPodNetworkRoute,
+  putPodNetworkRoute,
+  setRunnerNetworkRoute,
   AgentLoginResponse,
   AgentLogoutRequest,
   AgentLogoutResponse,
@@ -97,6 +105,14 @@ export const fetchRunnerNodes = (runnerId?: string) =>
 /** `null` lets the cluster choose. A new machine recreates the pods' work volumes empty on it (the page asks first). */
 export const setRunnerNode = (id: string, node: string | null) =>
   call(setRunnerNodeRoute, { request: SetRunnerNodeRequest, response: SetRunnerNodeResponse }, { node }, { id });
+
+/** What agent pods may reach on the internet: the workspace choice, the predefined groups and each pod runner's own choice (P47-10). */
+export const fetchPodNetwork = () => call(getPodNetworkRoute, { response: GetPodNetworkResponse });
+
+export const savePodNetwork = (body: PutPodNetworkRequest) => call(putPodNetworkRoute, { request: PutPodNetworkRequest, response: PutPodNetworkResponse }, body);
+
+export const setRunnerNetwork = (id: string, network: SetRunnerNetworkRequest['network']) =>
+  call(setRunnerNetworkRoute, { request: SetRunnerNetworkRequest, response: SetRunnerNetworkResponse }, { network }, { id });
 
 export const adoptOldConnection = (connectionId: string, body: AdoptConnectionRequest = {}) =>
   call(adoptConnectionRoute, { request: AdoptConnectionRequest, response: AdoptConnectionResponse }, body, { connectionId });

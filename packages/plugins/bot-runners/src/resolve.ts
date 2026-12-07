@@ -1,5 +1,6 @@
 import type { BotRunnersProvider, ClaudePodsProvider, PluginContext, PluginTx, PodRunnerInfo, PodRunnerState, RunnerPlacementCheck, RunnerResolution, RunnerTarget, TeamRunnerInfo } from '@manythreads/sdk';
-import { BotRunnerName, hasSignInScopeChoice, modelRunnerProblem } from '@manythreads/shared';
+import { BotRunnerName, effectivePodNetwork, hasSignInScopeChoice, modelRunnerProblem, type PodNetworkMode, type RunnerNetworkChoice } from '@manythreads/shared';
+import { podNetworkAllow } from './pod-network.ts';
 import { effectiveStatus, RUNNER_SELECT, type RunnerRow } from './rows.ts';
 import { scopeDrift, serverProfileRule } from './servers.ts';
 import { anyTeamSignedIn, followTeams, pruneTeamSignIns, storeTeamSignIn } from './team-signins.ts';
@@ -251,12 +252,14 @@ export async function podNodesByTeam(
 export async function podRunners(ctx: PluginContext, query: { kind: 'claude_cli' | 'codex_cli' }): Promise<PodRunnerInfo[]> {
   return ctx.db.system(async (tx) => {
     const runners = (
-      await tx.query<{ id: string; workspace_id: string; name: string; enabled: boolean; all_teams: boolean; node: string | null; max_concurrent: number | null; full_access: boolean; sign_in_scope: 'shared' | 'per_team' }>(
-        'SELECT id, workspace_id, name, enabled, all_teams, node, max_concurrent, full_access, sign_in_scope FROM app.bot_runners WHERE kind = $1 ORDER BY workspace_id, name',
+      await tx.query<{ id: string; workspace_id: string; name: string; enabled: boolean; all_teams: boolean; node: string | null; max_concurrent: number | null; full_access: boolean; sign_in_scope: 'shared' | 'per_team'; network: RunnerNetworkChoice }>(
+        'SELECT id, workspace_id, name, enabled, all_teams, node, max_concurrent, full_access, sign_in_scope, network FROM app.bot_runners WHERE kind = $1 ORDER BY workspace_id, name',
         [query.kind],
       )
     ).rows;
     const out: PodRunnerInfo[] = [];
+    // each workspace's default (no row: open); a runner's own choice wins (P47-10)
+    const defaults = new Map((await tx.query<{ workspace_id: string; default_network: PodNetworkMode }>('SELECT workspace_id, default_network FROM app.pod_network_settings')).rows.map((d) => [d.workspace_id, d.default_network]));
     for (const r of runners) {
       const teams = (
         await tx.query<{ id: string; slug: string }>(
@@ -278,7 +281,7 @@ export async function podRunners(ctx: PluginContext, query: { kind: 'claude_cli'
                 [teams.map((t) => t.id), r.name],
               )
             ).rows.map((b) => ({ teamId: b.team_id, teamSlug: b.team_slug, botSlug: b.bot_slug }));
-      out.push({ id: r.id, workspaceId: r.workspace_id, name: r.name, enabled: r.enabled, node: r.node, maxConcurrent: r.max_concurrent, fullAccess: r.full_access, teams, allTeams: r.all_teams, bots, signInScope: r.sign_in_scope });
+      out.push({ id: r.id, workspaceId: r.workspace_id, name: r.name, enabled: r.enabled, node: r.node, maxConcurrent: r.max_concurrent, fullAccess: r.full_access, teams, allTeams: r.all_teams, bots, signInScope: r.sign_in_scope, network: effectivePodNetwork(r.network, defaults.get(r.workspace_id) ?? 'open') });
     }
     return out;
   });
@@ -399,6 +402,7 @@ export function createBotRunnersProvider(ctx: PluginContext, tunnel?: TunnelRegi
     kindOf: (tx, query) => kindOf(tx, query),
     teamRunners: (query) => teamRunners(ctx, query),
     podRunners: (query) => podRunners(ctx, query),
+    podNetworkAllow: () => podNetworkAllow(ctx),
     reportPodState: (state) => reportPodState(ctx, state),
     recordUsage: (input) => recordUsage(ctx, input),
     pauseRunner: (input) => pauseRunner(ctx, input),

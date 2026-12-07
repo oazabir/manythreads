@@ -14,19 +14,26 @@ import {
   type ProjectRepo,
   type RepoConfig,
 } from '@manythreads/sdk/pods';
-import { compareSlugs } from '@manythreads/shared';
+import { compareSlugs, POD_NETWORK_CLOSED_EMPTY } from '@manythreads/shared';
 import type { ClaudePodConfig } from './config.ts';
 import {
   BRIDGE_PORT,
   AGENTS,
   buildBridgeConfig,
+  agentOf,
+  allowListFor,
   buildConfigMap,
   buildDeployment,
+  buildEgressAllowMap,
+  buildEgressProxyDeployment,
+  buildEgressProxyService,
   buildKeeperRbac,
   buildKeySecret,
   buildPvc,
   buildService,
   COMPONENT,
+  EGRESS_PROXY_NAME,
+  isClosed,
   MANAGED_BY,
   namesFor,
   PLACEHOLDER_TEAM,
@@ -56,6 +63,8 @@ export interface RunnerSource {
    * that has the deployer bot. Absent in a test that needs none.
    */
   deployerKubeconfig?(team: { id: string; slug: string }): Promise<{ secret: string; key: string } | null>;
+  /** The sites the admins allowed a closed pod to reach (the ticked groups and their own hosts; P47-10). Absent in a test that needs none: then only each agent's own service is allowed. */
+  networkAllow?(): Promise<string[]>;
   /** Tell the catalog how the pod is doing. */
   report?(state: PodRunnerState): Promise<void>;
 }
@@ -152,6 +161,33 @@ export class Reconciler {
 
   /** What the bridge of each team pod was last sent (a hash of the list), so an unchanged list is not sent again. A failed send is not recorded and is tried again. */
   private readonly sentRepos = new Map<string, string>();
+
+  /** The sites the admins allowed, as of this pass (empty: nothing but the platform and each agent's own service is reachable by a closed pod). Set by `reconcileEgressProxy`. */
+  private adminAllow: string[] = [];
+
+  /**
+   * The allow-list proxy of the closed pods (P47-10): while any enabled runner is closed, one proxy Deployment, its Service and its list (a ConfigMap the proxy reads again by itself, so a
+   * changed list needs no restart and the Deployment is the same object every pass). When no runner is closed the proxy is scaled to zero, never deleted. A failure is logged and does not
+   * stop the runners: a closed pod without a working proxy reaches nothing (the chart's policy lets it out only to the proxy), which is the safe way to fail.
+   */
+  async reconcileEgressProxy(runners: readonly PodRunner[]): Promise<void> {
+    const { cfg, k8s } = this;
+    const closed = runners.filter((r) => r.enabled && isClosed(r));
+    if (closed.length === 0) {
+      this.adminAllow = [];
+      const there = await k8s.get('Deployment', cfg.namespace, EGRESS_PROXY_NAME);
+      if (there !== null && ((there.spec as { replicas?: number } | undefined)?.replicas ?? 0) > 0) {
+        await k8s.apply(buildEgressProxyDeployment(cfg, 0));
+        this.log.info('claude-pods: no runner is closed, so the allow-list proxy is stopped');
+      }
+      return;
+    }
+    this.adminAllow = this.source.networkAllow ? await this.source.networkAllow() : [];
+    const hosts = allowListFor(this.adminAllow, new Set(closed.map((r) => agentOf(r))));
+    await k8s.apply(buildEgressAllowMap(cfg, hosts));
+    await k8s.apply(buildEgressProxyService(cfg));
+    await k8s.apply(buildEgressProxyDeployment(cfg, 1));
+  }
 
   /**
    * The push Secret of a team's Hermes pod: the same one the Hermes pods' controller fills (`hermes-<team>-push`). A team whose plain name is taken by another team's pod
@@ -436,7 +472,9 @@ export class Reconciler {
       // a pod that is up takes the repository list now; a pod that is not up starts from the ConfigMap's copy
       for (const { pod, apiKey, repos } of running) await this.pushRepos(pod.runner, pod.names, apiKey, repos);
     }
-    await this.source.report?.({ runnerId: runner.id, status: state.status, detail: state.detail, ...(each ? { teams: teamStates } : {}) });
+    // A closed runner with nothing allowed is said in words on the runner, not left to fail silently: its pod reaches only the platform and its own agent service (P47-10).
+    const detail = state.detail === null && state.status === 'ready' && isClosed(runner) && this.adminAllow.length === 0 ? POD_NETWORK_CLOSED_EMPTY : state.detail;
+    await this.source.report?.({ runnerId: runner.id, status: state.status, detail, ...(each ? { teams: teamStates } : {}) });
     return { runner: runner.name, pod: pods[0]?.names.base ?? shared.base, pods: pods.map((p) => p.names.base), replicas: replicasTotal, node, moving, held: plan.held, state: state.status };
   }
 
@@ -603,6 +641,11 @@ export class Reconciler {
   async reconcileAll(): Promise<RunnerResult[]> {
     const runners = await this.source.runners();
     const results: RunnerResult[] = [];
+    try {
+      await this.reconcileEgressProxy(runners);
+    } catch (err) {
+      this.log.warn(`claude-pods: the allow-list proxy: ${err instanceof Error ? err.message : String(err)}`);
+    }
     for (const runner of runners) {
       try {
         results.push(await this.reconcileRunner(runner));

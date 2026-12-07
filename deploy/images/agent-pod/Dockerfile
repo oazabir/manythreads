@@ -51,6 +51,8 @@ COPY bridge /opt/bridge
 RUN cd /opt/bridge && npm install --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY repo-sync.sh /opt/claude-pod/repo-sync.sh
 COPY keeper.mjs /opt/claude-pod/keeper.mjs
+# The allow-list proxy of the closed pods (P47-10): the same image started as `node /opt/claude-pod/egress-proxy.mjs` by the controller's Deployment `claude-egress-proxy`.
+COPY egress-proxy.mjs /opt/claude-pod/egress-proxy.mjs
 # The publisher container (decision E2, P19-09) is this same image started with `publisher.mjs serve`; the run container calls `mt-publish`, which only talks to it over a socket.
 # The push script and its askpass helper are the workbench's own files (deploy.sh stages them next to this Dockerfile); jq and curl are what the script uses.
 COPY publisher.mjs mt-publish.sh mt-askpass.sh /opt/claude-pod/

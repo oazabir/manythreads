@@ -177,6 +177,7 @@ export * from './bot_runner.sign_in_scope.changed.ts';
 export * from './bot_runner.availability.changed.ts';
 export * from './bot_runner.default.changed.ts';
 export * from './bot_runner.node.changed.ts';
+export * from './bot_runner.pod_network.changed.ts';
 export * from './bot_server.server.changed.ts';
 export * from './bot_runner.terms.accepted.ts';
 export * from './claude_pod.credentials.uploaded.ts';

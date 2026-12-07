@@ -3,11 +3,14 @@
 {{- if not (has .Values.claudePod.egress.mode (list "public443" "serverOnly")) }}{{ fail "claudePod.egress.mode must be public443 or serverOnly" }}{{ end }}
 {{- $bots := .Values.hermesPods.namespace }}
 {{- $rel := .Release.Namespace }}
+{{- $proxyPort := 3128 }}
 # Claude Code and Codex runner pods (docs/plugins/claude-pods.md). A runner has one pod per team (P26-21: a Deployment `<agent>-<runner>-<team>`, one sign-in on the runner's shared state volume, a work volume and a bridge key per team). A Codex pod (P19-13) is the same pod with `codex-` names and `auth.json`; it carries the same `claude-pod` component label, so this one policy
 # and this one Role cover both and nothing is added for Codex. The namespace and ServiceAccount are the Hermes pods' (templates/hermes-pods.yaml); that Role already covers deployments, services,
 # secrets, configmaps, volume claims and pods in the namespace. The one addition is the Role below, for the keeper's identity (owner decision O2). The policy selects only `claude-pod`, so a Hermes pod keeps its own.
 #   ingress  only the server pod, on the bridge port (8650)
 #   egress   DNS, the server (the MCP address and the API), and, with egress.mode=public443, the public internet on port 443 with no private, link-local or CGNAT address
+# Pod network (P47-10): an admin may close a runner's internet (Settings > Runners). The controller then labels its pods `manythreads.io/egress: closed`, runs the allow-list proxy `claude-egress-proxy`
+# in this namespace and sets HTTPS_PROXY on the pod; `manythreads-claude-pods-closed` lets such a pod out only to DNS, the server and that proxy, and `manythreads-claude-egress-proxy` guards the proxy.
 # A second policy (`manythreads-claude-pods-api`, P26-09) opens the cluster's API address and port for the pods that carry the label `manythreads.io/kube-api: "true"` and for no other: the pod of a runner with a
 # keeper (it patches its sign-in Secret) and the pod that mounts the team's deployer kubeconfig (the deployer bot runs kubectl and helm). A pod with neither has no way to the cluster API.
 # The publisher (P19-09, values claudePod.publisher) is a third container of the pod: the only one that mounts a team's push Secret (`hermes-<team>-push`, filled by the Hermes pods' controller), and
@@ -47,6 +50,10 @@ metadata:
 spec:
   podSelector:
     matchLabels: { app.kubernetes.io/component: claude-pod }
+    # A pod the admin closed (Settings > Runners > Pod network, label manythreads.io/egress=closed, set by the controller) is NOT in this policy: it has the one below, which lets its web
+    # traffic reach only the allow-list proxy. NotIn also matches a pod with no such label, so every pod of an open runner is here exactly as before.
+    matchExpressions:
+      - { key: manythreads.io/egress, operator: NotIn, values: [closed] }
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
@@ -73,6 +80,73 @@ spec:
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
       ports:
         - { port: 443, protocol: TCP }
+    {{- end }}
+---
+{{- /* Closed internet (P47-10, docs/plugins/claude-pods.md "Pod network"). A policy cannot name a host, so a pod the admin closed reaches the internet only through the allow-list proxy the controller runs in
+     this namespace (Deployment and Service `claude-egress-proxy`, port {{ $proxyPort }}): this policy lets it out to DNS, the server and that proxy, and to no other address. The proxy itself may reach public
+     addresses on 443 and 80 (never a private, link-local or CGNAT one), and takes connections only from closed pods; it is not a claude-pod, so the policies above never select it. With
+     egress.mode=serverOnly the operator has said no pod reaches the public internet, so the proxy has no way out either and a closed pod can reach only the server. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: manythreads-claude-pods-closed
+  namespace: {{ $bots }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/component: claude-pod, manythreads.io/egress: closed }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $rel }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: server } }
+      ports:
+        - { port: 8650, protocol: TCP }
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $rel }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/component: server } }
+      ports:
+        - { port: {{ .Values.server.port }}, protocol: TCP }
+    - to:
+        - podSelector: { matchLabels: { app.kubernetes.io/component: claude-egress-proxy } }
+      ports:
+        - { port: {{ $proxyPort }}, protocol: TCP }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: manythreads-claude-egress-proxy
+  namespace: {{ $bots }}
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/component: claude-egress-proxy }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/component: claude-pod, manythreads.io/egress: closed } }
+      ports:
+        - { port: {{ $proxyPort }}, protocol: TCP }
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    {{- if eq .Values.claudePod.egress.mode "public443" }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]  # secret-scan:ignore (address ranges, not a secret)
+      ports:
+        - { port: 443, protocol: TCP }
+        - { port: 80, protocol: TCP }
     {{- end }}
 ---
 {{- /* The Kubernetes API (P26-11). The cluster sends kubernetes.default.svc to the node's API address (10.0.2.15:6443 on the devbox), which the public rule above shuts (a private address, not

@@ -98,6 +98,11 @@ export interface PodRunnerInfo {
    * volume of its own, and the uploaded sign-in file and its keeper are not used.
    */
   signInScope?: 'shared' | 'per_team';
+  /**
+   * What the pod may reach on the internet (P47-10): the runner's own choice, or the workspace's when the runner follows it. `closed` sends the pod's web traffic through the allow-list
+   * proxy; absent or `open` leaves the pod as the chart's `claudePod.egress` says.
+   */
+  network?: 'open' | 'closed';
 }
 
 /** What the controller found about a runner's pod; written to the catalog's status column. */
@@ -135,6 +140,11 @@ export interface BotRunnersProvider extends ProviderImpl {
   teamRunners(query: { teamId: string }): Promise<TeamRunnerInfo>;
   /** The runners of one pod kind (P19-05, P19-13): the Claude Code and Codex pod controller asks for its list here, so it never reads the catalog's tables. Runs as the system actor. */
   podRunners(query: { kind: 'claude_cli' | 'codex_cli' }): Promise<PodRunnerInfo[]>;
+  /**
+   * The host names a closed pod may reach, from what the admins saved (the ticked groups and their own hosts; a host that is not a valid name is left out). The platform's own address and the
+   * agents' own services are added by the pod controller, which knows them. Runs as the system actor (P47-10).
+   */
+  podNetworkAllow(): Promise<string[]>;
   /** The pod controller reports what it found; the catalog stores it as the runner's status. A runner the admin has paused or that needs a sign-in keeps that state. */
   reportPodState(state: PodRunnerState): Promise<void>;
   /** Count one finished run of a Claude Code runner for the team that used it (P19-07): runs, seconds and the CLI's own cost figure, per runner, team and day. Runs as the system actor. */
