@@ -17,7 +17,7 @@ Each **team** that has a bot on the runner has a pod of its own, named `<agent>-
 on port 8650, a ConfigMap `…-config` (bridge config with that team's bots only, and `repos.txt`), a Secret `…-key` with the bridge key, and the claim `…-work` (20Gi, since the pod builds and tests).
 The init step of every team pod copies the Secret `claude-<runner>-credentials` into the shared state volume when the volume has no file yet, or when the Secret's `upload-id` differs from the one the volume last took (a replaced upload). The pod runs as uid 1000, read-only
 root, no service-account token, tini as PID 1. Probes are TCP (the bridge's `/health` needs the key).
-The NetworkPolicy lets only the server in (port 8650) and lets out DNS, the server, and public 443 when `egress.mode=public443`. A second policy opens the Kubernetes API at its node address (`hermesPods.apiServer`) only for a pod that carries the label `manythreads.io/kube-api: "true"`: a pod with a keeper, or a pod that holds the team's deploy login.
+The NetworkPolicy lets only the server in (port 8650) and lets out DNS, the server, and public 443 when `egress.mode=public443`. A pod whose runner is **closed** (below) carries the label `manythreads.io/egress: closed` and is left out of the public 443 rule: a third policy lets it out only to DNS, the server and the allow-list proxy. A second policy opens the Kubernetes API at its node address (`hermesPods.apiServer`) only for a pod that carries the label `manythreads.io/kube-api: "true"`: a pod with a keeper, or a pod that holds the team's deploy login.
 
 **The publisher container (P19-09).** With `claudePod.publisher.enabled` (the default; the server gets `MANYTHREADS_CLAUDE_PODS_PUBLISHER` and
 `MANYTHREADS_CLAUDE_PODS_PUBLISHER_RESOURCES` from it) the pod has a third container next to the run and the keeper: the same image started as
@@ -134,6 +134,21 @@ grant list is the permission.
 address. The reason is plain: which host names the Claude and Codex tools really need was never measured (task P19-01 (d)), and a narrower list that is wrong stops every
 run. `serverOnly` lets the pod reach only DNS and the server, which is all the stand-in image needs. A team whose egress rule names a proxy is a separate rule for the
 Hermes pods (see [hermes-pods](./hermes-pods.md)); it does not narrow a Claude pod. The list of hosts is an open item in [the Phase 19 retro](../retro/phase-19.md).
+
+**Closed internet, set by an admin (P47-10).** `public443` is the operator's ceiling; inside it a workspace admin chooses, in Settings > Workspace > Runners > **Pod network**, whether agent pods have **open** internet (the default, nothing changes) or
+**closed** internet with allowed sites only. In closed mode an admin ticks predefined groups (Microsoft services, Google services, npm, PyPI, GitHub) and adds hosts of their own (a name such as `docs.example.com`, or `*.example.com` for every name under it;
+at most 100; never an address or a path). A runner's **Network** row can follow the workspace choice or force open or closed for that runner. The setting and the routes are in [bot-runners](./bot-runners.md#pod-network-p47-10).
+How it is kept:
+- The controller makes one proxy for the namespace while at least one enabled runner is closed: a Deployment and a Service `claude-egress-proxy` (the pod image started as `egress-proxy.mjs`, non-root, read-only root, no cluster token) and a ConfigMap
+  `claude-egress-allow` that holds the list, one site per line. A changed list changes only the ConfigMap; the proxy reads it again every few seconds, so nothing restarts. While no runner is closed the proxy is scaled to zero.
+- A closed pod gets the label above and `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` (both spellings) in its run, repo-sync and publisher containers and in every bot profile's environment (the bridge hands a child only what its profile names). The cluster's
+  own names and the server stay direct. Its NetworkPolicy lets it reach nothing else, so a tool that ignores the proxy variables reaches nothing rather than everything.
+- The proxy lets a CONNECT on port 443 (and a plain request on port 80) through only to a listed site, resolves the name itself and refuses any private, loopback or link-local address, so a listed name cannot be pointed at the cluster. It logs the site and the
+  answer, never a path, a header or a body. A site that is not listed is answered `403 Blocked by the pod network allow list`. If the list cannot be read the proxy allows nothing. With `egress.mode=serverOnly` the proxy has no public egress either.
+- The service of each agent is always on the list for a closed runner of that agent (Claude Code: Anthropic; Codex: OpenAI), whatever was ticked, so a closed runner can still work.
+- **Closed with nothing allowed** is said on the runner in words ("Closed, and no site is allowed yet: this pod can reach only this platform and its own agent service...") in its status detail and on the Runners page; the runner stays ready.
+- A change of the setting wakes the controller at once (`bot_runner.pod_network.changed`); the pod itself rolls once, because its label and environment change. Wildcards match names under the host at any depth, not the host itself.
+Not measured in a real cluster by this change (see the task's pull request): the kubelet's delay in updating the ConfigMap, how a given CNI enforces the policy, and whether every tool a bot runs honours the proxy variables.
 
 ## Codex pods (P19-13)
 A runner of kind `codex_cli` uses the same plugin and the same reconciler, in the same pass as the Claude runners (the runner list is both kinds read together; if either

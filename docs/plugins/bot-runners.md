@@ -57,10 +57,20 @@ All admin routes require a workspace owner or admin (`403` "Only a workspace adm
 | `POST /api/admin/bot-runners/:id/agent-auth/answer` | `{ attemptId, code }` or `{ attemptId, apiKey }`. Goes to the bridge once; kept nowhere, in no answer, event or log |
 | `POST /api/admin/bot-runners/:id/agent-auth/cancel` | `{ attemptId? }` |
 | `POST /api/admin/bot-runners/:id/agent-auth/logout` | sign the agent out. Answers `{ auth }` |
+| `GET /api/admin/pod-network` | P47-10. The workspace's pod network setting `{ default: 'open' \| 'closed', groups, hosts }`, the predefined groups with their hosts, and per runner the choice and the effective mode |
+| `PUT /api/admin/pod-network` | P47-10. Save the setting. An unknown group, a host that is not a host name (an address, a path, a port, a wildcard in the middle) or more than 100 hosts is refused with a plain sentence. Writes `bot_runner.pod_network.changed` |
+| `PUT /api/admin/bot-runners/:id/network` | P47-10. `{ network: 'inherit' \| 'open' \| 'closed' }` for one Claude Code or Codex pod runner; other kinds are refused |
 | `GET /api/teams/:slug/bot-runners` | for team members: the short list above (eight fields: the seven plus `sharedWith`) |
 
 **The delete guard.** A runner that a bot still runs on cannot be deleted. The count is every bot with `placement.runs_on` naming it (status `active` or `disabled`) plus every bot placed through an adopted connection. The `409` text names the count and the
 teams, for example `3 bots still placed on "Office Hermes" (teams: Engineering, Marketing). Move them to another runner first.` Deleting an adopted runner also removes the link on the old connection.
+
+## Pod network (P47-10)
+
+An admin decides what the agent pods of Claude Code and Codex runners may reach. The workspace setting `app.pod_network_settings` (one row per workspace; RLS: workspace admin or system) holds `default` (`open` or `closed`), the ticked predefined `groups` (Microsoft services, Google
+services, npm, PyPI, GitHub; the groups and their hosts are in `packages/shared/src/api/bot-runners/pod-network.ts`) and the admin's own `hosts`. Each pod runner has a `network` column (`inherit`, `open`, `closed`; deliberately not part of the runner entity) that overrides the default.
+The effective mode and the allow list are read by `claude-pods` through the `bot.runners` provider (`PodRunnerInfo.network`, `podNetworkAllow()`); how a closed pod is held is in [claude-pods](./claude-pods.md). The Runners page shows the section and a Network row on each pod runner;
+a closed runner with nothing allowed says so in words. The event holds ids and counts, never the host names.
 
 ## The machine a pod runner stands on (P19-08)
 
