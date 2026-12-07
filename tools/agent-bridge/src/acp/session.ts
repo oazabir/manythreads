@@ -6,7 +6,7 @@ import { MCP_SERVER_NAME } from '../drivers/claude-code.ts';
 import { cgroupMemoryWatch } from '../memory-watch.ts';
 import { lastLine } from '../process.ts';
 import { CLAUDE_FULL_ACCESS_MODE, FULL_ACCESS_NOT_OFFERED } from '../full-access.ts';
-import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, optionFor, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
+import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, optionFor, piBoundaryProblem, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
 import { approvalOf, clipText, Frames, KIND_WORDS, mcpServerOf, viewOf } from './frames.ts';
 
 // One run on an ACP adapter (P25-03, docs/plans/acp.md §2): start the adapter process, `initialize`, open the thread's session (resume, else load, else new, as measured
@@ -134,6 +134,10 @@ export async function runAcp(job: DriverJob): Promise<DriverResult> {
   // The adapters that cannot be held to the bot's grants are refused before any process starts (OpenCode can: `opencodePermission`).
   if (flavor === 'hermes') {
     const problem = hermesGrantProblem(job);
+    if (problem !== null) return { ok: false, error: problem };
+  }
+  if (flavor === 'pi') {
+    const problem = piBoundaryProblem(job);
     if (problem !== null) return { ok: false, error: problem };
   }
   const cwd = resolvePath(job.profile.workdir);
@@ -331,7 +335,8 @@ export async function runAcp(job: DriverJob): Promise<DriverResult> {
     const capsMeta = isRecord(caps['_meta']) ? caps['_meta'] : {};
     steering = [initMeta, capsMeta].some((m) => isRecord(m['steering']) && m['steering']['supported'] === true);
     const mcpCaps = isRecord(caps['mcpCapabilities']) ? caps['mcpCapabilities'] : null;
-    const servers = mcpServers(job);
+    // pi-acp does not wire a session's MCP servers through to pi; pi reaches the platform's tools through the extension the bridge loads (`piEnv`), so it is given none here.
+    const servers = flavor === 'pi' ? [] : mcpServers(job);
     // Hermes advertises no `mcpCapabilities` and takes an HTTP server with its header anyway (measured); an adapter that says it cannot is not given the token.
     if (servers.length > 0 && mcpCaps !== null && mcpCaps['http'] !== true) return { ok: false, error: "This agent's adapter cannot take the platform's tools over HTTP." };
 

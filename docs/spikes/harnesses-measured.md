@@ -35,3 +35,23 @@ the fixtures `tools/agent-bridge/test/fixtures/acp/opencode-*.jsonl` (the key an
 
 Not yet measured for OpenCode: `session/cancel` during a tool call (the bridge ends the process group after any cancel, as for every ACP agent), and the permission option ids (never reached).
 OpenCode downloads its provider package (`@ai-sdk/openai-compatible`) from npm the first time a provider is used, so a pod needs the npm destination (P47-10) or that package in its tools volume (P47-09).
+
+
+## pi 1.8.0 with pi-acp 0.0.35 (2026-12-07, P47-05) — corrects the first table
+
+- **The package moved and the first measurement is out of date.** pi is now `@earendil-works/pi-coding-agent` (1.8.0, MIT); `@mariozechner/pi-coding-agent` 0.73.1 is the old name. pi-acp 0.0.35
+  sends `get_available_thinking_levels`, which 0.73.1 does not know (pi answers without an id and pi-acp waits for ever: `session/new` hangs). Use pi 1.8.0 or newer with pi-acp 0.0.35.
+- **pi has MCP of its own (1.8.0)**: streamable HTTP with `headers` (`${ENV}` interpolation), reading `mcp.json` or a server an extension registers with `pi.registerMcpServer`. The support is an
+  extension: `--no-extensions` switches it off, `--offline` did not stop it. pi-acp still advertises `mcpCapabilities.http: false` and ignores a session's `mcpServers`, so the bridge gives pi the
+  run's server through a small extension of its own (`tools/agent-bridge/bin/pi-manythreads-mcp.ts`: address and token from the environment, `exposure: "direct"` so the tools reach the model by name,
+  `mcp__manythreads__<tool>`). The stand-in server saw `initialize`, `tools/list`, `tools/call` all with the bearer header.
+- **Tools by grant:** `pi --tools <list>` is an allowlist across built-in, extension and MCP tools (`mcp__manythreads__*` is accepted as a glob): with `read,grep,find,ls` the model listed exactly those four and no shell; with `bash`
+  added it ran `echo hi`. pi has no web tool and no subagent. The bridge sets the list per run (`MT_PI_TOOLS`) and pi-acp starts `PI_ACP_PI_COMMAND`, which is `bin/pi-for-bridge.sh` (skills, prompt templates and AGENTS.md
+  or CLAUDE.md off).
+- **No sandbox and no folder limit** (design): `read` and `bash` reach anywhere the user can. So the bridge starts pi only when the profile says the machine is the boundary (`boundary: true`; an agent pod sets it);
+  otherwise the run fails with that sentence.
+- **Model:** a custom provider in `models.json` (`baseUrl`, `api: openai-completions`, `apiKey: "$GATEWAY_KEY"`, `compat.supportsDeveloperRole: false`) and `defaultProvider`/`defaultModel` in `settings.json`; the key is read from the
+  environment (in 1.8.0 a bare name is taken literally, `$NAME` is interpolated).
+- **Session:** pi-acp keeps its sessions in the agent folder (`PI_CODING_AGENT_DIR`) and resumes with `session/load`; through a real bridge two runs of one thread kept the conversation ("KIWI-7"). No usage figures
+  come back.
+- Through a real bridge (`tools/agent-bridge/spike/scenarios/pi-bridge.mts`): without `boundary` the run is refused in words; with it the platform tool ran and `echo hi` was reported unavailable.

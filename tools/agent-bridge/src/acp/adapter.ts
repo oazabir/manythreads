@@ -7,9 +7,9 @@ import { CLAUDE_FULL_ACCESS_MODE, CODEX_FULL_ACCESS_MODE, fullAccessOn } from '.
 // ids of the permission options it offers. The ids are the adapter's own: the bridge answers with the id of the option whose KIND it wants, never with the
 // kind's word (the fake agent accepts a wrong id as "allow"; a real adapter does not).
 
-export type Flavor = 'claude' | 'codex' | 'hermes' | 'opencode';
+export type Flavor = 'claude' | 'codex' | 'hermes' | 'opencode' | 'pi';
 
-export const flavorOf = (agent: AgentKind): Flavor => (agent === 'claude-code' ? 'claude' : agent === 'codex' ? 'codex' : agent === 'hermes-acp' ? 'hermes' : 'opencode');
+export const flavorOf = (agent: AgentKind): Flavor => (agent === 'claude-code' ? 'claude' : agent === 'codex' ? 'codex' : agent === 'hermes-acp' ? 'hermes' : agent === 'pi' ? 'pi' : 'opencode');
 
 /** The adapter's program and arguments: the profile's `acp` block, else the usual names (pinned versions are installed by the operator, never fetched here). */
 export function adapterCommand(profile: ProfileConfig): { command: string; args: string[] } {
@@ -18,6 +18,7 @@ export function adapterCommand(profile: ProfileConfig): { command: string; args:
     codex: { command: 'codex-acp', args: [] },
     'hermes-acp': { command: 'hermes', args: ['acp'] },
     opencode: { command: 'opencode', args: ['acp'] },
+    pi: { command: 'pi-acp', args: [] },
   };
   const d = defaults[profile.agent];
   return { command: profile.acp?.command ?? d.command, args: profile.acp?.args ?? d.args };
@@ -38,6 +39,7 @@ export function adapterEnv(job: DriverJob, mode: string | null): NodeJS.ProcessE
   const token = job.request.manythreads.mcp?.token ?? null;
   if (job.profile.publish === true && token !== null) env['MANYTHREADS_RUN_TOKEN'] = token;
   if (job.profile.agent === 'opencode') Object.assign(env, opencodeEnv(job));
+  if (job.profile.agent === 'pi') Object.assign(env, piEnv(job));
   return env;
 }
 
@@ -78,6 +80,46 @@ export function opencodeEnv(job: DriverJob): NodeJS.ProcessEnv {
     OPENCODE_DISABLE_CLAUDE_CODE: '1',
     OPENCODE_DISABLE_EXTERNAL_SKILLS: '1',
     OPENCODE_DISABLE_AUTOUPDATE: '1',
+  };
+}
+
+/**
+ * pi's tools by grant (P47-05, measured 2026-12-07 on pi 1.8.0 with pi-acp 0.0.35): `--tools` is an allowlist across built-in, extension and MCP tools, and a tool that is not named is not
+ * offered to the model (it listed exactly `read, grep, find, ls` and no shell). pi has no web tool, so the web grant adds nothing. The platform's tools are always named (`mcp__manythreads__*`).
+ */
+const PI_GROUPS: Readonly<Record<string, readonly string[]>> = {
+  files: ['read', 'edit', 'write', 'grep', 'find', 'ls'],
+  shell: ['bash'],
+  web: [],
+  'web-search': [],
+  browser: [],
+  vision: [],
+};
+
+export function piTools(grants: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const t of grants.flatMap((g) => PI_GROUPS[g] ?? [])) if (!out.includes(t)) out.push(t);
+  out.push('mcp__manythreads__*');
+  return out;
+}
+
+/** What pi's grants cannot be held to, in the bot's words: pi has no sandbox and no per-folder limit, so the machine (or pod) must be the boundary. */
+export function piBoundaryProblem(job: DriverJob): string | null {
+  if (job.profile.boundary === true) return null;
+  return 'pi runs its tools as its own user with no sandbox of its own, so it only runs where the machine is the boundary: an agent pod, or a profile marked "boundary": true by the operator of this machine.';
+}
+
+const BRIDGE_BIN = new URL('../../bin/', import.meta.url).pathname;
+
+/** The environment of a pi run: what pi-acp starts as `pi`, the tools the grants allow, and the run's platform server (the address and the token, never written to a file). */
+export function piEnv(job: DriverJob): NodeJS.ProcessEnv {
+  const mcp = job.request.manythreads.mcp;
+  return {
+    PI_ACP_PI_COMMAND: `${BRIDGE_BIN}pi-for-bridge.sh`,
+    MT_PI_EXTENSION: `${BRIDGE_BIN}pi-manythreads-mcp.ts`,
+    MT_PI_TOOLS: piTools(job.request.manythreads.tools).join(','),
+    PI_OFFLINE: '1',
+    ...(mcp !== null ? { MANYTHREADS_MCP_URL: mcp.url, MANYTHREADS_RUN_TOKEN: mcp.token } : {}),
   };
 }
 

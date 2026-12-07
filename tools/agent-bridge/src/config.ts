@@ -14,8 +14,8 @@ import { SLUG as SLUG_PATTERN, teamCodexHome, teamHermesHome, teamSigninDir } fr
 //
 // A profile is the name a manythreads bot puts in its URL (`/p/<profile>/v1`). A profile that is not listed uses `default`.
 
-export type AgentKind = 'claude-code' | 'codex' | 'hermes-acp' | 'opencode';
-const AGENT_KINDS: readonly AgentKind[] = ['claude-code', 'codex', 'hermes-acp', 'opencode'];
+export type AgentKind = 'claude-code' | 'codex' | 'hermes-acp' | 'opencode' | 'pi';
+const AGENT_KINDS: readonly AgentKind[] = ['claude-code', 'codex', 'hermes-acp', 'opencode', 'pi'];
 
 /** How a profile's agent is driven: `cli` (the tool's own stream-json / exec mode) or `acp` (the Agent Client Protocol over an adapter process, P25-03). */
 export type DriverKind = 'cli' | 'acp';
@@ -41,11 +41,16 @@ export const PROFILE_EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhi
 
 export interface ProfileConfig {
   agent: AgentKind;
-  /** `cli` (default) starts the tool's own CLI; `acp` starts its ACP adapter. `hermes-acp` and `opencode` only exist as `acp`. */
+  /** `cli` (default) starts the tool's own CLI; `acp` starts its ACP adapter. `hermes-acp`, `opencode` and `pi` only exist as `acp`. */
   driver: DriverKind;
   acp?: AcpConfig | undefined;
   /** The folder the agent works in. Created when missing. */
   workdir: string;
+  /**
+   * `pi` only: this machine or pod is the boundary (P47-05). pi has no sandbox of its own (its tools read, run and write as its user, anywhere), so the bridge starts it only where the
+   * boundary is real: an agent pod (read-only root, no service account, network policy) or a profile an operator set to `true` for a machine they accept that on.
+   */
+  boundary?: boolean | undefined;
   /** The model passed to the CLI when the bot does not pick one the bridge knows. */
   model?: string | undefined;
   /** Names a bot may ask for (`model.alias` in the run) mapped to the CLI's own model names. An alias that is not listed is ignored. */
@@ -234,7 +239,7 @@ export function parseConfig(raw: unknown): BridgeConfig {
     if (!isRecord(p)) throw new Error(`config: profile "${name}" must be an object`);
     const agent = AGENT_KINDS.find((k) => k === p['agent']);
     if (agent === undefined) throw new Error(`config: profile "${name}": agent must be one of ${AGENT_KINDS.map((k) => `"${k}"`).join(', ')}`);
-    const onlyAcp = agent === 'hermes-acp' || agent === 'opencode';
+    const onlyAcp = agent === 'hermes-acp' || agent === 'opencode' || agent === 'pi';
     const driverRaw = p['driver'];
     if (driverRaw !== undefined && driverRaw !== 'cli' && driverRaw !== 'acp') throw new Error(`config: profile "${name}": driver must be "cli" or "acp"`);
     const driver: DriverKind = driverRaw ?? (onlyAcp ? 'acp' : 'cli');
@@ -280,6 +285,9 @@ export function parseConfig(raw: unknown): BridgeConfig {
     const fullAccess = p['fullAccess'];
     if (fullAccess !== undefined && fullAccess !== true && fullAccess !== false && fullAccess !== 'allowed') throw new Error(`config: profile "${name}": fullAccess must be true, false or "allowed"`);
     if (fullAccess !== undefined && fullAccess !== false && agent !== 'codex' && agent !== 'claude-code') throw new Error(`config: profile "${name}": fullAccess is only for claude-code and codex profiles`);
+    const boundary = p['boundary'];
+    if (boundary !== undefined && typeof boundary !== 'boolean') throw new Error(`config: profile "${name}": boundary must be true or false`);
+    if (boundary === true && agent !== 'pi') throw new Error(`config: profile "${name}": boundary is only for pi profiles`);
     const publish = p['publish'];
     if (publish !== undefined && typeof publish !== 'boolean') throw new Error(`config: profile "${name}": publish must be true or false`);
     const notes = p['instructions'];
@@ -298,6 +306,7 @@ export function parseConfig(raw: unknown): BridgeConfig {
       ...(typeof authHome === 'string' ? { authHome } : {}),
       ...(fullAccess === true || fullAccess === 'allowed' ? { fullAccess } : {}),
       ...(publish === true ? { publish } : {}),
+      ...(boundary === true ? { boundary } : {}),
       ...(typeof notes === 'string' && notes.trim() !== '' ? { instructions: notes } : {}),
     };
   }

@@ -205,6 +205,15 @@ describe('the adapters the bridge cannot hold to the bot\'s grants', () => {
     expect(h.sessions()[0]!['mcpServers']).toHaveLength(1);
   });
 
+  it('pi is refused on a machine that is not marked the boundary, and runs on one that is, without the session carrying the platform server (its extension does)', async () => {
+    h = await acpHarness({ flavor: 'claude', profile: { agent: 'pi' } });
+    expect(last(await runToEnd(h, { input: 'hi', manythreads: { tools: ['files'], mcp: MCP } }))).toMatchObject({ event: 'run.failed', error: expect.stringContaining('only runs where the machine is the boundary') });
+    await h.close();
+    h = await acpHarness({ flavor: 'claude', profile: { agent: 'pi', boundary: true } });
+    expect(last(await runToEnd(h, { input: 'hi [[hello]]', manythreads: { tools: ['files'], mcp: MCP } }))['event']).toBe('run.completed');
+    expect(h.sessions()[0]!['mcpServers']).toHaveLength(0);
+  });
+
   it('hermes-acp is refused for a bot with fewer tools than its Hermes has, and runs for one with all of them', async () => {
     h = await acpHarness({ flavor: 'hermes', gives: undefined, profile: { acp: { command: process.execPath, args: ['-e', 'process.exit(9)'] } } });
     const refused = last(await runToEnd(h, { input: 'hi', manythreads: { tools: ['files'] } }));

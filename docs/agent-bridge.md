@@ -245,6 +245,12 @@ config, Claude Code's files, other tools' skills and the self-update are switche
 the provider and its key live); the platform's tools come over HTTP MCP with the bearer header; a thread's session is resumed in a new process with `session/resume`. OpenCode's own sign-in
 (`opencode auth login`) is done on the machine; the Sign-in button still answers that sign-in has not been checked here.
 
+**7b. pi (P47-05, measured 2026-12-07 on pi 1.8.0 and pi-acp 0.0.35).** Install `@earendil-works/pi-coding-agent` (1.8.0 or newer; pi-acp 0.0.35 hangs on 0.73) and `pi-acp`, exact versions, and give the model a provider in
+pi's own `models.json`/`settings.json` (see `docs/spikes/harnesses-measured.md`). A profile `{"agent": "pi", "boundary": true, "acp": {"command": "pi-acp"}}` runs `pi-acp`, which starts `bin/pi-for-bridge.sh`:
+the bot's grants become pi's `--tools` allowlist (files: `read, edit, write, grep, find, ls`; shell: `bash`; pi has no web tool) and the run's platform tools come through the extension `bin/pi-manythreads-mcp.ts`
+(address and token from the environment, written to no file). **pi has no sandbox**: it runs only where the machine is the boundary. `boundary` is `true` for an agent pod; on your own machine it means you accept that a pi
+bot can read and run anything the bridge's user can, and without it every pi run is refused in words. Your own pi extensions in its folder still load (pi's MCP support is itself an extension, so they cannot be switched off).
+
 **8. Place a bot and read the card.** In the bot's definition set `placement.runs_on` to the runner's short name, mention the bot in a thread, and watch the run card
 ([Watching a bot work](guide/watching-a-bot-work.md)). One run with a file edit and one with a question to a person (a command the grants do not cover) prove the live steps and the Yes
 or No card.

@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { describe, expect, it } from 'vitest';
-import { adapterEnv, hermesGrantProblem, opencodeEnv, opencodePermission } from '../src/acp/adapter.ts';
+import { adapterEnv, hermesGrantProblem, opencodeEnv, opencodePermission, piBoundaryProblem, piEnv, piTools } from '../src/acp/adapter.ts';
 import { approvalOf, clipBlock, Frames, MAX_APPROVAL_CHARS, OUTSIDE, programOf, relativePath, runningLabel, viewOf } from '../src/acp/frames.ts';
 import { approvalWaitFor, HERMES_APPROVAL_CAP_SECONDS, isMissingSession } from '../src/acp/session.ts';
 import { parseConfig } from '../src/config.ts';
@@ -260,6 +260,33 @@ describe('OpenCode is held to the bot\'s grants by what its config allows (P47-0
     const job = (agent: string) => ({ ...jobOf(agent, {}, ['files']), baseEnv: () => ({}) }) as unknown as DriverJob;
     expect(adapterEnv(job('opencode'), null)['OPENCODE_CONFIG_CONTENT']).toBeDefined();
     expect(adapterEnv(job('codex'), null)['OPENCODE_CONFIG_CONTENT']).toBeUndefined();
+  });
+});
+
+describe('pi is held to the bot\'s grants by its tool allowlist, and runs only where the machine is the boundary (P47-05)', () => {
+  it('names the tools of the grants and always the platform\'s', () => {
+    expect(piTools([])).toEqual(['mcp__manythreads__*']);
+    expect(piTools(['files'])).toEqual(['read', 'edit', 'write', 'grep', 'find', 'ls', 'mcp__manythreads__*']);
+    expect(piTools(['shell', 'files', 'shell'])).toEqual(['bash', 'read', 'edit', 'write', 'grep', 'find', 'ls', 'mcp__manythreads__*']);
+    // pi has no web tool: the grant adds nothing
+    expect(piTools(['web', 'web-search', 'browser', 'vision'])).toEqual(['mcp__manythreads__*']);
+  });
+
+  it('is refused without a boundary, with the reason in words', () => {
+    expect(piBoundaryProblem(jobOf('pi', {}, ['files']))).toMatch(/only runs where the machine is the boundary/);
+    expect(piBoundaryProblem(jobOf('pi', { boundary: true }, ['files']))).toBeNull();
+    expect(() => jobOf('codex', { boundary: true })).toThrow(/boundary is only for pi/);
+  });
+
+  it('takes the run\'s server address and token from the environment, never from a file', () => {
+    const job = { ...jobOf('pi', { boundary: true }, ['files']), baseEnv: () => ({}) } as unknown as DriverJob;
+    (job.request.manythreads as unknown as Record<string, unknown>)['mcp'] = { url: 'https://example.test/mcp', token: 'run-token-1' };
+    const env = adapterEnv(job, null);
+    expect(env).toMatchObject({ MT_PI_TOOLS: 'read,edit,write,grep,find,ls,mcp__manythreads__*', MANYTHREADS_MCP_URL: 'https://example.test/mcp', MANYTHREADS_RUN_TOKEN: 'run-token-1' });
+    expect(env['PI_ACP_PI_COMMAND']).toMatch(/pi-for-bridge\.sh$/);
+    const bare = jobOf('pi', { boundary: true }, []);
+    (bare.request.manythreads as unknown as Record<string, unknown>)['mcp'] = null;
+    expect(piEnv(bare)['MANYTHREADS_RUN_TOKEN']).toBeUndefined();
   });
 });
 
