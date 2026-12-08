@@ -198,6 +198,7 @@ const counts = (items: readonly { status: TodoStatus }[]): Record<TodoStatus, nu
 
 const NO_THREAD = 'The to-do list belongs to the thread you were asked in. Use it only while you answer a message in a channel or a conversation.';
 const NOT_YOURS = 'This thread already has a to-do list that another bot keeps, and that bot is still working in the thread. Only it changes the whole list; you can change one item\'s status with action "update".';
+const NOT_YOURS_OPEN = 'This thread has a to-do list that another bot keeps for the whole goal, and it is not finished. Do not make a list of your own: change the status of the item that is yours with action "update".';
 const CANNOT_POST = 'You cannot post in this channel (any more), so you cannot change the list in it.';
 const TOO_BIG = `The list is too large to keep (more than ${TODO_ITEMS_MAX_BYTES} bytes). Shorten the items or send fewer.`;
 
@@ -226,10 +227,19 @@ async function setList(ctx: PluginContext, tx: PluginTx, input: Extract<TodoTool
     if (missing) return refuse('invalid_input', `items: taskId ${missing} is not a card of this thread's team.`);
   }
 
-  const existing = (await tx.query<{ message_id: string | null; bot_actor_id: string; title: string }>('SELECT message_id, bot_actor_id, title FROM app.thread_todos WHERE thread_root_id = $1::uuid', [here.o_root_id])).rows[0];
+  const existing = (await tx.query<{ message_id: string | null; bot_actor_id: string; title: string; open: boolean; fresh: boolean }>(
+    `SELECT message_id, bot_actor_id, title,
+            EXISTS (SELECT 1 FROM jsonb_array_elements(items) i WHERE i->>'status' <> 'done') AS open,
+            updated_at > now() - make_interval(hours => $2::int) AS fresh
+       FROM app.thread_todos WHERE thread_root_id = $1::uuid`,
+    [here.o_root_id, CHANNEL_TODO_FRESH_HOURS],
+  )).rows[0];
   const mine = existing === undefined || existing.bot_actor_id === here.o_actor_id;
   // Another bot's list is changed whole only when that bot has no live run in this thread any more; the list is then this bot's.
   if (!mine && (await tx.query<{ live: boolean }>('SELECT app.todo_bot_is_live($1::uuid, $2::uuid) AS live', [existing.bot_actor_id, here.o_root_id])).rows[0]?.live === true) return refuse('not_owner', NOT_YOURS);
+  // ... and not while that list still has an open item that moved in the last day: the goal's list of the bot that planned the work (between two handovers it has no run)
+  // must not be replaced by the private list of a bot that only did one step of it (owner, 2026-12-08). That bot ticks its item with action "update".
+  if (!mine && existing.open && existing.fresh) return refuse('not_owner', NOT_YOURS_OPEN);
 
   const cleaned = await cleanAll(ctx, tx, here, [input.title ?? '', ...input.items.map((i) => i.text)], [120, ...input.items.map(() => 200)]);
   if (!cleaned.ok) return cleaned;

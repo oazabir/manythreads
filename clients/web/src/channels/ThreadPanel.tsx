@@ -49,6 +49,9 @@ import { useJumpHighlight } from './useJumpHighlight';
 import { REPLY_PARAM } from '../shell/messageLink';
 import { useStickToBottom } from './stickToBottom';
 
+/** The width of the thread from which its overview opens by itself, when the person has not chosen. */
+const RAIL_AUTO_OPEN_PX = 760;
+
 /** The right-panel entry `thread:<root message id>`. */
 export function ThreadPanel({ entry }: { entry: PanelEntry }) {
   return <ThreadBody key={entry.id} rootId={entry.id} variant="panel" />;
@@ -143,12 +146,20 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     writeRailOpen(open);
     setRailOpen(open);
   }, []);
+  // with no choice made yet the overview opens by itself where there is room beside the messages (the thread is 760 px wide or more), in the panel and on the page alike (owner, 2026-12-08)
+  const splitRef = useRef<HTMLDivElement>(null);
+  const railDecided = useRef(readRailOpen() !== null);
 
   useEffect(() => {
     void channelStore.loadThread(rootId, hint);
   }, [rootId, hint]);
 
   const root = tl.root;
+  useEffect(() => {
+    if (railDecided.current || root === null) return;
+    railDecided.current = true;
+    if ((splitRef.current?.clientWidth ?? 0) >= RAIL_AUTO_OPEN_PX) setRailOpen(true);
+  }, [root]);
   // Stay at the newest reply while the reader is there (channels/stickToBottom.ts: after every render and whenever a row changes size).
   const listDrawn = root !== null;
   const { onScroll: stickOnScroll } = useStickToBottom(scroller, stuckRef, { active: listDrawn, threshold: AT_BOTTOM_PX, onStuck: setStuck });
@@ -435,7 +446,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
     </div>
     {/* the to-do, the run and the question a bot waits on, always in sight above the composer (P29-12) */}
     <ReviewLine rootId={rootId} revision={runState.runs.map((r) => `${r.runId}:${r.state}`).join(',')} />
-    <ThreadDock rootId={rootId} railOpen={kind === 'main' && railOpen} slug={slug ?? null} people={people} runs={NO_RUNS} todo={todoState.todo} approvals={approvals.items} reloadApprovals={approvals.reload} />
+    <ThreadDock rootId={rootId} railOpen={railOpen} slug={slug ?? null} people={people} runs={NO_RUNS} todo={todoState.todo} approvals={approvals.items} reloadApprovals={approvals.reload} />
     {info.status === 'ok' && info.data !== null && !canReply ? <ReadOnlyNote info={info.data} onJoined={info.reload} /> : null}
     {canReply && replyBlocked !== null ? (
       <p className="read-only" data-testid="reply-blocked">{replyBlocked}</p>
@@ -481,8 +492,7 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
       ) : panelTools ? (
         createPortal(tools, panelTools)
       ) : null}
-      {kind === 'main' ? (
-        <div className="thread-split" data-rail={railOpen ? 'open' : 'closed'}>
+        <div className="thread-split" data-rail={railOpen ? 'open' : 'closed'} ref={splitRef}>
           <div className="thread-col">{column}</div>
           <ThreadRail
             rootId={rootId}
@@ -496,9 +506,6 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
             ownerName={(actorId) => people.botName?.(actorId) ?? people.byActor(actorId)?.name}
           />
         </div>
-      ) : (
-        column
-      )}
     </div>
     </AutoplayZone.Provider>
   );

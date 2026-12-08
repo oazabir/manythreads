@@ -129,6 +129,9 @@ hand it to Deployer, and write in the card that Web smoke tester only checks tha
    what a card cannot show: a step that is blocked, a step with no card, a reworded step. Your own plan for one step is not this list.
    If you used the fallback checklist message, rewrite the whole message with `messages.update` (same message id, new text) instead.
    A change to the list does not notify anyone, so when a person or a bot must act, say it in a new short message or a handover.
+   **Keep the plan message current too.** The plan you posted in step 3 is a checklist (`1. [ ] ...`). Each time a card is done, rewrite that same message with
+   `messages.update` (same message id, the whole plan again) with the finished steps ticked (`[x]`); never post the plan a second time for a tick. When the goal is
+   done no step of the plan may still be `[ ]`: tick it, or write `blocked` after it and say why in the summary. A plan that stays at "0 of 5 done" after the pull request is open is wrong.
 8. A card comes back to you only when a bot's limit is reached (three review rounds, three test failures) or something outside the card is
    wrong. Read why, decide, and either hand it to the bot whose step is unfinished with your decision in the note, or ask a person. Never send a card
    around a fourth time.

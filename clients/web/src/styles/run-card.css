@@ -717,3 +717,37 @@
   color: var(--faint);
   font-size: var(--fs-caption);
 }
+
+/* the bot at work in a chat with it: no box, one quiet line, and a link that shows the steps (owner, 2026-12-08) */
+.rcWorking {
+  margin: 0;
+  color: var(--mute);
+}
+
+.rcWorkingLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.rcShowSteps {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.rcShowSteps:focus-visible {
+  outline: 2px solid var(--focus, currentcolor);
+  outline-offset: 2px;
+}
+
+.rcWorking .rcDetails {
+  margin-block-start: 6px;
+}

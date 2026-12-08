@@ -185,9 +185,14 @@ describe('who may do what', () => {
 
     // the owner's run ends: the other bot may now replace the whole list, and it is its own from then on, with a card of its own in the thread
     await w.system((tx) => tx.query("UPDATE app.bot_runs SET status = 'done', ended_at = now() WHERE id = $1", [mine.run.runId]));
-    expect(await todo(other, { action: 'set', title: 'Taken over', items: [{ id: 'x', text: 'Take over', status: 'working' }] })).toMatchObject({ ok: true, version: 3 });
+    // ... but not while the list is open and moved in the last day: the goal's list is not replaced by a bot that did one step of it (owner, 2026-12-08); it ticks its item instead
+    expect(await todo(other, { action: 'set', title: 'Taken over', items: [{ id: 'x', text: 'Take over', status: 'working' }] })).toMatchObject({ ok: false, code: 'not_owner' });
+    expect(await todo(other, { action: 'update', id: 'read', status: 'done' })).toMatchObject({ ok: true });
+    // a list nobody has touched for a day is let go
+    await w.system((tx) => tx.query("UPDATE app.thread_todos SET updated_at = now() - interval '25 hours' WHERE thread_root_id = $1", [mine.root]));
+    expect(await todo(other, { action: 'set', title: 'Taken over', items: [{ id: 'x', text: 'Take over', status: 'working' }] })).toMatchObject({ ok: true, version: 4 });
     const list = (await read(nadia, mine.root))!;
-    expect(list).toMatchObject({ botActorId: beta.actorId, title: 'Taken over', version: 3 });
+    expect(list).toMatchObject({ botActorId: beta.actorId, title: 'Taken over', version: 4 });
     const cards = await todoMessages(mine.root);
     expect(cards.length).toBe(2);
     expect(list.messageId).toBe(cards[1]!.id);

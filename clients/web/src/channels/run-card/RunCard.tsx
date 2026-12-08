@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Approval, RunHead } from '@manythreads/shared';
 import { isApiError } from '../../api/client';
 import { useQuery } from '../../app/useQuery';
@@ -338,6 +338,36 @@ export function ThinkingReply({ head, rootId, people }: { head: RunHead; rootId:
           </span>
         ) : null}
       </header>
+    </div>
+  );
+}
+
+/**
+ * The bot's run in a chat with it, while it works (owner, 2026-12-08): no box, only "Thinking…" (nothing done yet) or "Working…" with the time, and, once it has done steps, a
+ * link that shows them ("Show steps (5)"). A run that makes a plan, starts helpers or asks a question is drawn as the full card instead (`wantsRunCard`). The chat has the bot's
+ * picture and the Stop button of its own, so neither is drawn here.
+ */
+export function WorkingLine({ head }: { head: RunHead }) {
+  const live = !runEnded(head.state);
+  const now = useClock(live);
+  const [open, setOpen] = useState(false);
+  const steps = head.counts.steps;
+  const elapsedMs = runElapsedMs(head, now);
+  const elapsed = elapsedMs >= 1000 ? elapsedText(elapsedMs) : null;
+  const id = useId();
+  return (
+    <div className="rcWorking" data-testid="run-working" data-run-id={head.runId} role="group" aria-label={head.botName}>
+      <p className="rcWorkingLine" role="status" aria-live="polite">
+        <Pulse />
+        <span className="rcNowText">{steps > 0 ? 'Working…' : 'Thinking…'}</span>
+        {elapsed !== null ? <span className="rcTime" data-vt-mask aria-hidden="true">{elapsed}</span> : null}
+        {steps > 0 ? (
+          <button type="button" className="rcShowSteps" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} data-testid="run-show-steps">
+            {open ? 'Hide steps' : `Show steps (${steps})`}
+          </button>
+        ) : null}
+      </p>
+      {open ? <div id={id}><RunDetails head={head} plan={false} steps trace={false} /></div> : null}
     </div>
   );
 }

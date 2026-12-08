@@ -10,7 +10,8 @@ import { usePeople, useTimeline } from '../../channels/hooks';
 import { splitAttachments } from '../../channels/images';
 import { channelStore, threadKey } from '../../channels/store';
 import { placeRuns } from '../../channels/run-card/place';
-import { RunCard, RunEnd } from '../../channels/run-card/RunCard';
+import { RunCard, RunEnd, WorkingLine } from '../../channels/run-card/RunCard';
+import { wantsRunCard } from '../../channels/run-card/words';
 import { Avatar } from '../../components/ui';
 import { useThreadRuns } from '../../runs/useThreadRuns';
 import { sayToast } from '../../kernel/toast';
@@ -341,7 +342,7 @@ export function ChatColumn({ team, bot, botName, botAvatar, root, channelId, sta
               <span className="ch-avatar"><Avatar name={botName} kind="agent" avatar={botAvatar ?? null} /></span>
               <div className="ch-body">
                 {liveRun !== undefined ? (
-                  <RunCard head={liveRun} rootId={root} slug={team} people={people} hideStop hidePreview continued />
+                  wantsRunCard(liveRun) ? <RunCard head={liveRun} rootId={root} slug={team} people={people} hideStop hidePreview continued /> : <WorkingLine head={liveRun} />
                 ) : (
                   <LookedAt labels={preview.ended === null ? preview.looking : []} />
                 )}

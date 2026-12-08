@@ -19,14 +19,14 @@ export const THREAD_TOOL_ORDER: readonly ThreadToolKey[] = ['follow', 'open-chan
 
 /**
  * Which of the thread's tools are drawn. Follow needs the thread's state; Open channel needs a channel to open (a thread in a direct message has
- * none) and is left out where that channel is already on screen beside the panel; Overview is the side rail of the Threads page only; Summarise is for a member
+ * none) and is left out where that channel is already on screen beside the panel; Overview is the thread's side rail (the to-do list, the run, the files), in the panel and on the page; Summarise is for a member
  * in a channel or a direct message (P18-05); Bookmark needs a server with bookmarks (P36-08).
  */
 export function threadTools(o: { variant: 'panel' | 'main'; canFollow: boolean; channelLink: boolean; channelInView: boolean; canBookmark?: boolean; canSummarise?: boolean }): ThreadToolKey[] {
   const out: ThreadToolKey[] = [];
   if (o.canFollow) out.push('follow');
   if (o.channelLink && !(o.variant === 'panel' && o.channelInView)) out.push('open-channel');
-  if (o.variant === 'main') out.push('overview');
+  out.push('overview');
   if (o.canSummarise) out.push('summarise');
   if (o.canBookmark) out.push('bookmark');
   return out;

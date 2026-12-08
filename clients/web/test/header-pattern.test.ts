@@ -140,11 +140,11 @@ describe('no trail on top-level screens', () => {
 
 describe('the thread pane controls', () => {
   it('the right panel: Follow and Open channel, then the panel\'s Expand and Close', () => {
-    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: false })).toEqual(['follow', 'open-channel']);
+    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: false })).toEqual(['follow', 'open-channel', 'overview']);
     // beside its own channel, Open channel would go nowhere
-    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: true })).toEqual(['follow']);
+    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: true })).toEqual(['follow', 'overview']);
     // a thread in a direct message has no channel to open
-    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: false, channelInView: false })).toEqual(['follow']);
+    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: false, channelInView: false })).toEqual(['follow', 'overview']);
     const panel = readFileSync(join(__dirname, '../src/kernel/panel/RightPanel.tsx'), 'utf8');
     const row = panel.slice(panel.indexOf('className="panel-tools"'));
     const at = (s: string): number => row.indexOf(s);
@@ -157,10 +157,10 @@ describe('the thread pane controls', () => {
     expect(threadTools({ variant: 'main', canFollow: true, channelLink: true, channelInView: false })).toEqual(['follow', 'open-channel', 'overview']);
     // the bookmark (P36-08) is last, at the top right, in the panel and on the Threads page, on a server with bookmarks
     expect(threadTools({ variant: 'main', canFollow: true, channelLink: true, channelInView: false, canBookmark: true })).toEqual(['follow', 'open-channel', 'overview', 'bookmark']);
-    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: true, canBookmark: true })).toEqual(['follow', 'bookmark']);
+    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: true, channelInView: true, canBookmark: true })).toEqual(['follow', 'overview', 'bookmark']);
     expect(threadTools({ variant: 'main', canFollow: false, channelLink: true, channelInView: true })).toEqual(['open-channel', 'overview']);
     // Summarise (P18-05) sits before the bookmark, which stays last
-    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: false, channelInView: false, canBookmark: true, canSummarise: true })).toEqual(['follow', 'summarise', 'bookmark']);
+    expect(threadTools({ variant: 'panel', canFollow: true, channelLink: false, channelInView: false, canBookmark: true, canSummarise: true })).toEqual(['follow', 'overview', 'summarise', 'bookmark']);
   });
 
   it('every control is an icon button with a label and a tooltip, in one order, never a bordered text button', () => {

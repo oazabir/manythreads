@@ -462,3 +462,40 @@
 .tvStrip .apr-preview {
   max-height: 30dvh;
 }
+
+/* the arrow at the end of the to-do card's header: it opens the whole list, the done items too (owner, 2026-12-08) */
+.tvExpand {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  margin-block: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+}
+
+.tvExpand:hover,
+.tvExpand:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.tvExpandIc {
+  display: inline-grid;
+  transition: transform 0.15s ease;
+}
+
+.tvExpandIc[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tvExpandIc {
+    transition: none;
+  }
+}
