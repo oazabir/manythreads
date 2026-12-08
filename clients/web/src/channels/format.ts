@@ -71,8 +71,8 @@ export function fileKind(name: string, mime: string): { label: string; tone: 'pd
 }
 
 /** What to assume a message's height is before it has been drawn (the list corrects it with the real height). */
-export function estimateMessageHeight(m: Pick<ChannelMessage, 'body' | 'reactions' | 'replyCount'> & { attachments?: readonly unknown[] }): number {
+export function estimateMessageHeight(m: Pick<ChannelMessage, 'body' | 'reactions' | 'replyCount'> & { attachments?: readonly unknown[]; ack?: unknown }): number {
   const lines = m.body.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 80)), 0);
   // a long text is clamped to four lines with a "Show more" line under it (P21-03)
-  return 30 + (lines > 6 ? 4 * 26 + 26 : lines * 26) + (m.reactions.length > 0 ? 30 : 0) + (m.replyCount > 0 ? 28 : 0) + (m.attachments?.length ?? 0) * 46;
+  return 30 + (lines > 6 ? 4 * 26 + 26 : lines * 26) + (m.reactions.length > 0 ? 30 : 0) + (m.replyCount > 0 ? 28 : 0) + (m.attachments?.length ?? 0) * 46 + (m.ack ? 34 : 0);
 }

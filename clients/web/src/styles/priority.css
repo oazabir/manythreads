@@ -1,0 +1,284 @@
+/*
+ * Message priority (PLAN P49-01), classes `mp-`: the composer's menu (the button in the formatting bar is `.ctool-priority`), the IMPORTANT / URGENT label
+ * beside a message's time and the acknowledgement line under its text. Tokens only (`--priority-*` are the palette's own blue and red, read on the page and on
+ * their own wash). Shared classes (.btn, .link-btn, .tog, .vpop) are used, never redefined. Like the emoji picker, the menu is placed against the box (.cbox).
+ */
+
+/* ---- the button in the formatting bar: the info icon, coloured while a mark is chosen, with the level in a small word ---- */
+.ctools .ctool.ctool-priority {
+  grid-auto-flow: column;
+  gap: 4px;
+}
+
+.ctools .ctool-priority.important {
+  color: var(--priority-important);
+}
+
+.ctools .ctool-priority.urgent {
+  color: var(--priority-urgent);
+}
+
+.ctool-word {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- the menu ---- */
+.mp-wrap {
+  display: contents;
+}
+
+.mp-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 12;
+  width: min(360px, 100%);
+}
+
+.mp {
+  display: grid;
+  max-height: min(560px, 72dvh);
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--menu-shadow);
+}
+
+.mp-title {
+  margin: 0;
+  padding: 4px 8px 8px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.mp-levels {
+  display: grid;
+  gap: 1px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mp-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mp-level:hover,
+.mp-level.on {
+  background: var(--nav-on);
+}
+
+.mp-level:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.mp-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--mute);
+}
+
+.mp-level.important .mp-ic {
+  color: var(--priority-important);
+}
+
+.mp-level.urgent .mp-ic {
+  color: var(--priority-urgent);
+}
+
+.mp-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.mp-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--ink);
+}
+
+.mp-opts {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.mp-opt {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 8px;
+}
+
+.mp-opt .tog {
+  margin-top: 2px;
+}
+
+.mp-opt-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mp-opt-name {
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.mp-opt-hint,
+.mp-why {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  line-height: 1.35;
+}
+
+/* why a switch cannot be used, and the sentence that says Apply would be refused */
+.mp-why {
+  padding-top: 2px;
+}
+
+.mp-why.bad {
+  color: var(--alert-ink);
+}
+
+.mp-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 8px 2px;
+  border-top: 1px solid var(--hairline);
+}
+
+.mp-actions .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---- the label beside a message's time ---- */
+.who .mp-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: var(--ls-caps);
+  line-height: 16px;
+}
+
+.who .mp-label.important {
+  background: var(--priority-important-wash);
+  color: var(--priority-important);
+}
+
+.who .mp-label.urgent {
+  background: var(--priority-urgent-wash);
+  color: var(--priority-urgent);
+}
+
+/* ---- the acknowledgement line under the text ---- */
+.mp-ack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: var(--fs-small);
+}
+
+.mp-acked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok-ink);
+  font-weight: 600;
+}
+
+.mp-faces {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.mp-faces .av {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  font-size: 0.6em;
+}
+
+.mp-faces .av.a,
+.mp-faces .av.r {
+  border-radius: var(--radius-xs);
+}
+
+.mp-ack-who {
+  position: relative;
+  display: inline-flex;
+}
+
+.mp-count,
+.mp-waiting {
+  color: var(--mute);
+}
+
+.mp-waiting {
+  font-style: italic;
+}
+
+.mp-ack-error {
+  color: var(--alert-ink);
+}
+
+.mp-list-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mp-list-item .av {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 0.6em;
+}
+
+.mp-list-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* a phone: the menu is as wide as the box and its rows are a thumb high */
+@media (width <= 640px) {
+  .mp-pop {
+    right: 0;
+    width: auto;
+  }
+
+  .mp-level {
+    min-height: 44px;
+  }
+}

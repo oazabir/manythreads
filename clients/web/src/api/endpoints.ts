@@ -35,6 +35,7 @@ import {
   setMaintenanceSettingsRoute,
   setRetentionSettingsRoute,
 } from '@manythreads/shared';
+import { z } from 'zod';
 import {
   ListSavedBookmarksQuery,
   ListSavedBookmarksResponse,
@@ -296,6 +297,7 @@ import {
   MarkReadResponse,
   PostMessageRequest,
   type VoiceMeta,
+  type MessagePriorityChoice,
   PostMessageResponse,
   ReactRequest,
   ReactResponse,
@@ -393,6 +395,11 @@ import {
   getUnreadSummaryRoute,
   joinChannelRoute,
   listMessagesRoute,
+  ackMessageRoute,
+  unackMessageRoute,
+  listMessageAcksRoute,
+  AckMessageResponse,
+  ListMessageAcksResponse,
   markReadRoute,
   postMessageRoute,
   reactRoute,
@@ -870,6 +877,8 @@ export const postMessage = (
   confirmBroadcast = false,
   /** A voice message (P14-17): the clip is the one entry of `attachments`. */
   voice?: VoiceMeta,
+  /** The Message priority menu's choice (P49-01); a standard message sends none. */
+  priority?: MessagePriorityChoice,
 ) =>
   call(
     postMessageRoute,
@@ -882,9 +891,16 @@ export const postMessage = (
       ...(alsoToChannel && threadRootId ? { alsoToChannel: true } : {}),
       ...(confirmBroadcast ? { confirmBroadcast: true } : {}),
       ...(voice ? { voice } : {}),
+      ...(priority && priority.level !== 'standard' ? { priority } : {}),
     } as PostMessageRequest,
     { channelId },
   );
+/** Acknowledge a message that asked for it (P49-01): answers who has acknowledged now. */
+export const ackMessage = (channelId: string, messageId: string) => call(ackMessageRoute, { response: AckMessageResponse }, undefined, { channelId, messageId });
+/** Undo my acknowledgement. The contract names no body for this answer, so it is read as "maybe a summary" and the caller reads the message again when it is not one. */
+export const unackMessage = (channelId: string, messageId: string) => call(unackMessageRoute, { response: AckMessageResponse.or(z.unknown()) }, undefined, { channelId, messageId });
+/** Everyone who acknowledged, oldest first (at most 200). */
+export const listMessageAcks = (channelId: string, messageId: string) => call(listMessageAcksRoute, { response: ListMessageAcksResponse }, undefined, { channelId, messageId });
 export const editMessage = (channelId: string, messageId: string, body: string, confirmBroadcast = false) =>
   call(editMessageRoute, { request: EditMessageRequest, response: EditMessageResponse }, { body, ...(confirmBroadcast ? { confirmBroadcast: true } : {}) }, { channelId, messageId });
 /** "Try again" on a voice message whose transcript failed (P32-06): answers with the message, `pending` once more. */

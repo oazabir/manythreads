@@ -7,9 +7,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Fo
  * blocked the bar is not pinned).
  */
 
-/** The bar is drawn: pinned from the Attach menu, or the person is in the composer, or the box has text, or the emoji picker is open. */
-export function formatBarVisible(w: { pinned: boolean; focusInside: boolean; hasText: boolean; emojiOpen?: boolean }): boolean {
-  return w.pinned || w.focusInside || w.hasText || w.emojiOpen === true;
+/** The bar is drawn: pinned from the Attach menu, or the person is in the composer, or the box has text, or the emoji picker is open, or a Message priority mark is chosen (its button says so). */
+export function formatBarVisible(w: { pinned: boolean; focusInside: boolean; hasText: boolean; emojiOpen?: boolean; marked?: boolean }): boolean {
+  return w.pinned || w.focusInside || w.hasText || w.emojiOpen === true || w.marked === true;
 }
 
 /**

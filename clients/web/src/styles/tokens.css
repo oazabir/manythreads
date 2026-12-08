@@ -112,6 +112,12 @@
   --hover: rgb(0 0 0 / 5%);
   --skeleton: #E6E9ED;
   --skeleton-hi: #F2F4F6;
+
+  /* P49-01: the Important and Urgent labels beside a message's time, and their marks in the Message priority menu; each is read as text on the page and on its own wash */
+  --priority-important: #2E5C8A;
+  --priority-important-wash: #EEF3F8;
+  --priority-urgent: #8E3722;
+  --priority-urgent-wash: #FDF6F3;
 }
 
 :root[data-theme="dark"],
@@ -198,6 +204,12 @@
   --hover: rgb(255 255 255 / 6%);
   --skeleton: #232A33;
   --skeleton-hi: #2D3540;
+
+  /* the same names as the light palette (P49-01) */
+  --priority-important: #7FB0E3;
+  --priority-important-wash: #1A2634;
+  --priority-urgent: #F4A893;
+  --priority-urgent-wash: #2D1C18;
 }
 
 /*

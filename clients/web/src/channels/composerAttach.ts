@@ -24,6 +24,8 @@ export type AttachEnv = {
   hasFiles: boolean;
   /** A message is being scheduled right now. */
   busy: boolean;
+  /** A Message priority mark is chosen (P49-01): a scheduled message carries none, so Send later says to clear it first. */
+  marked?: boolean;
   /** The formatting bar is kept always shown above the box (it otherwise shows while the person is in the composer). */
   formatShown: boolean;
   /** The Send later times are open, and the id of their menu (the Send later item points at it). */
@@ -131,7 +133,7 @@ export const ATTACH_ENTRIES: readonly AttachEntry[] = [
     short: 'Send later',
     Icon: ScheduleClockIcon,
     when: (e) => e.sendLater,
-    blocked: (e) => (e.busy ? 'Scheduling the message…' : !e.hasText ? 'Write a message first' : e.hasFiles ? 'A scheduled message holds text only' : null),
+    blocked: (e) => (e.busy ? 'Scheduling the message…' : !e.hasText ? 'Write a message first' : e.hasFiles ? 'A scheduled message holds text only' : e.marked ? 'A scheduled message has no priority mark. Choose Standard first' : null),
     opens: 'menu',
     expanded: (e) => e.laterOpen === true,
     run: (a) => a.sendLater(),

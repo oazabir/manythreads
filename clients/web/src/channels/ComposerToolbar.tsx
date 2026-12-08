@@ -1,8 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import {
   ToolBoldIcon, ToolBulletIcon, ToolChannelIcon, ToolCodeBlockIcon, ToolCodeIcon, ToolEmojiIcon, ToolItalicIcon, ToolLinkIcon, ToolMentionIcon, ToolNumberIcon,
-  ToolQuoteIcon, ToolStrikeIcon,
+  ToolPriorityIcon, ToolQuoteIcon, ToolStrikeIcon,
 } from '../shell/icons';
+import type { MessagePriorityChoice } from '@manythreads/shared';
+import { buttonName, buttonWord } from './priority';
 import { CODE_LANGUAGES } from './composerFormat';
 import { TOOL_ORDER, scrollEdges, toolTitle, type BarToolId } from './composerTools';
 
@@ -29,16 +31,22 @@ const UI: Record<BarToolId, { aria: string; title: string; Icon: Icon; mono?: bo
   emoji: { aria: 'Emoji', title: 'Emoji', Icon: ToolEmojiIcon },
 };
 
-export function ComposerToolbar({ mac, onRun, onCodeBlock, emojiOpen, emojiRef }: {
+/** The Message priority button at the end of the bar (P49-01): offered by the channel and direct-message composers only. */
+export type PriorityTool = { choice: MessagePriorityChoice; open: boolean; menuId: string; buttonRef: RefObject<HTMLButtonElement | null>; onToggle: () => void };
+
+export function ComposerToolbar({ mac, onRun, onCodeBlock, emojiOpen, emojiRef, priority }: {
   mac: boolean;
   onRun: (id: BarToolId) => void;
   onCodeBlock: (lang: string) => void;
   emojiOpen: boolean;
   emojiRef: RefObject<HTMLButtonElement | null>;
+  priority?: PriorityTool;
 }) {
   const [toolAt, setToolAt] = useState(0);
   const bar = useRef<HTMLDivElement>(null);
   const shown = TOOL_ORDER;
+  // the keys the bar's Tab stop and arrows move along: the tools, then the Message priority button when this composer has one
+  const slots: readonly string[] = priority ? [...shown, 'priority'] : shown;
   // on a phone the bar scrolls sideways: the end with more tools beyond it fades out (channels.css `.ctools[data-more]`)
   const [more, setMore] = useState<ReturnType<typeof scrollEdges>>('none');
   const measure = useCallback((): void => {
@@ -52,8 +60,7 @@ export function ComposerToolbar({ mac, onRun, onCodeBlock, emojiOpen, emojiRef }
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [measure, shown.length]);
-  const slots: readonly string[] = shown;
+  }, [measure, slots.length]);
   const at = Math.min(toolAt, Math.max(0, slots.length - 1));
   const tab = (key: string): { tabIndex: number; onFocus: () => void } => {
     const i = slots.indexOf(key);
@@ -117,6 +124,25 @@ export function ComposerToolbar({ mac, onRun, onCodeBlock, emojiOpen, emojiRef }
   return (
     <div className="ctools" role="toolbar" aria-label="Formatting" ref={bar} onKeyDown={onKey} onScroll={measure} data-testid="composer-tools" data-more={more === 'none' ? undefined : more}>
       {shown.map(button)}
+      {priority ? (
+        <button
+          ref={priority.buttonRef}
+          type="button"
+          className={`ctool ctool-priority ${priority.choice.level}`}
+          aria-label={buttonName(priority.choice)}
+          title={buttonName(priority.choice)}
+          aria-haspopup="dialog"
+          aria-expanded={priority.open}
+          aria-controls={priority.open ? priority.menuId : undefined}
+          data-testid="priority-tool"
+          data-level={priority.choice.level}
+          onClick={priority.onToggle}
+          {...tab('priority')}
+        >
+          <ToolPriorityIcon />
+          {buttonWord(priority.choice) ? <span className="ctool-word" aria-hidden="true">{buttonWord(priority.choice)}</span> : null}
+        </button>
+      ) : null}
     </div>
   );
 }

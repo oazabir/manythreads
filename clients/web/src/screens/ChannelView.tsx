@@ -296,7 +296,7 @@ export function ChannelBody({ channelId, name, teamSlug, dm }: { channelId: stri
               pending={item.pending}
               name={pendingName}
               continued={item.continued}
-              onRetry={(confirm) => void channelStore.retry(channelId, null, item.pending.localId, confirm === true)}
+              onRetry={(confirm, withoutRepeats) => void channelStore.retry(channelId, null, item.pending.localId, confirm === true, withoutRepeats === true)}
               onDiscard={() => channelStore.discard(channelId, null, item.pending.localId)}
             />
           );
@@ -306,8 +306,8 @@ export function ChannelBody({ channelId, name, teamSlug, dm }: { channelId: stri
   );
 
   const send = useCallback(
-    (body: string, { attachments, confirmBroadcast }: SendOptions) => {
-      void channelStore.send(channelId, null, body, attachments, false, confirmBroadcast === true);
+    (body: string, { attachments, confirmBroadcast, priority }: SendOptions) => {
+      void channelStore.send(channelId, null, body, attachments, false, confirmBroadcast === true, priority);
       api.current?.scrollToBottom();
     },
     [channelId],
@@ -446,6 +446,7 @@ export function ChannelBody({ channelId, name, teamSlug, dm }: { channelId: stri
           onVoiceSent={() => api.current?.scrollToBottom()}
           slash={{ teamSlug, origin: dm ? 'a direct message' : `#${name}` }}
           sendLater
+          priority={{ direct: dm !== undefined }}
           {...(!dm && info.status === 'ok' && info.data.channel.help ? { assist: (text: string) => <AnsweredBefore channelId={channelId} teamSlug={teamSlug} text={text} /> } : {})}
           onEditLast={() => {
             const id = lastEditableOwn(tl.items, self);

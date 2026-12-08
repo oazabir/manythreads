@@ -28,6 +28,9 @@ const WASHES: Record<string, readonly string[]> = {
   'ok-ink': ['ok-wash'],
   'warn-ink': ['warn-wash'],
   'alert-ink': ['alert-wash'],
+  // P49-01: the Important and Urgent labels of a message
+  'priority-important': ['priority-important-wash'],
+  'priority-urgent': ['priority-urgent-wash'],
 };
 
 /** Text that is read, on the surfaces and its own wash. */
