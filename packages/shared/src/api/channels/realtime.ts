@@ -43,6 +43,16 @@ export const ReactionChangedPush = z.object({
 });
 export type ReactionChangedPush = z.infer<typeof ReactionChangedPush>;
 
+/** Someone acknowledged a message, or took it back (P49-01): every reader's open copy updates its count; the one who pressed also learns it was kept. `count` is how many have acknowledged now. */
+export const MessageAckChangedPush = z.object({
+  channelId: ChannelId,
+  messageId: MessageId,
+  actorId: ActorId,
+  acked: z.boolean(),
+  count: z.number().int().nonnegative(),
+});
+export type MessageAckChangedPush = z.infer<typeof MessageAckChangedPush>;
+
 /**
  * A message was pinned or unpinned (P31-07): the row's mark and the open pinned list change in every tab. `pinned` is the pin now, null when it was taken off.
  * Sent to everyone who can read the channel.

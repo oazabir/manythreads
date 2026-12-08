@@ -66,6 +66,10 @@ export type ForwardedMessage = z.infer<typeof ForwardedMessage>;
 export const MessagePin = z.object({ by: ActorId.nullable(), at: IsoDateTime });
 export type MessagePin = z.infer<typeof MessagePin>;
 
+/** Who pressed Acknowledge on a message that asked for it: how many, whether the reader did, and the newest five (P49-01). Present only on a message with `meta.priority.ack`. */
+export const MessageAckSummary = z.object({ count: z.number().int().nonnegative(), mine: z.boolean(), people: z.array(MessageAuthor).max(5) });
+export type MessageAckSummary = z.infer<typeof MessageAckSummary>;
+
 export const ChannelMessage = Message.extend({
   reactions: z.array(ReactionSummary),
   replyCount: z.number().int().nonnegative(),
@@ -86,5 +90,7 @@ export const ChannelMessage = Message.extend({
   poll: PollView.optional(),
   /** Set while the message is pinned to its channel (P31-07): who pinned it and when. */
   pinned: MessagePin.optional(),
+  /** Set on a message that asked for an acknowledgement (P49-01): who has acknowledged it, as this reader sees it. */
+  ack: MessageAckSummary.optional(),
 });
 export type ChannelMessage = z.infer<typeof ChannelMessage>;

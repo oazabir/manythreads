@@ -18,7 +18,8 @@
           "enum": [
             "channel",
             "dm",
-            "bot_conversation"
+            "bot_conversation",
+            "meeting"
           ]
         },
         "teamId": {
@@ -189,7 +190,8 @@
                                 "enum": [
                                   "channel",
                                   "dm",
-                                  "bot_conversation"
+                                  "bot_conversation",
+                                  "meeting"
                                 ]
                               },
                               "channelName": {
@@ -280,7 +282,8 @@
                                 "enum": [
                                   "channel",
                                   "dm",
-                                  "bot_conversation"
+                                  "bot_conversation",
+                                  "meeting"
                                 ]
                               },
                               "channelName": {
@@ -1084,6 +1087,30 @@
                 "provider"
               ],
               "additionalProperties": false
+            },
+            "priority": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "important",
+                    "urgent"
+                  ]
+                },
+                "ack": {
+                  "type": "boolean"
+                },
+                "persistent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "level",
+                "ack",
+                "persistent"
+              ],
+              "additionalProperties": false
             }
           }
         },
@@ -1262,7 +1289,8 @@
                   "enum": [
                     "channel",
                     "dm",
-                    "bot_conversation"
+                    "bot_conversation",
+                    "meeting"
                   ]
                 },
                 "channelName": {
@@ -1527,6 +1555,61 @@
             "by",
             "at"
           ]
+        },
+        "ack": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "mine": {
+              "type": "boolean"
+            },
+            "people": {
+              "maxItems": 5,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "actorId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "bot",
+                      "system"
+                    ]
+                  },
+                  "sender": {
+                    "type": "string",
+                    "enum": [
+                      "reminders",
+                      "webhook"
+                    ]
+                  }
+                },
+                "required": [
+                  "actorId",
+                  "displayName",
+                  "kind"
+                ]
+              }
+            }
+          },
+          "required": [
+            "count",
+            "mine",
+            "people"
+          ]
         }
       },
       "required": [
@@ -1760,7 +1843,8 @@
                                       "enum": [
                                         "channel",
                                         "dm",
-                                        "bot_conversation"
+                                        "bot_conversation",
+                                        "meeting"
                                       ]
                                     },
                                     "channelName": {
@@ -1851,7 +1935,8 @@
                                       "enum": [
                                         "channel",
                                         "dm",
-                                        "bot_conversation"
+                                        "bot_conversation",
+                                        "meeting"
                                       ]
                                     },
                                     "channelName": {
@@ -2655,6 +2740,30 @@
                       "provider"
                     ],
                     "additionalProperties": false
+                  },
+                  "priority": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string",
+                        "enum": [
+                          "important",
+                          "urgent"
+                        ]
+                      },
+                      "ack": {
+                        "type": "boolean"
+                      },
+                      "persistent": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "ack",
+                      "persistent"
+                    ],
+                    "additionalProperties": false
                   }
                 }
               },
@@ -2833,7 +2942,8 @@
                         "enum": [
                           "channel",
                           "dm",
-                          "bot_conversation"
+                          "bot_conversation",
+                          "meeting"
                         ]
                       },
                       "channelName": {
@@ -3097,6 +3207,61 @@
                 "required": [
                   "by",
                   "at"
+                ]
+              },
+              "ack": {
+                "type": "object",
+                "properties": {
+                  "count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "mine": {
+                    "type": "boolean"
+                  },
+                  "people": {
+                    "maxItems": 5,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "actorId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "bot",
+                            "system"
+                          ]
+                        },
+                        "sender": {
+                          "type": "string",
+                          "enum": [
+                            "reminders",
+                            "webhook"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "actorId",
+                        "displayName",
+                        "kind"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "count",
+                  "mine",
+                  "people"
                 ]
               }
             },

@@ -1,6 +1,7 @@
 export * from './common.ts';
 export * from './channels.ts';
 export * from './messages.ts';
+export * from './acks.ts';
 export * from './bookmarks.ts';
 export * from './pins.ts';
 export * from './scheduled-messages.ts';

@@ -104,6 +104,31 @@
         "peaks"
       ],
       "additionalProperties": false
+    },
+    "priority": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "important",
+            "urgent"
+          ]
+        },
+        "requestAck": {
+          "default": false,
+          "type": "boolean"
+        },
+        "persistent": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [

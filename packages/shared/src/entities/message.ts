@@ -57,6 +57,35 @@ export function voiceFallbackBody(durationMs: number): string {
   return `Voice message (${Math.floor(total / 60)}:${seconds < 10 ? '0' : ''}${seconds})`;
 }
 
+/** How much a message matters (P49-01): `standard` is every message that has no mark, so it is never stored; `important` and `urgent` are drawn with a label. */
+export const MESSAGE_PRIORITY_LEVELS = ['standard', 'important', 'urgent'] as const;
+export const MessagePriorityLevel = z.enum(MESSAGE_PRIORITY_LEVELS);
+export type MessagePriorityLevel = z.infer<typeof MessagePriorityLevel>;
+
+/** Persistent notifications: the people the message is for are told again every `PERSISTENT_EVERY_MINUTES` until they acknowledge it or reply, at most `PERSISTENT_MAX_NUDGES` times. */
+export const PERSISTENT_EVERY_MINUTES = 5;
+export const PERSISTENT_MAX_NUDGES = 10;
+/** A message that asks for persistent notifications names at most this many people (its mentions, or the other person of a direct message). */
+export const PERSISTENT_MAX_PEOPLE = 50;
+
+/**
+ * What a sender chose in the composer's Message priority menu (the request; an absent value is a standard message). `requestAck` asks readers to press Acknowledge (important and urgent);
+ * `persistent` re-notifies the people the message is for (urgent only, and the message must be for someone: a direct message, or a channel message that mentions people).
+ */
+export const MessagePriorityChoice = z
+  .strictObject({
+    level: MessagePriorityLevel,
+    requestAck: z.boolean().default(false),
+    persistent: z.boolean().default(false),
+  })
+  .refine((v) => v.level !== 'standard' || (!v.requestAck && !v.persistent), { message: 'a standard message has no acknowledgement or persistent notifications' })
+  .refine((v) => !v.persistent || v.level === 'urgent', { message: 'persistent notifications are for urgent messages' });
+export type MessagePriorityChoice = z.infer<typeof MessagePriorityChoice>;
+
+/** What the message keeps (`meta.priority`): written by the server from the sender's choice, never taken from a client's meta. */
+export const MessagePriority = z.strictObject({ level: z.enum(['important', 'urgent']), ack: z.boolean(), persistent: z.boolean() });
+export type MessagePriority = z.infer<typeof MessagePriority>;
+
 export const Message = z.object({
   id: MessageId,
   workspaceId: WorkspaceId,
@@ -92,6 +121,8 @@ export const Message = z.object({
     runId: z.uuid().optional().catch(undefined),
     /** The chat app a message came across from (Bundle D bridges, P16-09): the web draws a small "via Telegram" note. Written by the bridges plugin alone; a value that does not read is dropped, never the message. */
     via: MessageVia.optional().catch(undefined),
+    /** The mark the sender gave a top-level message (P49-01): Important or Urgent, with whether it asks for an acknowledgement and for persistent notifications. Written by the server alone; a value that does not read is dropped, never the message. */
+    priority: MessagePriority.optional().catch(undefined),
   }),
   createdAt: IsoDateTime,
 });

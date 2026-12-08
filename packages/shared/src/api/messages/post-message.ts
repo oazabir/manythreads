@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Message, VoiceMeta } from '../../entities/message.ts';
+import { Message, MessagePriorityChoice, VoiceMeta } from '../../entities/message.ts';
 
 export const PostMessageRequest = Message.pick({ channelId: true, body: true, threadRootId: true })
   .extend({
@@ -20,6 +20,12 @@ export const PostMessageRequest = Message.pick({ channelId: true, body: true, th
      * `voiceFallbackBody(durationMs)` when there is none. Stored as `meta.voice`. People only, and not guests (403).
      */
     voice: VoiceMeta.optional(),
+    /**
+     * The Message priority menu (P49-01): Important or Urgent, an acknowledgement request, persistent notifications. Only a person's top-level message in a channel or a direct message may carry it
+     * (400 on a reply, a voice message or a bot); `persistent` needs people to tell: the other person of a direct message, or at least one mention (400 `persistent_needs_people`), at most
+     * `PERSISTENT_MAX_PEOPLE`. Stored as `meta.priority`.
+     */
+    priority: MessagePriorityChoice.optional(),
   })
   .strict();
 export type PostMessageRequest = z.infer<typeof PostMessageRequest>;

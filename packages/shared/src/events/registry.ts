@@ -3,6 +3,8 @@ import { ChannelMessagePostedEvent } from './channel.message.posted.ts';
 import { ChannelMarkdownRepairedEvent } from './channel.markdown.repaired.ts';
 import { ChannelMessageEditedEvent } from './channel.message.edited.ts';
 import { ChannelMessageTranscribedEvent } from './channel.message.transcribed.ts';
+import { ChannelMessageAckedEvent } from './channel.message.acked.ts';
+import { ChannelMessageNudgedEvent } from './channel.message.nudged.ts';
 import { ChannelMessageDeletedEvent } from './channel.message.deleted.ts';
 import { ChannelReactionChangedEvent } from './channel.reaction.changed.ts';
 import { ChannelMessagePinChangedEvent } from './channel.message.pin_changed.ts';
@@ -258,6 +260,8 @@ export const eventRegistry = {
   'channel.message.transcribed': { 1: ChannelMessageTranscribedEvent },
   'channel.markdown.repaired': { 1: ChannelMarkdownRepairedEvent },
   'channel.message.deleted': { 1: ChannelMessageDeletedEvent },
+  'channel.message.acked': { 1: ChannelMessageAckedEvent },
+  'channel.message.nudged': { 1: ChannelMessageNudgedEvent },
   'channel.reaction.changed': { 1: ChannelReactionChangedEvent },
   'channel.message.pin_changed': { 1: ChannelMessagePinChangedEvent },
   'channel.channel.created': { 1: ChannelChannelCreatedEvent },

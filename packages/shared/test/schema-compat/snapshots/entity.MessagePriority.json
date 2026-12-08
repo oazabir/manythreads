@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "level": {
+      "type": "string",
+      "enum": [
+        "important",
+        "urgent"
+      ]
+    },
+    "ack": {
+      "type": "boolean"
+    },
+    "persistent": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "level",
+    "ack",
+    "persistent"
+  ],
+  "additionalProperties": false
+}
