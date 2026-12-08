@@ -61,6 +61,11 @@ function textRoles(id, mode, m) {
     out.mute = over(m.txt, m.surface, 0.72);
   }
   out.link = m.human;
+  // P49-01: the Important (blue) and Urgent (red) labels of a message: the palette's own blue and red ink, each on its own wash
+  out['priority-important'] = m.human;
+  out['priority-important-wash'] = m['human-wash'];
+  out['priority-urgent'] = m['alert-ink'];
+  out['priority-urgent-wash'] = m['alert-wash'];
   out['rail-strong'] = mode === 'dark' ? RAIL_STRONG[id] : m.ink;
   out['rail-ink'] = railInk(out['rail-strong'], m.shell, [m['nav-on'], m['msg-hover'], m['human-wash']]);
   return out;

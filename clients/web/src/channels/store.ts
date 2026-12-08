@@ -1,4 +1,6 @@
 import {
+  MessageAckChangedPush,
+  MessageAckSummary,
   MessageDeletedPush,
   MessageEditedPush,
   MessagePinChangedPush,
@@ -11,6 +13,7 @@ import {
   type CreatePollRequest,
   type FileSummary,
   type MessagePin,
+  type MessagePriorityChoice,
   type Message,
   type PollView,
   type ReactionSummary,
@@ -20,6 +23,8 @@ import { z } from 'zod';
 import { isApiError } from '../api/client';
 import { onPersonChange } from '../app/caches';
 import {
+  ackMessage,
+  unackMessage,
   addReaction,
   closePoll,
   fetchPollResults,
@@ -43,6 +48,7 @@ import {
   withdrawVote,
 } from '../api/endpoints';
 import { withServerPoll, withTotals, withVote } from './polls';
+import { ACK_REFETCH_MS, ackNow, ackOf, applyAckPush, priorityRefusalText, withoutPersistent } from './priority';
 import { buildVoiceSend } from './voice/send';
 import { clipFileName } from './voice/support';
 import type { RecordedClip } from './voice/capture';
@@ -92,11 +98,15 @@ const idOf = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in cry
 
 /** The `ChannelMessage` for a message the server just accepted (a POST answers a bare `Message`). */
 export function asChannelMessage(m: Message, attachments?: FileSummary[]): ChannelMessage {
-  return { ...m, reactions: [], replyCount: 0, lastReplyAt: null, ...(attachments && attachments.length > 0 ? { attachments } : {}) };
+  const ack = ackOf({ meta: m.meta });
+  return { ...m, reactions: [], replyCount: 0, lastReplyAt: null, ...(attachments && attachments.length > 0 ? { attachments } : {}), ...(ack ? { ack } : {}) };
 }
 
-/** A pushed message carries the sender's `mine` flags, which mean nothing to the reader: they start false. */
-const forReader = (m: ChannelMessage): ChannelMessage => ({ ...m, reactions: m.reactions.map((r) => ({ ...r, mine: false })) });
+/** A pushed message carries the sender's `mine` flags, which mean nothing to the reader: they start false (the acknowledgement's too; a message that asked for one and carries none has none yet). */
+const forReader = (m: ChannelMessage): ChannelMessage => {
+  const ack = ackOf(m);
+  return { ...m, reactions: m.reactions.map((r) => ({ ...r, mine: false })), ...(ack ? { ack: { ...ack, mine: false } } : {}) };
+};
 
 export class ChannelStore {
   private timelines = new Map<string, Timeline>();
@@ -231,6 +241,11 @@ export class ChannelStore {
         if (p.success) this.onReaction(p.data);
         return;
       }
+      case 'message.ack_changed': {
+        const p = MessageAckChangedPush.safeParse(push.payload);
+        if (p.success) this.onAckChanged(p.data);
+        return;
+      }
       case 'message.pin_changed': {
         const p = MessagePinChangedPush.safeParse(push.payload);
         if (p.success) this.applyPin(p.data.channelId, p.data.messageId, p.data.pinned);
@@ -352,6 +367,69 @@ export class ChannelStore {
   private onReaction(p: ReactionChangedPush): void {
     const byMe = this.self !== null && p.actorId === this.self;
     this.mapMessageAnywhere(p.channelId, p.messageId, (m) => ({ ...m, reactions: applyReaction(m.reactions, { emoji: p.emoji, count: p.count, added: p.added, byMe }) }));
+  }
+
+  /**
+   * Someone acknowledged a message or took it back: the count follows the push at once. The push does not carry the people, so the message is read again (a burst of
+   * pushes for one message is folded into one read) rather than names being made up; the answer also settles `mine` for the reader.
+   */
+  private readonly ackReads = new Map<string, ReturnType<typeof setTimeout>>();
+  private onAckChanged(p: MessageAckChangedPush): void {
+    if (!this.holds(p.channelId, p.messageId)) return;
+    const byMe = this.self !== null && p.actorId === this.self;
+    this.mapMessageAnywhere(p.channelId, p.messageId, (m) => (m.ack || m.meta.priority?.ack ? { ...m, ack: applyAckPush(m.ack, { acked: p.acked, count: p.count, byMe }) } : m));
+    this.readAckSoon(p.channelId, p.messageId);
+  }
+  private readAckSoon(channelId: string, messageId: string): void {
+    const held = this.ackReads.get(messageId);
+    if (held) clearTimeout(held);
+    this.ackReads.set(
+      messageId,
+      setTimeout(() => {
+        this.ackReads.delete(messageId);
+        void this.readAck(channelId, messageId);
+      }, ACK_REFETCH_MS),
+    );
+  }
+  private async readAck(channelId: string, messageId: string): Promise<void> {
+    try {
+      const fresh = await fetchMessage(channelId, messageId);
+      if (fresh.ack) this.setAckAnywhere(channelId, messageId, fresh.ack);
+    } catch {
+      /* the count from the push stands; the next push reads again */
+    }
+  }
+  private setAckAnywhere(channelId: string, messageId: string, ack: MessageAckSummary): void {
+    this.mapMessageAnywhere(channelId, messageId, (m) => ({ ...m, ack }));
+  }
+  /** Whether any timeline held in this tab has the message (a push about a message nobody has open needs nothing). */
+  private holds(channelId: string, id: string): boolean {
+    if (this.timelines.get(channelKey(channelId))?.items.some((m) => m.id === id)) return true;
+    for (const [key, t] of this.timelines) if (key.startsWith('t:') && (t.items.some((m) => m.id === id) || t.root?.id === id)) return true;
+    return false;
+  }
+
+  /**
+   * The reader presses Acknowledge (`on`) or Undo: counted at once, then settled with the server's summary. When it fails the count goes back to what the page held
+   * and the refusal is thrown, so the row can say why in words.
+   */
+  async setAck(channelId: string, rootId: string | null, id: string, on: boolean): Promise<void> {
+    const before = this.findMessage(channelId, rootId, id)?.ack;
+    this.mapMessage(channelId, rootId, id, (m) => ({ ...m, ack: ackNow(m.ack, on) }));
+    try {
+      const res = on ? await ackMessage(channelId, id) : await unackMessage(channelId, id);
+      const answer = MessageAckSummary.safeParse(res);
+      if (answer.success) this.mapMessage(channelId, rootId, id, (m) => ({ ...m, ack: answer.data }));
+      else await this.readAck(channelId, id);
+    } catch (e) {
+      this.mapMessage(channelId, rootId, id, (m) => {
+        const next = { ...m };
+        if (before) next.ack = before;
+        else delete next.ack;
+        return next;
+      });
+      throw e;
+    }
   }
 
   private onTyping(channelId: string, rootId: string | null, personId: string, until: number): void {
@@ -588,7 +666,7 @@ export class ChannelStore {
 
   // ---- writes ------------------------------------------------------------------------------------------------
   /** Optimistic send: the message shows at once as "sending"; on failure it stays with "Not sent · Retry". */
-  async send(channelId: string, rootId: string | null, body: string, attachments: FileSummary[] = [], alsoToChannel = false, confirmBroadcast = false): Promise<void> {
+  async send(channelId: string, rootId: string | null, body: string, attachments: FileSummary[] = [], alsoToChannel = false, confirmBroadcast = false, priority?: MessagePriorityChoice): Promise<void> {
     const key = rootId ? threadKey(rootId) : channelKey(channelId);
     const item: PendingSend = {
       localId: idOf(),
@@ -599,6 +677,8 @@ export class ChannelStore {
       ...(alsoToChannel && rootId ? { alsoToChannel: true } : {}),
       // the writer confirmed that @channel or @here goes to a big room; kept so a retry sends what was confirmed
       ...(confirmBroadcast ? { confirmBroadcast: true } : {}),
+      // the mark chosen in the Message priority menu (P49-01); kept on the pending copy so a retry sends the same mark
+      ...(priority ? { priority } : {}),
     };
     this.put(key, (t) => ({ ...t, pending: [...t.pending, item] }));
     await this.deliver(key, channelId, rootId, item);
@@ -624,12 +704,18 @@ export class ChannelStore {
   }
 
   /** Sends a failed message again. `confirmBroadcast` is the writer's "Send anyway" to a refusal that asked them to confirm `@channel` / `@here`. */
-  retry(channelId: string, rootId: string | null, localId: string, confirmBroadcast = false): Promise<void> {
+  retry(channelId: string, rootId: string | null, localId: string, confirmBroadcast = false, withoutRepeats = false): Promise<void> {
     const key = rootId ? threadKey(rootId) : channelKey(channelId);
     const found = this.get(key).pending.find((p) => p.localId === localId);
     if (!found) return Promise.resolve();
     const item: PendingSend = { ...found, status: 'sending', ...(confirmBroadcast ? { confirmBroadcast: true } : {}) };
     delete item.askConfirm;
+    delete item.refused;
+    // "Send without the repeats" after the server said the message has nobody to notify: the mark stays, the persistent notifications go
+    if (withoutRepeats) {
+      const kept = withoutPersistent(item.priority);
+      if (kept) item.priority = kept;
+    }
     this.put(key, (t) => ({ ...t, pending: t.pending.map((p) => (p.localId === localId ? item : p)) }));
     return this.deliver(key, channelId, rootId, item);
   }
@@ -651,13 +737,15 @@ export class ChannelStore {
         item = uploaded;
         this.put(key, (t) => ({ ...t, pending: t.pending.map((p) => (p.localId === uploaded.localId ? uploaded : p)) }));
       }
-      const m = await postMessage(channelId, item.body, rootId, item.attachments.map((a) => a.id), item.alsoToChannel === true, item.confirmBroadcast === true, item.voice);
+      const m = await postMessage(channelId, item.body, rootId, item.attachments.map((a) => a.id), item.alsoToChannel === true, item.confirmBroadcast === true, item.voice, item.priority);
       this.applyPosted(asChannelMessage(m, item.attachments), item.localId);
       // the push may have come first and already removed the pending copy; either way it is gone now
       this.put(key, (t) => ({ ...t, pending: t.pending.filter((p) => p.localId !== item.localId) }));
     } catch (err) {
       // refused only because @channel / @here would notify a big room (the room grew since the question, or the question could not be asked): the sentence stays and "Send anyway" confirms it
       const ask = isApiError(err) && err.code === 'broadcast_needs_confirmation' ? err.message : null;
+      // refused because a persistent notification has nobody to go to (P49-01): the server's sentence is shown on the unsent row
+      const refused = isApiError(err) ? priorityRefusalText(err, item.priority?.persistent === true) : null;
       this.put(key, (t) => ({
         ...t,
         pending: t.pending.map((p) => {
@@ -665,6 +753,8 @@ export class ChannelStore {
           const next: PendingSend = { ...p, status: 'failed' };
           if (ask) next.askConfirm = ask;
           else delete next.askConfirm;
+          if (refused) next.refused = refused;
+          else delete next.refused;
           return next;
         }),
       }));

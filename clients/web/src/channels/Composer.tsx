@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CreateTaskRequest, broadcastWordsIn, customEmojiNameOf, findSlashCommand, matchSlashCommands, slashMenuContext, type CustomEmoji, type FileSummary } from '@manythreads/shared';
+import { CreateTaskRequest, broadcastWordsIn, customEmojiNameOf, findSlashCommand, matchSlashCommands, slashMenuContext, type CustomEmoji, type FileSummary, type MessagePriorityChoice } from '@manythreads/shared';
 import { isApiError } from '../api/client';
 import { fetchBroadcastReach, openIncident, resolveIncident, sendTyping, uploadChannelFile } from '../api/endpoints';
 import { callController } from '../meetings/store';
@@ -26,6 +26,8 @@ import { runSlashAction } from './slashRun';
 import { useSlashEnv, useSlashWho } from './useSlash';
 import { COMPOSER_MAX_HEIGHT, codeBlock, codeSpan, enterKey, insertText, linkSelection, prefixLines, wrapSelection, type Edit, type LineKind } from './composerFormat';
 import { ComposerToolbar } from './ComposerToolbar';
+import { PriorityMenu } from './PriorityMenu';
+import { NO_PRIORITY, isMarked, persistentRefusal, priorityRequest } from './priority';
 import { isMac, matchBroadcast, matchLocalCommands, parseLocalCommand, sendButtonClass, toolForKey, type LocalCommand, type ToolId } from './composerTools';
 import { CustomEmojiImg } from './EmojiGlyph';
 import { useCustomEmoji } from './customEmoji';
@@ -84,6 +86,8 @@ type Upload = {
 export type SendOptions = {
   attachments: FileSummary[];
   confirmBroadcast?: boolean;
+  /** The mark chosen in the Message priority menu (P49-01); absent for a standard message and in every composer that has no such menu. */
+  priority?: MessagePriorityChoice;
 };
 
 export type ComposerProps = {
@@ -128,6 +132,12 @@ export type ComposerProps = {
   assist?: (text: string) => ReactNode;
   /** Where the Drafts page takes the person back to this box, and what it calls it; the page in sight and `label` when absent. */
   draftPlace?: { path: string; label: string };
+  /**
+   * Offer the Message priority menu in the formatting bar (P49-01): Important or Urgent, an acknowledgement request and persistent notifications. Only the box of a
+   * channel or a direct message sends a mark, so only that screen passes this; `direct` is true in a direct message (it always has someone to notify, where a
+   * channel message is for the people it mentions). Absent in a thread reply, Brain chat and a bot conversation.
+   */
+  priority?: { direct: boolean };
 };
 
 /** One line of the picker: what to show, and the text that replaces `from`..`to` when it is chosen. A disabled one only explains itself. */
@@ -169,7 +179,7 @@ export function Composer(props: ComposerProps) {
   return <ComposerBody {...props} />;
 }
 
-function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, people, channelNames, onSend, onVoiceSent, voice = true, autoFocus = false, onEditLast, slash, sendLater = false, commands, assist, draftPlace }: ComposerProps) {
+function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, people, channelNames, onSend, onVoiceSent, voice = true, autoFocus = false, onEditLast, slash, sendLater = false, commands, assist, draftPlace, priority: priorityOffer }: ComposerProps) {
   const filesOn = useFilesSupport(channelId);
   const guest = useContext(ShellContext)?.guest ?? false;
   const rec = useRecorder();
@@ -199,7 +209,7 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
   const [slashSeen, setSlashSeen] = useState(false);
   // `@channel` / `@here` for a big room: the question the writer must answer before the message goes (P14-02)
   // `later` is set when the message is being scheduled, not sent: the agreement then goes with the schedule
-  const [bcast, setBcast] = useState<{ ask: BroadcastAsk; body: string; files: FileSummary[]; later?: Date } | null>(null);
+  const [bcast, setBcast] = useState<{ ask: BroadcastAsk; body: string; files: FileSummary[]; later?: Date; priority?: MessagePriorityChoice } | null>(null);
   const asking = useRef(false);
   const makingCard = useRef(false);
   const listId = useId();
@@ -212,6 +222,17 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
   const attachButton = useRef<HTMLButtonElement>(null);
   const mac = useMemo(() => isMac(), []);
   const customEmoji = useCustomEmoji();
+  // the Message priority menu (P49-01): the mark for the next message, and whether its menu is open. The mark is kept while the box stays on this conversation and goes after a send.
+  const [priority, setPriority] = useState<MessagePriorityChoice>(NO_PRIORITY);
+  const [priorityOpen, setPriorityOpen] = useState(false);
+  const priorityOn = priorityOffer !== undefined && !guest;
+  const priorityButton = useRef<HTMLButtonElement>(null);
+  const priorityPop = useRef<HTMLDivElement>(null);
+  const priorityMenuId = useId();
+  const priorityInside = useMemo(
+    () => ({ get current() { return { contains: (n: Node | null) => (priorityButton.current?.contains(n) ?? false) || (priorityPop.current?.contains(n) ?? false) } as unknown as HTMLElement; } }),
+    [],
+  );
   const emojiButton = useRef<HTMLButtonElement>(null);
   const emojiPop = useRef<HTMLDivElement>(null);
   // a press on the Emoji button or inside the picker is "inside" for dismissing; anywhere else closes it
@@ -260,6 +281,8 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     draftFor.current = draftKey;
     resetRecorder();
     setLaterOpen(false);
+    setPriority(NO_PRIORITY);
+    setPriorityOpen(false);
     setText(readDraft(draftKey));
     setNotice(null);
     setDismissed(null);
@@ -475,7 +498,9 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
       case 'link': return apply(linkSelection);
       case 'mention': return mark('@');
       case 'channel': return mark('#');
-      case 'emoji': return setEmojiOpen((o) => !o);
+      case 'emoji':
+        setPriorityOpen(false);
+        return setEmojiOpen((o) => !o);
       case 'poll':
         setPollInitial(undefined);
         setPollOpen(true);
@@ -723,12 +748,28 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
       body = plan.body;
     }
     setNotice(null);
+    if (guardPriority(body)) return;
     if (broadcastWordsIn(body).length > 0) {
       void askBroadcast(body, ready);
       return;
     }
-    onSend(body, { attachments: ready });
+    onSend(body, { attachments: ready, ...sendMark() });
+    setPriority(NO_PRIORITY);
     clearBox();
+  };
+
+  /** The mark of the message that goes now, as the options of `onSend` carry it (nothing for a standard message or where the box has no menu). */
+  const sendMark = (choice: MessagePriorityChoice = priority): { priority?: MessagePriorityChoice } => {
+    const request = priorityOn ? priorityRequest(choice) : undefined;
+    return request ? { priority: request } : {};
+  };
+  /** Persistent notifications need someone to tell, and the text may have lost its mention since Apply: the box says why and the message stays. */
+  const guardPriority = (body: string): boolean => {
+    if (!priorityOn || !priority.persistent) return false;
+    const why = persistentRefusal(priority, { direct: priorityOffer?.direct ?? false, text: body });
+    if (why === null) return false;
+    setNotice({ tone: 'bad', text: why });
+    return true;
   };
 
   /**
@@ -750,10 +791,12 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
       // the box changed while the answer was on its way: the person is writing something else now
       if (draftFor.current !== key || (area.current?.value ?? '') !== sent) return;
       if (ask) {
-        setBcast({ ask, body, files });
+        // the mark is kept with the question: it is the one that was chosen when Send was pressed
+        setBcast({ ask, body, files, ...sendMark() });
         return;
       }
-      onSend(body, { attachments: files });
+      onSend(body, { attachments: files, ...sendMark() });
+      setPriority(NO_PRIORITY);
       clearBox();
     } finally {
       asking.current = false;
@@ -783,7 +826,8 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
       void scheduleFor(b.later, true);
       return;
     }
-    onSend(b.body, { attachments: b.files, confirmBroadcast: true });
+    onSend(b.body, { attachments: b.files, confirmBroadcast: true, ...(b.priority ? { priority: b.priority } : {}) });
+    setPriority(NO_PRIORITY);
     clearBox();
   };
   const cancelBroadcast = (): void => {
@@ -800,6 +844,11 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     }
     let body = text.trim();
     if (body === '') return;
+    // a scheduled message is posted later by a job and carries no mark: it is never sent with one by accident
+    if (priorityOn && isMarked(priority)) {
+      setNotice({ tone: 'bad', text: 'A scheduled message cannot carry a priority mark yet. Choose Standard in Message priority, or send it now.' });
+      return;
+    }
     if (slash) {
       const plan = planSlash(text, who, false, slashEnv());
       if (plan.do === 'say') {
@@ -867,6 +916,7 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     sendLater,
     hasText: text.trim() !== '',
     hasFiles: uploads.length > 0,
+    marked: priorityOn && isMarked(priority),
     busy: schedulingNow,
     formatShown,
     laterOpen: laterShown,
@@ -876,7 +926,10 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     pickFile: () => fileInput.current?.click(),
     capture: (kind) => capture.start(kind),
     poll: () => runTool('poll'),
-    emoji: () => setEmojiOpen(true),
+    emoji: () => {
+      setPriorityOpen(false);
+      setEmojiOpen(true);
+    },
     sendLater: () => setLaterOpen(true),
     toggleFormat: () => {
       setFormatBarShown(!formatShown);
@@ -949,6 +1002,17 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     area.current?.focus();
   }, emojiInside);
 
+  // ---- the Message priority menu: a press outside it, or Esc, closes it and the focus goes back to its button -----------------
+  const closePriority = useCallback((): void => {
+    setPriorityOpen(false);
+    priorityButton.current?.focus();
+  }, []);
+  useDismiss(priorityOpen, closePriority, priorityInside);
+  // a box that stops offering the menu (recording a voice message, a guest) forgets that it was open
+  useEffect(() => {
+    if (priorityOpen && (voiceActive || !priorityOn)) setPriorityOpen(false);
+  }, [priorityOpen, voiceActive, priorityOn]);
+
   const onChange = (value: string, at: number): void => {
     setText(value);
     setCaret(at);
@@ -1000,7 +1064,44 @@ function ComposerBody({ draftKey, placeholder, label, channelId, threadRootId, p
     >
       {assist && !voiceActive ? assist(text) : null}
       <div className="cbox">
-        {voiceActive || !formatBarVisible({ pinned: formatShown, focusInside: inComposer.inside, hasText: text !== '', emojiOpen }) ? null : <ComposerToolbar mac={mac} onRun={runTool} onCodeBlock={block} emojiOpen={emojiOpen} emojiRef={emojiButton} />}
+        {voiceActive || !formatBarVisible({ pinned: formatShown, focusInside: inComposer.inside, hasText: text !== '', emojiOpen, marked: priorityOn && isMarked(priority) }) ? null : (
+          <ComposerToolbar
+            mac={mac}
+            onRun={runTool}
+            onCodeBlock={block}
+            emojiOpen={emojiOpen}
+            emojiRef={emojiButton}
+            {...(priorityOn
+              ? {
+                  priority: {
+                    choice: priority,
+                    open: priorityOpen,
+                    menuId: priorityMenuId,
+                    buttonRef: priorityButton,
+                    onToggle: () => {
+                      setEmojiOpen(false);
+                      setPriorityOpen((o) => !o);
+                    },
+                  },
+                }
+              : {})}
+          />
+        )}
+        {priorityOpen && priorityOn && !voiceActive ? (
+          <div ref={priorityPop} className="mp-wrap">
+            <PriorityMenu
+              id={priorityMenuId}
+              applied={priority}
+              direct={priorityOffer?.direct ?? false}
+              text={text}
+              onApply={(choice) => {
+                setPriority(choice);
+                closePriority();
+              }}
+              onCancel={closePriority}
+            />
+          </div>
+        ) : null}
         {emojiOpen ? (
           <div ref={emojiPop} className="emp-pop">
             <EmojiPicker onPick={putEmoji} onClose={() => { setEmojiOpen(false); area.current?.focus(); }} />

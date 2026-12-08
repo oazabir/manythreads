@@ -14,6 +14,7 @@ import { callCards } from '../meetings/callCards';
 import { callCopyText } from '../meetings/roomCard';
 import { TodoMessage } from './todo-card/TodoMessage';
 import { PinnedMark } from './PinnedMark';
+import { AckBar, PriorityLabel } from './MessageAck';
 import { MoreIcon, PinMessageIcon, ReplyIcon, SmileIcon, UnpinMessageIcon } from '../shell/icons';
 import { useCoarsePointer } from '../shell/useCoarsePointer';
 import { rowBar } from './rowBar';
@@ -440,6 +441,7 @@ export const MessageRow = memo(function MessageRow({ message: m, teamSlug, peopl
           done ? <span className="row-done msg-call-done" role="status">{done}</span> : null
         ) : (
           <AuthorLine name={name} person={authorPerson ? { personId: authorPerson.personId, email: authorPerson.email } : undefined} mark={mark} createdAt={m.createdAt} continued={continued}>
+            {m.meta.priority && !deleted ? <PriorityLabel message={m} /> : null}
             {m.meta.via ? <MessageVia via={m.meta.via} /> : null}
             {m.editedAt && !deleted ? <EditedMark message={m} own={own} /> : null}
             {m.pinned && !deleted ? <PinnedMark by={m.pinned.by} people={people} /> : null}
@@ -558,6 +560,7 @@ export const MessageRow = memo(function MessageRow({ message: m, teamSlug, peopl
           <div className="atts">{attached.files.filter((f) => !isPlayableVideo(f)).map((f) => <AttachmentCard key={f.id} file={f} />)}</div>
         ) : null}
         <LinkPreviewCards channelId={m.channelId} messageId={m.id} body={m.body} enabled={!deleted} linksAbove={linksAbove} />
+        {!deleted && m.meta.priority?.ack ? <AckBar message={m} own={own} people={people} /> : null}
         {!deleted && m.reactions.length > 0 ? (
           <div className="reactions">
             {m.reactions.map((r) => (
@@ -586,7 +589,7 @@ export const MessageRow = memo(function MessageRow({ message: m, teamSlug, peopl
 });
 
 /** A message this tab is sending, or that failed: shown in its place with "Not sent · Retry". */
-export function PendingRow({ pending, name, continued = false, onRetry, onDiscard }: { pending: PendingSend; name: string; /** It continues the run above (same author, within the window): no name or picture, as the delivered message will draw it (P32-11). */ continued?: boolean; onRetry: (confirmBroadcast?: boolean) => void; onDiscard: () => void }) {
+export function PendingRow({ pending, name, continued = false, onRetry, onDiscard }: { pending: PendingSend; name: string; /** It continues the run above (same author, within the window): no name or picture, as the delivered message will draw it (P32-11). */ continued?: boolean; onRetry: (confirmBroadcast?: boolean, withoutRepeats?: boolean) => void; onDiscard: () => void }) {
   const failed = pending.status === 'failed';
   const attached = splitAttachments(pending.attachments);
   // the text of an unsent message is lost with it: Discard asks first
@@ -608,6 +611,12 @@ export function PendingRow({ pending, name, continued = false, onRetry, onDiscar
                 <span>{pending.clip ? 'Throw this voice message away? The recording is lost. ' : 'Throw this message away? Its text is lost. '}</span>
                 <button type="button" className="link-btn" onClick={onDiscard}>{pending.clip ? 'Yes, delete' : 'Yes, discard'}</button>
                 <button type="button" className="link-btn quiet" onClick={() => setSure(false)}>Keep it</button>
+              </>
+            ) : pending.refused ? (
+              <>
+                <span data-testid="pending-refused">{`Not sent · ${pending.refused} `}</span>
+                <button type="button" className="link-btn" onClick={() => onRetry(false, true)}>Send without the repeats</button>
+                <button type="button" className="link-btn quiet" onClick={() => setSure(true)}>Discard</button>
               </>
             ) : pending.askConfirm ? (
               <>

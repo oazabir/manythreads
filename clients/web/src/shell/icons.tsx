@@ -16,6 +16,7 @@ import { ChatIcon, CopyIcon, PinIcon, PinOffIcon, ShareIcon, ThumbsDownIcon, Thu
 import { AlertTriangleIcon, CircleIcon, CircleSmallIcon, DocumentIcon, FlagIcon, HandIcon, LightbulbIcon, TerminalIcon, GlobeIcon as ProGlobe } from '@proicons/react';
 import { BulletListIcon as ProBulletList, GridIcon as ProGrid, SplitHorizontalIcon } from '@proicons/react';
 import { BookIcon, FolderAddIcon, LibraryIcon } from '@proicons/react';
+import { AlertCircleIcon, InfoIcon, TextAlignLeftIcon } from '@proicons/react';
 import { proIcon } from '../components/proicon';
 import type { NewIconName } from './newMenu';
 
@@ -221,6 +222,11 @@ export const ToolLinkIcon = proIcon(LinkIcon, 16);
 export const ToolMentionIcon = proIcon(ProMention, 16);
 export const ToolChannelIcon = proIcon(ProHash, 16);
 export const ToolEmojiIcon = proIcon(EmojiIcon, 16);
+/** The Message priority button of the formatting bar and its three choices (P49-01). */
+export const ToolPriorityIcon = proIcon(InfoIcon, 16);
+export const PriorityStandardIcon = proIcon(TextAlignLeftIcon, 16);
+export const PriorityImportantIcon = proIcon(AlertCircleIcon, 16);
+export const PriorityUrgentIcon = proIcon(AlertTriangleIcon, 16);
 export const ToolPollIcon = proIcon(BarChartIcon, 16);
 export const ToolFormatIcon = proIcon(TextFontIcon, 16);
 

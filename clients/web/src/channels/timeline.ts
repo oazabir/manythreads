@@ -1,4 +1,4 @@
-import type { ChannelMessage, FileSummary, ReactionSummary, ThreadChannelRef, ThreadState, VoiceMeta } from '@manythreads/shared';
+import type { ChannelMessage, FileSummary, MessagePriorityChoice, ReactionSummary, ThreadChannelRef, ThreadState, VoiceMeta } from '@manythreads/shared';
 
 /*
  * What the channel view and the thread panel show, as plain data with pure updates (the store applies them; the tests call them
@@ -20,6 +20,10 @@ export type PendingSend = {
   clip?: { blob: Blob; mime: string; durationMs: number; peaks: number[] };
   /** Set on a failed send that the server refused only because `@channel` / `@here` would notify a big room: its sentence ("@channel will notify 52 people."). "Send anyway" confirms it. */
   askConfirm?: string;
+  /** The mark chosen in the Message priority menu (P49-01), kept so a retry sends it again. Absent on a standard message. */
+  priority?: MessagePriorityChoice;
+  /** Set on a failed send the server refused because its persistent notifications have nobody to go to: the server's sentence. "Send without the repeats" sends it again with the mark and no persistent notifications. */
+  refused?: string;
 };
 
 export type Timeline = {

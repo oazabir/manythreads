@@ -149,6 +149,10 @@
   --av-10-bg: #E6E2DF;
   --av-10-ink: #49413B;
   --link: #2A5A85;
+  --priority-important: #2A5A85;
+  --priority-important-wash: #EBF1F5;
+  --priority-urgent: #84301D;
+  --priority-urgent-wash: #FBEFEA;
   --rail-strong: #2C2420;
   --rail-ink: #68615C;
 }
@@ -246,6 +250,10 @@
   --av-10-bg: #332F2D;
   --av-10-ink: #D8CFC9;
   --link: #92BBDC;
+  --priority-important: #92BBDC;
+  --priority-important-wash: #1C2933;
+  --priority-urgent: #F6AE9A;
+  --priority-urgent-wash: #331D17;
   --rail-strong: #FFF8EE;
   --rail-ink: #ADA7A0;
 }

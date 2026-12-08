@@ -63,6 +63,7 @@ import './styles/terminal.css';
 import './styles/switcher.css';
 import './styles/emoji.css';
 import './styles/polls.css';
+import './styles/priority.css';
 import './styles/voice-player.css';
 import './styles/recorder.css';
 import './styles/onboarding.css';
