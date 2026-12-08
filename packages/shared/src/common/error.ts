@@ -28,6 +28,10 @@ export const ErrorCode = z.enum([
   'password_change_required',
   /** 403: the workspace makes a second sign-in step mandatory and the signed-in person has not set one up; until they do the server answers only the session read, the second-factor and passkey routes, the password change and sign-out. */
   'mfa_setup_required',
+  /** 400: a message marked Urgent with persistent notifications has nobody to tell: a direct message always has the other person, a channel message must mention at least one person (and at most 50) (channels plugin, P49-01). */
+  'persistent_needs_people',
+  /** 409: a person pressed Acknowledge on a message that did not ask for an acknowledgement (channels plugin, P49-01). */
+  'no_ack_requested',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 

@@ -48,6 +48,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'channel.member.added': { channelId: id(40), teamId: id(20), personId: id(10), self: false },
   'channel.member.removed': { channelId: id(40), teamId: id(20), personId: id(10), self: true },
   'channel.message.deleted': { channelId: id(40), teamId: id(20), messageId: id(42), deletedBy: id(13), threadRootId: null },
+  'channel.message.acked': { channelId: id(40), teamId: id(20), messageId: id(42), actorId: id(13), acked: true },
   'approvals.approval.requested': { teamId: id(20), approvalId: id(50), source: 'dispatch', tool: 'files.write', botId: id(60), runId: id(61), requesterId: id(62) },
   'approvals.approval.decided': { teamId: id(20), approvalId: id(50), source: 'dispatch', tool: 'files.write', botId: id(60), requesterId: id(62), deciderId: id(13), decision: 'denied' },
   'approvals.approval.resumed': { teamId: id(20), approvalId: id(50), source: 'dispatch', tool: 'files.write', botId: id(60), outcome: 'failed', detail: `disk said ${C}` },

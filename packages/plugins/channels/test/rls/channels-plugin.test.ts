@@ -21,7 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const { omar, nadia, rafi, sameera, tariq, priya, lena } = personas;
 const ALL = [omar, nadia, rafi, sameera, tariq, priya, lena] as const;
-const TABLES = ['channel_groups', 'channels', 'channel_members', 'messages', 'message_reactions', 'message_mentions', 'threads', 'thread_follows', 'message_versions', 'channel_template_syncs', 'presence', 'typing', 'channel_stars', 'sidebar_prefs', 'scheduled_messages', 'custom_emoji', 'message_drafts', 'message_pins'];
+const TABLES = ['channel_groups', 'channels', 'channel_members', 'messages', 'message_reactions', 'message_mentions', 'threads', 'thread_follows', 'message_versions', 'channel_template_syncs', 'presence', 'typing', 'channel_stars', 'sidebar_prefs', 'scheduled_messages', 'custom_emoji', 'message_drafts', 'message_pins', 'message_acks', 'message_nudges'];
 
 let db: TestDatabase;
 let appPool: pg.Pool;
@@ -842,5 +842,62 @@ describe('pinned messages (migration 0020)', () => {
     expect(await code(pinAs(rafi, msg['leads']!, ch['eng-leads']!))).toBeUndefined();
     expect(await q(nadia, 'SELECT message_id FROM app.message_pins WHERE channel_id = $1', [ch['eng-leads']])).toEqual([]);
     expect(await code(pinAs(nadia, msg['old']!, ch['eng-old']!))).toBe('42501');
+  });
+});
+
+describe('message priority (migration 0027)', () => {
+  const ackAs = (p: Persona, message: string, channelId: string, person: string = p.personId): Promise<unknown> =>
+    as(p, (tx) => tx.query('INSERT INTO app.message_acks (message_id, channel_id, person_id) VALUES ($1, $2, $3)', [message, channelId, person]));
+  const nudgeAs = (p: Persona, message: string, channelId: string, round = 0): Promise<unknown> =>
+    as(p, (tx) =>
+      tx.query("INSERT INTO app.message_nudges (message_id, workspace_id, channel_id, round, next_at) VALUES ($1, $2, $3, $4, now() + interval '5 minutes')", [message, omar.workspaceId, channelId, round]),
+    );
+
+  it('a person acknowledges a message of a channel they can read, as themself only', async () => {
+    expect(await code(ackAs(priya, msg['general']!, ch['eng-general']!, rafi.personId))).toBe('42501');
+    // a message they cannot read
+    expect(await code(ackAs(priya, msg['leads']!, ch['eng-leads']!))).toBe('42501');
+    // a message of another channel, claimed for this one
+    expect(await code(ackAs(priya, msg['releases']!, ch['eng-general']!))).toBe('42501');
+    expect(await code(ackAs(priya, msg['general']!, ch['eng-general']!))).toBeUndefined();
+    // once only
+    expect(await code(ackAs(priya, msg['general']!, ch['eng-general']!))).toBe('23505');
+  });
+
+  it('readers see who acknowledged, others do not; a read grant is enough to acknowledge; only the person takes it back', async () => {
+    expect(await code(ackAs(lena, msg['releases']!, ch['eng-releases']!))).toBeUndefined();
+    expect((await q(rafi, 'SELECT person_id FROM app.message_acks WHERE message_id = $1', [msg['releases']])).map((r) => r['person_id'])).toEqual([lena.personId]);
+    expect(await q(sameera, 'SELECT person_id FROM app.message_acks')).toEqual([]);
+    expect((await as(rafi, (tx) => tx.query('DELETE FROM app.message_acks WHERE message_id = $1', [msg['releases']]))).rowCount).toBe(0);
+    expect((await as(sameera, (tx) => tx.query('DELETE FROM app.message_acks WHERE message_id = $1', [msg['releases']]))).rowCount).toBe(0);
+    expect((await as(lena, (tx) => tx.query('DELETE FROM app.message_acks WHERE message_id = $1', [msg['releases']]))).rowCount).toBe(1);
+  });
+
+  it('the names behind an acknowledgement come only for messages the caller can read, with the count and whether they pressed it', async () => {
+    const names = (p: Persona, ids: string[], limit = 5, newest = true) =>
+      q<{ message_id: string; display_name: string; total: number; mine: boolean }>(p, 'SELECT message_id, display_name, total, mine FROM app.message_ack_people($1::uuid[], $2, $3)', [ids, limit, newest]);
+    expect(await names(sameera, [msg['general']!])).toEqual([]);
+    const seen = await names(rafi, [msg['general']!, msg['leads']!]);
+    expect(seen.map((r) => [r.message_id, r.total, r.mine])).toEqual([[msg['general'], 1, false]]);
+    expect((await names(priya, [msg['general']!]))[0]).toMatchObject({ total: 1, mine: true });
+    expect(await names(rafi, [])).toEqual([]);
+  });
+
+  it('the reminder state is the sender\'s first row only; nobody else reads or changes it, the system does', async () => {
+    const urgent = await sys(async (tx) => (await tx.query<{ id: string }>(
+      `INSERT INTO app.messages (workspace_id, channel_id, author_id, body, body_plain, meta) VALUES ($1, $2, $3, 'urgent text', 'urgent text', $4::jsonb) RETURNING id`,
+      [omar.workspaceId, ch['eng-general'], nadia.actorId, JSON.stringify({ priority: { level: 'urgent', ack: false, persistent: true } })],
+    )).rows[0]!.id);
+    // not the author, not a message that asked for it, not a later round
+    expect(await code(nudgeAs(rafi, urgent, ch['eng-general']!))).toBe('42501');
+    expect(await code(nudgeAs(nadia, msg['general']!, ch['eng-general']!))).toBe('42501');
+    expect(await code(nudgeAs(nadia, urgent, ch['eng-general']!, 3))).toBe('42501');
+    expect(await code(nudgeAs(nadia, urgent, ch['eng-general']!))).toBeUndefined();
+    // the app role has no read, change or delete of it
+    expect(await code(as(nadia, (tx) => tx.query('SELECT 1 FROM app.message_nudges')))).toBe('42501');
+    expect(await code(as(nadia, (tx) => tx.query('UPDATE app.message_nudges SET round = 5')))).toBe('42501');
+    expect(await code(as(nadia, (tx) => tx.query('DELETE FROM app.message_nudges')))).toBe('42501');
+    expect(await sys(async (tx) => (await tx.query('UPDATE app.message_nudges SET round = 1 WHERE message_id = $1', [urgent])).rowCount)).toBe(1);
+    expect(await sys(async (tx) => (await tx.query('DELETE FROM app.message_nudges WHERE message_id = $1', [urgent])).rowCount)).toBe(1);
   });
 });

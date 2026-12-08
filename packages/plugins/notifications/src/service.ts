@@ -210,3 +210,36 @@ export async function deliverReminder(ctx: PluginContext, tx: PluginTx, message:
   const prefsOf = new Map(prefs.rows.map((r) => [r.person_id, normalizePrefs(r.prefs)]));
   await announce(ctx, tx, message.workspaceId, written.rows.filter((r) => r.held_at === null), prefsOf);
 }
+
+/** The line a repeated urgent message shows in the bell: what it is and which reminder this is, then the text a mention would show (at most 280 characters in all). */
+export function nudgePreview(bodyPlain: string, round: number): string {
+  return `Urgent message (reminder ${round}): ${previewOf(bodyPlain)}`;
+}
+
+/**
+ * Makes the notification of one reminder of an urgent message with persistent notifications (P49-01), as the system actor. It is a `mention` of the message: when the person
+ * already has one for it (the mention made when the message was posted, or the direct-message notice), that row is raised again with the reminder's line (unread, new time,
+ * announced once more); when they have none (the first one is held back, or was deleted) it is made. Unlike `deliver` it does not look at the channel's level, a muted channel or
+ * the in-app switch for mentions: the sender chose to repeat this message, and the person must say they have seen it by acknowledging or replying. It still needs the person to be
+ * able to read the channel, never tells the author, and Do not disturb holds it as it holds a mention. A reminder delivered twice (the same round) writes nothing the second time.
+ */
+export async function deliverNudge(ctx: PluginContext, tx: PluginTx, message: MessageFacts, personId: string, round: number): Promise<void> {
+  if (personId === message.authorPersonId) return;
+  const audience = await tx.query<{ person_id: string }>('SELECT person_id FROM app.channel_audience($1::uuid) WHERE person_id = $2::uuid', [message.channelId, personId]);
+  if (audience.rows.length === 0) return;
+  const quiet = await quietPeople(tx, [personId], ctx.runtime.now());
+  const held = quiet.has(personId);
+  const written = await tx.query<{ id: string; person_id: string; held_at: Date | null }>(
+    `INSERT INTO app.notifications AS n (workspace_id, person_id, kind, ref_type, ref_id, channel_id, thread_root_id, actor_id, actor_name, preview, held_at)
+     VALUES ($1::uuid, $2::uuid, 'mention', 'message', $3::uuid, $4::uuid, $5::uuid, $6::uuid, $7, $8, CASE WHEN $9::boolean THEN now() END)
+     ON CONFLICT (person_id, ref_type, ref_id) DO UPDATE
+       SET kind = 'mention', keyword = NULL, read_at = NULL, created_at = now(), preview = EXCLUDED.preview, actor_id = EXCLUDED.actor_id,
+           actor_name = EXCLUDED.actor_name, thread_root_id = EXCLUDED.thread_root_id, held_at = EXCLUDED.held_at
+       WHERE n.preview IS DISTINCT FROM EXCLUDED.preview
+     RETURNING n.id, n.person_id, n.held_at`,
+    [message.workspaceId, personId, message.id, message.channelId, message.threadRootId, message.authorActorId, message.authorName, nudgePreview(message.bodyPlain, round), held],
+  );
+  const prefs = await tx.query<{ person_id: string; prefs: unknown }>('SELECT person_id, prefs FROM app.notification_prefs WHERE person_id = $1::uuid', [personId]);
+  const prefsOf = new Map(prefs.rows.map((r) => [r.person_id, normalizePrefs(r.prefs)]));
+  await announce(ctx, tx, message.workspaceId, written.rows.filter((r) => r.held_at === null), prefsOf);
+}

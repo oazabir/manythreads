@@ -57,6 +57,8 @@ describe('ErrorEnvelope', () => {
       'personal_memory_full',
       'password_change_required',
       'mfa_setup_required',
+      'persistent_needs_people',
+      'no_ack_requested',
     ]);
   });
 });

@@ -6,6 +6,8 @@ import { registerDraftRoutes } from './routes-drafts.ts';
 import { registerEmojiRoutes } from './routes-emoji.ts';
 import { registerBookmarkRoutes } from './routes-bookmarks.ts';
 import { registerPinRoutes } from './routes-pins.ts';
+import { registerAckRoutes } from './routes-acks.ts';
+import { NUDGE_CRON, NUDGE_QUEUE, nudgeDue } from './nudges.ts';
 import { registerIncidents } from './incidents.ts';
 import { registerSummaryRoutes } from './summary.ts';
 import { registerStandups } from './standups.ts';
@@ -49,6 +51,8 @@ export default definePlugin({
         'channel.message.deleted',
         'channel.reaction.changed',
         'channel.message.pin_changed',
+        'channel.message.acked',
+        'channel.message.nudged',
         'channel.channel.created',
         'channel.channel.updated',
         'channel.channel.archived',
@@ -77,6 +81,7 @@ export default definePlugin({
     registerMentionRoutes(deps);
     registerBookmarkRoutes(deps);
     registerPinRoutes(deps);
+    registerAckRoutes(deps);
     registerScheduledRoutes(deps);
     registerEmojiRoutes(deps);
     registerDraftRoutes(deps);
@@ -114,6 +119,19 @@ export default definePlugin({
       },
       // detached: the run is a list and then one transaction per poll, never one held open; one run at a time in this process
       { cron: CLOSE_CRON, maxAttempts: 1, concurrency: 1, detached: true },
+    );
+
+    // Every minute: tell again the people an urgent message with persistent notifications is still waiting for (P49-01; nudges.ts).
+    ctx.jobs.register(
+      NUDGE_QUEUE,
+      async (_payload, _unusable, job) => {
+        const done = await nudgeDue(deps, (fn) => job.transaction(fn), ctx.runtime.now(), job.log);
+        if (done.nudged + done.finished + done.errors > 0) {
+          job.log.info(`channels: ${done.nudged} message(s) reminded, ${done.finished} finished, ${done.errors} not handled`);
+        }
+      },
+      // detached: the run is a list and then one transaction per message, never one held open; one run at a time in this process
+      { cron: NUDGE_CRON, maxAttempts: 1, concurrency: 1, detached: true },
     );
   },
 });

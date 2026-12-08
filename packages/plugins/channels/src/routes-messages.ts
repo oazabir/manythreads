@@ -57,8 +57,10 @@ import {
   findChannel,
   findChannelMessage,
   pushMessageDeleted,
+  acksFor,
   pinsFor,
   reactionsFor,
+  withAck,
   withPin,
   reactToMessage,
   editChannelMessage,
@@ -125,6 +127,7 @@ export function registerMessageRoutes(deps: Deps): void {
         attachmentIds: body.attachments ?? [],
         ...(body.voice ? { voice: body.voice } : {}),
         ...(body.confirmBroadcast ? { confirmBroadcast: true } : {}),
+        ...(body.priority ? { priority: body.priority } : {}),
       });
       // sent: the draft of this box goes, on every device (a person's own row; nothing for a bot)
       if (tx.actor.kind === 'person') await clearDraft(tx, channelId, body.threadRootId ?? null);
@@ -169,12 +172,18 @@ export function registerMessageRoutes(deps: Deps): void {
       const forwards = await forwardsFor(tx, page);
       const polls = await pollsFor(tx, page);
       const pins = await pinsFor(tx, page.map((r) => r.id));
+      const acks = await acksFor(tx, page);
       // the channel feed (not a thread) shows who replied and whether the reader has unread replies, for the roots that have replies (P21-03)
       const replies = q.threadRootId ? new Map<string, { replyAuthors: MessageAuthor[]; unreadReplies: boolean }>() : await replyPreviews(tx, page);
       const oldest = page[page.length - 1];
       return json(
         ListMessagesResponse.parse({
-          items: page.map((r) => withPin(toChannelMessage(r, reactions.get(r.id) ?? [], attachments.get(r.id) ?? [], authors.get(r.author_id), forwards.get(r.id), polls.get(r.id), replies.get(r.id)), pins.get(r.id))),
+          items: page.map((r) =>
+            withAck(
+              withPin(toChannelMessage(r, reactions.get(r.id) ?? [], attachments.get(r.id) ?? [], authors.get(r.author_id), forwards.get(r.id), polls.get(r.id), replies.get(r.id)), pins.get(r.id)),
+              acks.get(r.id),
+            ),
+          ),
           nextCursor: more && oldest ? oldest.id : null,
         }),
       );

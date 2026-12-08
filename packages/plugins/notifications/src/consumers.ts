@@ -3,6 +3,7 @@ import {
   ChannelMemberRemovedEvent,
   ChannelMentionCreatedEvent,
   ChannelMessageDeletedEvent,
+  ChannelMessageNudgedEvent,
   ChannelMessagePostedEvent,
   ConnectionsSignInExpiredEvent,
   PresenceDndChangedEvent,
@@ -12,7 +13,7 @@ import {
 } from '@manythreads/shared';
 import { releaseHeld } from './hold.ts';
 import { keywordMatches, membersHearingAll, workspaceDefaultLevel } from './levels.ts';
-import { deliver, deliverReminder, loadMessage } from './service.ts';
+import { deliver, deliverNudge, deliverReminder, loadMessage } from './service.ts';
 
 /**
  * The three event subscriptions (the plugin's outbox consumer runs them as the system actor, once per event, in one transaction
@@ -24,6 +25,9 @@ import { deliver, deliverReminder, loadMessage } from './service.ts';
  *   the thread; a plain channel message notifies nobody (mentions have their own event).
  *   Besides that, in a channel or direct message: a member whose keyword is in the text is told as for a mention (`keyword` says which), and in a
  *   channel, every member whose level is "all messages" gets a `message`. Levels are applied in `deliver` (service.ts).
+ * - `channel.message.nudged`: an urgent message that asked for persistent notifications is still waiting for a person (P49-01): the person gets the notification again, marked as an
+ *   urgent message with the number of the reminder. The channel's level and mute do not apply (the sender chose to repeat it); the person must still be able to read the channel and
+ *   Do not disturb still holds it, as it holds a mention.
  * - `channel.message.deleted`: the message's notifications go, so a deleted text is not left in anyone's inbox.
  * - `channel.member.removed`: a person who can no longer read the channel (a private channel or a direct message) loses what it notified
  *   them of; leaving a channel everyone on the team can read changes nothing. (The inbox policy already hides such rows; this keeps
@@ -66,6 +70,13 @@ export function registerConsumers(ctx: PluginContext): void {
       const everyone = await membersHearingAll(tx, message.channelId, message.channelKind, await workspaceDefaultLevel(tx, message.workspaceId));
       await deliver(ctx, tx, message, 'message', everyone);
     }
+  });
+
+  ctx.events.subscribe('channel.message.nudged', async (raw: PluginEvent, tx) => {
+    const event = ChannelMessageNudgedEvent.parse(raw);
+    const message = await loadMessage(tx, event.messageId);
+    if (!message || message.deleted) return;
+    await deliverNudge(ctx, tx, message, event.personId, event.round);
   });
 
   ctx.events.subscribe('reminders.reminder.due', async (raw: PluginEvent, tx) => {

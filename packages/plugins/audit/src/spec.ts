@@ -399,6 +399,13 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     reason: e['self'] === true ? 'Left by themselves' : null,
   }),
   'channel.message.deleted': (e) => ({ action: 'message.deleted', who: actor(e['deletedBy']), teamId: team(e['teamId']), target: of('message', uuid(e['messageId'])) }),
+  'channel.message.acked': (e) => ({
+    action: 'message.acknowledged',
+    who: actor(e['actorId']),
+    teamId: team(e['teamId']),
+    target: of('message', uuid(e['messageId'])),
+    reason: e['acked'] === false ? 'Took the acknowledgement back' : 'Acknowledged',
+  }),
   'approvals.approval.requested': (e) => ({
     action: 'approval.requested',
     who: actor(e['requesterId']),

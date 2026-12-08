@@ -103,6 +103,7 @@ export const AUDIT_ACTIONS = {
   'channel.member_added': { category: 'content', label: 'Added someone to a channel' },
   'channel.member_removed': { category: 'content', label: 'Removed someone from a channel' },
   'message.deleted': { category: 'content', label: 'Deleted a message' },
+  'message.acknowledged': { category: 'content', label: 'Acknowledged or took back an acknowledgement of a message' },
   'approval.requested': { category: 'approvals', label: 'Asked for approval' },
   'approval.decided': { category: 'approvals', label: 'Decided an approval' },
   'approval.resumed': { category: 'approvals', label: 'Ran an approved action' },

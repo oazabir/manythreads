@@ -1,8 +1,14 @@
-import type { ImportedMessage, PluginContext, PluginTx } from '@manythreads/sdk';
+import { HttpError, type ImportedMessage, type PluginContext, type PluginTx } from '@manythreads/sdk';
 import {
   ChannelMessage,
   FORWARD_EXCERPT_CHARS,
+  MessagePriority,
+  PERSISTENT_EVERY_MINUTES,
+  PERSISTENT_MAX_PEOPLE,
   type ChannelCreatedPush,
+  type MessageAckChangedPush,
+  type MessageAckSummary,
+  type MessagePriorityChoice,
   type FileSummary,
   type ForwardedMessage,
   type MessageAuthor,
@@ -33,6 +39,9 @@ import {
 export interface Deps {
   ctx: PluginContext;
 }
+
+/** The push that tells every reader's open copy that somebody acknowledged a message, or took it back (P49-01). */
+export const WS_MESSAGE_ACK_CHANGED = 'message.ack_changed';
 
 /** A push over WebSocket stays well under the 7,000 bytes a NOTIFY may carry; a larger message is fetched by id instead. */
 const MAX_PUSH_BYTES = 5_500;
@@ -119,6 +128,44 @@ export async function pinsFor(tx: PluginTx, messageIds: readonly string[]): Prom
 
 /** The message with its pin, when it has one (`pinned` is left out otherwise, as the schema allows). */
 export const withPin = (m: ChannelMessage, pin: MessagePin | undefined): ChannelMessage => (pin && m.deletedAt === null ? { ...m, pinned: pin } : m);
+
+/** The mark a message carries (`meta.priority`), when it reads; a value that does not read is no mark. */
+export function priorityOf(meta: Record<string, unknown>): MessagePriority | undefined {
+  const parsed = MessagePriority.safeParse(meta['priority']);
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** What an Acknowledge button shows on a message nobody has acknowledged yet. */
+export const noAcks = (): MessageAckSummary => ({ count: 0, mine: false, people: [] });
+
+/**
+ * Who acknowledged the messages of a page that asked for it (P49-01), by message id: how many, whether the caller did, and the newest five. One statement for
+ * the whole page (`app.message_ack_people`, which also names the people for the messages the caller can read); a message that did not ask, and a deleted one, is not in the map.
+ */
+export async function acksFor(
+  tx: PluginTx,
+  messages: readonly { id: string; meta: Record<string, unknown>; deleted_at: Date | null }[],
+): Promise<Map<string, MessageAckSummary>> {
+  const out = new Map<string, MessageAckSummary>();
+  const wanted = messages.filter((m) => m.deleted_at === null && priorityOf(m.meta)?.ack === true).map((m) => m.id);
+  if (wanted.length === 0) return out;
+  for (const id of wanted) out.set(id, { count: 0, mine: false, people: [] });
+  const res = await tx.query<{ message_id: string; actor_id: string; display_name: string; total: number; mine: boolean }>(
+    'SELECT message_id, actor_id, display_name, total, mine FROM app.message_ack_people($1::uuid[], 5, true)',
+    [wanted],
+  );
+  for (const r of res.rows) {
+    const summary = out.get(r.message_id);
+    if (!summary) continue;
+    summary.count = r.total;
+    summary.mine = r.mine;
+    summary.people.push({ actorId: r.actor_id, displayName: r.display_name, kind: 'person' } as MessageAckSummary['people'][number]);
+  }
+  return out;
+}
+
+/** The message with its acknowledgements, when it asked for them (`ack` is left out otherwise, as the schema allows). */
+export const withAck = (m: ChannelMessage, ack: MessageAckSummary | undefined): ChannelMessage => (ack && m.deletedAt === null ? { ...m, ack } : m);
 
 /**
  * The names of the authors of these messages, by author actor id, for the messages the caller can read (`app.message_authors` joins the
@@ -254,7 +301,11 @@ export async function findChannelMessage(tx: PluginTx, channelId: string, messag
   const forwards = await forwardsFor(tx, [row]);
   const polls = await pollsFor(tx, [row]);
   const pins = await pinsFor(tx, [row.id]);
-  return withPin(toChannelMessage(row, reactions.get(row.id) ?? [], attachments.get(row.id) ?? [], authors.get(row.author_id), forwards.get(row.id), polls.get(row.id)), pins.get(row.id));
+  const acks = await acksFor(tx, [row]);
+  return withAck(
+    withPin(toChannelMessage(row, reactions.get(row.id) ?? [], attachments.get(row.id) ?? [], authors.get(row.author_id), forwards.get(row.id), polls.get(row.id)), pins.get(row.id)),
+    acks.get(row.id),
+  );
 }
 
 /** Sends one push to each of `people` (the channel's audience), atomically with the change: delivered when `tx` commits. One statement for any audience size. */
@@ -290,6 +341,9 @@ export const pushMessageDeleted = (deps: Deps, tx: PluginTx, people: readonly st
 export const pushPinChanged = (deps: Deps, tx: PluginTx, people: readonly string[], payload: MessagePinChangedPush): Promise<void> =>
   pushToPeople(deps, tx, people, 'message.pin_changed', payload);
 
+export const pushAckChanged = (deps: Deps, tx: PluginTx, people: readonly string[], payload: MessageAckChangedPush): Promise<void> =>
+  pushToPeople(deps, tx, people, WS_MESSAGE_ACK_CHANGED, payload);
+
 export const pushReaction = (deps: Deps, tx: PluginTx, people: readonly string[], payload: ReactionChangedPush): Promise<void> =>
   pushToPeople(deps, tx, people, 'reaction.changed', payload);
 
@@ -313,8 +367,10 @@ export interface PostMessageInput {
   attachmentIds?: readonly string[];
   /** A voice message (P14-17): the clip is the one attachment and this names it; stored as `meta.voice`. People who are not guests only. */
   voice?: VoiceMeta;
-  /** Extra `meta` for the row (the run that wrote it, an integration's own bookkeeping). */
+  /** Extra `meta` for the row (the run that wrote it, an integration's own bookkeeping). A `priority` key in it is dropped: the mark comes from `priority` below, checked, and nowhere else. */
   meta?: Record<string, unknown>;
+  /** The Message priority menu (P49-01): only a person's top-level message in a channel or a direct message; stored as `meta.priority`. A standard choice stores nothing. */
+  priority?: MessagePriorityChoice;
   /** Do not record mentions and links (the copy made by "Also send to channel": the reply it copies has already notified everybody named). */
   skipRefs?: boolean;
   /** The writer confirmed that `@here` / `@channel` will notify a big room (P14-02; a bot's post never carries it, and a bot's `@channel` notifies nobody). */
@@ -360,6 +416,45 @@ function checkVoiceFile(voice: VoiceMeta, attachmentIds: readonly string[], card
 }
 
 /**
+ * The mark of a new message (P49-01), or a plain sentence of why it cannot have one: only a person's top-level message in a channel or a direct message carries
+ * Important or Urgent (not a reply, a voice message, a bot's message, or a message the platform posts for someone else). A standard choice stores nothing.
+ */
+export function decidePriority(tx: PluginTx, channel: ChannelRow, input: PostMessageInput): MessagePriority | undefined {
+  const choice = input.priority;
+  if (!choice || choice.level === 'standard') return undefined;
+  if (tx.actor.kind !== 'person' || input.systemAuthorId !== undefined) throw invalid('priority: only a person can mark a message Important or Urgent');
+  if (input.threadRootId) throw invalid('priority: a reply in a thread cannot be marked Important or Urgent. Mark the first message of the thread instead.');
+  if (input.voice) throw invalid('priority: a voice message cannot be marked Important or Urgent');
+  if (channel.kind !== 'channel' && channel.kind !== 'dm') throw invalid('priority: only a message in a channel or a direct message can be marked Important or Urgent');
+  return { level: choice.level, ack: choice.requestAck, persistent: choice.persistent };
+}
+
+/**
+ * Starts the reminders of a message that asked for persistent notifications: it must be for someone (a direct message always has the other person, a channel
+ * message needs at least one mention, at most `PERSISTENT_MAX_PEOPLE`), else 400 `persistent_needs_people`. The first reminder is due after `PERSISTENT_EVERY_MINUTES`;
+ * the minute job (nudges.ts) works out who is told each time.
+ */
+async function startNudges({ ctx }: Deps, tx: PluginTx, channel: ChannelRow, messageId: string): Promise<void> {
+  const me = await myPersonId(tx);
+  const people =
+    channel.kind === 'dm'
+      ? (await audience(tx, channel.id)).filter((id) => id !== me).length
+      : (await tx.query<{ n: number }>("SELECT count(*)::int AS n FROM app.message_mentions WHERE message_id = $1 AND kind = 'person'", [messageId])).rows[0]?.n ?? 0;
+  if (people === 0) {
+    throw new HttpError(
+      400,
+      'persistent_needs_people',
+      channel.kind === 'dm' ? 'There is nobody else in this conversation to send persistent notifications to.' : 'Persistent notifications are sent to the people the message mentions. Mention at least one person with @, or turn them off.',
+    );
+  }
+  if (people > PERSISTENT_MAX_PEOPLE) {
+    throw new HttpError(400, 'persistent_needs_people', `Persistent notifications can go to at most ${PERSISTENT_MAX_PEOPLE} people, and this message is for ${people}. Mention fewer people, or turn them off.`);
+  }
+  const due = new Date(ctx.runtime.now().getTime() + PERSISTENT_EVERY_MINUTES * 60_000);
+  await tx.query('INSERT INTO app.message_nudges (message_id, workspace_id, channel_id, next_at) VALUES ($1, app.workspace_id(), $2, $3::timestamptz)', [messageId, channel.id, due]);
+}
+
+/**
  * Post one message into a channel — **the one path a channel message is written on** (PLAN P5-10): the post route and the
  * `messages.post` capability both call it, so the behaviour a person gets (permission, thread rules, attachments, the
  * event, the push, the unread counters, mention resolution) is exactly what a bot's reply gets. The caller is whoever the
@@ -383,6 +478,8 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
     if (root.thread_root_id) throw conflict('Reply to the first message of the thread, not to a reply');
     if (root.deleted_at) throw conflict('That message was deleted');
   }
+  // asked before the voice and file rules: a refused mark is the first thing the sender is told
+  const priority = decidePriority(tx, channel, input);
   if (input.voice) await checkVoiceSender(tx);
   const attachmentIds = input.attachmentIds ?? [];
   if (new Set(attachmentIds).size !== attachmentIds.length) throw invalid('attachments: a file can be attached once');
@@ -412,7 +509,10 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
   // switch is on the message is stored `pending` and a job writes the words (below, in this transaction).
   const voice = input.voice ? decideVoice(input.voice, input.body, await voiceTranscriptsOn(tx)) : undefined;
   const body = voice ? voice.body : input.body;
-  const meta = { ...(attachmentIds.length > 0 ? { attachments: attachmentIds } : {}), ...(voice ? { voice: voice.voice } : {}), ...(input.meta ?? {}) };
+  // the mark is the server's own write: a `priority` in the extra meta of a caller is dropped, the checked one goes last
+  const extraMeta = { ...(input.meta ?? {}) };
+  delete extraMeta['priority'];
+  const meta = { ...(attachmentIds.length > 0 ? { attachments: attachmentIds } : {}), ...(voice ? { voice: voice.voice } : {}), ...extraMeta, ...(priority ? { priority } : {}) };
   const res = await tx.query<MessageRow>(
     `INSERT INTO app.messages AS m (workspace_id, channel_id, author_id, body, body_plain, thread_root_id, meta)
      VALUES (app.workspace_id(), $1, coalesce($6::uuid, app.actor()), $2, $3, $4, $5::jsonb) RETURNING ${MESSAGE_COLUMNS}`,
@@ -429,7 +529,7 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
     threadRootId: row.thread_root_id,
   });
   const readers = await audience(tx, input.channelId);
-  const push = toChannelMessage(
+  const pushed = toChannelMessage(
     { ...row, reply_count: null, last_reply_at: null },
     [],
     cards,
@@ -437,6 +537,8 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
     // a forwarding message is pushed without its body (see pushMessage): the placeholder only marks it, no reader is shown this card
     forwardRefOf(meta) ? { state: 'hidden' } : undefined,
   );
+  // a new message nobody acknowledged yet: the same for every reader, so it rides in the one push
+  const push = priority?.ack ? withAck(pushed, noAcks()) : pushed;
   await pushMessage(deps, tx, readers, 'message.posted', push, pollIdOf(meta) !== undefined);
   // Unread: a channel message counts for every reader, a reply for the followers of its thread (the replier and the root's author
   // follow it by themselves, see the messages triggers).
@@ -450,6 +552,8 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
   // Sending ends the author's "typing" signal, and what the body names (people, channels, entities) is recorded.
   await tx.query('DELETE FROM app.typing WHERE channel_id = $1 AND person_id = app.person_id()', [input.channelId]);
   const groupNotices = input.skipRefs ? [] : await syncMessageRefs(deps, tx, channel, { id: row.id, body: row.body, authorId: row.author_id, threadRootId: row.thread_root_id, ...(input.confirmBroadcast ? { confirmBroadcast: true } : {}) }, 'post');
+  // after the mentions are recorded: who the message is for is known only now; a refusal rolls the whole post back
+  if (priority?.persistent) await startNudges(deps, tx, channel, row.id);
   return { id: row.id, channelId: input.channelId, threadRootId: row.thread_root_id, row, push, groupNotices };
 }
 
@@ -565,7 +669,8 @@ export async function editChannelMessage(deps: Deps, tx: PluginTx, input: EditMe
     threadRootId: current.threadRootId,
   });
   const edited = (await findChannelMessage(tx, channelId, messageId))!;
-  await pushMessage(deps, tx, await audience(tx, channelId), 'message.edited', edited);
+  // an Acknowledge button shows who the reader is among those who pressed it, so each client fetches its own copy
+  await pushMessage(deps, tx, await audience(tx, channelId), 'message.edited', edited, edited.ack !== undefined);
   if (input.syncRefs) {
     await syncMessageRefs(deps, tx, channel, { id: messageId, body, authorId: current.authorId, threadRootId: current.threadRootId, previousBody: current.body, ...(input.confirmBroadcast ? { confirmBroadcast: true } : {}) }, 'edit');
   }

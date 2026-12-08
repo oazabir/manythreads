@@ -81,8 +81,10 @@ describe('channel events', () => {
     // the incident event (P35-07) is checked in test/incidents.test.ts and the shared contract test
     expect(Object.keys(eventRegistry['channel.incident.changed'])).toEqual(['1']);
     // the stand-up digest event (P18-04) is checked in test/standups.test.ts
+    // the acknowledgement and reminder events (P49-01) are checked in test/message-priority.test.ts
+    for (const type of ['channel.message.acked', 'channel.message.nudged'] as const) expect(Object.keys(eventRegistry[type])).toEqual(['1']);
     expect(Object.keys(eventRegistry['channel.standup.digested'])).toEqual(['1']);
-    expect([...plugin.manifest.events.emits].sort()).toEqual([...EMITTED, 'channel.scheduled_message.changed', 'channel.custom_emoji.changed', 'channel.markdown.repaired', 'channel.message.transcribed', 'channel.message.pin_changed', 'channel.incident.changed', 'channel.standup.digested', ...POLL_EVENTS].sort());
+    expect([...plugin.manifest.events.emits].sort()).toEqual([...EMITTED, 'channel.scheduled_message.changed', 'channel.custom_emoji.changed', 'channel.markdown.repaired', 'channel.message.transcribed', 'channel.message.pin_changed', 'channel.incident.changed', 'channel.standup.digested', 'channel.message.acked', 'channel.message.nudged', ...POLL_EVENTS].sort());
   });
 
   it('every stored event parses against its registered schema', async () => {

@@ -15,6 +15,7 @@ Four kinds, each made by a subscription of the plugin's outbox consumer (it runs
 | `channel.message.posted` in a **direct message** (or group conversation) | `dm` | every other member |
 | `channel.message.posted` as a **reply** in a team channel's thread | `reply` | the followers of the thread (`app.thread_follower_ids`) |
 | `reminders.reminder.due` | `reminder` | the person who asked to be reminded (see below) |
+| `channel.message.nudged` | `mention` | a person an urgent message with persistent notifications is still waiting for; their mention is raised again with "Urgent message (reminder N)" (see [Urgent messages](#urgent-messages-p49-01)) |
 | `meetings.invite.sent` | `meeting_invite` | each person asked to a live call who can read its channel (see [An invitation to a call](#an-invitation-to-a-call-p15-27-migration-0008)) |
 | `approvals.approval.requested` | `approval` | each person who may decide the question and can read where it was asked (see [A question a bot waits on](#a-question-a-bot-waits-on-p42-01-migration-0010)) |
 | `approvals.approval.decided` | | every person's `approval` row for it is marked read (and their other tabs are told) |
@@ -202,6 +203,15 @@ ignores a message in a `reminders:` conversation** (`consumers.ts`: it would oth
 *Reminders* (`systemAuthorName` in `service.ts` knows the webhook names and the Reminders sender). A reminder for a channel is an ordinary message there, with no mention and no link, notified by the channel's
 own rules. See [reminders.md](./reminders.md).
 
+## Urgent messages (P49-01)
+
+An Urgent message that asked for persistent notifications is announced again to the people it is for (the channels plugin's job, [channels.md](./channels.md#message-priority-p49-01-migration-0027_message_prioritysql-the-server-half-the-rules-are-in-message-prioritymd)): each time it still waits for someone it emits `channel.message.nudged` `{ messageId, personId, round }`. This plugin turns it into that person's notification (`deliverNudge`, service.ts):
+
+- It is the person's `mention` of the message (one row per person and message, as ever). When they already have one (the mention made when the message was posted, or the direct-message notice) that row is raised again: unread, time now, and a new line `Urgent message (reminder N): ` followed by the message's first 140 characters, the same text a mention shows; when they have none, it is made. The same round delivered twice changes nothing (the line is the same), so nothing is announced twice.
+- **What it ignores.** The channel being muted (the membership's mute and the person's own list of muted channels), the person's level for the channel (even "nothing") and their in-app switch for mentions: the sender chose to repeat the message and the person ends it by acknowledging or replying.
+- **What still applies.** The person must be able to read the channel now; the author is never told; Do not disturb holds the row exactly as it holds a mention and releases it when it ends. A deleted message makes no notification (and the delete event removes the ones there are).
+- The live push, the browser alert (the mentions setting) and `notifications.notification.created` work as for any notification, once per round.
+
 ## Action items from a meeting (P15-12, migration `0006`)
 
 `meetings.notes.written` (consumed by `src/meeting-actions.ts`) makes one `meeting_actions` notification for each person the Scribe gave action items to (`ref_type` `meeting`, `ref_id` the meeting, `actor_name` the Scribe, `preview`
@@ -222,7 +232,7 @@ channel level "nothing" and the "mentions" switch turned off in the app leave th
 
 `notifications` / `0.1.0` / `server`, `dependsOn: ['channels', 'presence', 'meetings']`, `extends: ['event.emit', 'event.subscribe', 'job.register']` (the jobs `notifications.release_held`, `notifications.push` and `notifications.digest`), emits
 `notifications.notification.created`, `notifications.digest.sent`, `notifications.digest.unsubscribed`, consumes `channel.mention.created`,
-`channel.message.posted`, `channel.message.deleted`, `channel.member.removed`, `presence.dnd.changed`, `reminders.reminder.due`, `meetings.notes.written`, `meetings.scheduled.starting_soon`, `meetings.invite.sent`, `connections.sign_in.expired`, `scheduled_jobs.scheduled_job.stopped` (a person's routine was switched off by the platform: the notice sits in their Reminders conversation and reaches the bell as a `reminder`).
+`channel.message.posted`, `channel.message.nudged`, `channel.message.deleted`, `channel.member.removed`, `presence.dnd.changed`, `reminders.reminder.due`, `meetings.notes.written`, `meetings.scheduled.starting_soon`, `meetings.invite.sent`, `connections.sign_in.expired`, `scheduled_jobs.scheduled_job.stopped` (a person's routine was switched off by the platform: the notice sits in their Reminders conversation and reaches the bell as a `reminder`).
 
 ## Tests
 
