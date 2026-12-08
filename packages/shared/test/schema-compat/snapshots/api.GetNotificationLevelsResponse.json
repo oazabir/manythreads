@@ -32,8 +32,7 @@
             "enum": [
               "channel",
               "dm",
-              "bot_conversation",
-              "meeting"
+              "bot_conversation"
             ]
           },
           "level": {
