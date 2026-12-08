@@ -1198,6 +1198,7 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 | P48-01 | **Classic type and colour as the Mattermost dark look (owner, 2026-12-07):** Open Sans 14px on 20px for the body, a message, a table and a list; Metropolis 600/700 for the team name and a message's headings; Menlo (then JetBrains Mono) for code; sidebar text white at 64% (unread and selected rows and the team name at full strength, group headings upper-case); main text #DDD, muted text 72% of it, placeholder #999, links #0D93FF. The same roles drawn in Classic light and in Graphite, Linen and Harbor (new tokens `--link`, `--rail-ink`, `--rail-strong`; dark palettes get one main text colour and a muted text at 72%); Graphite, Linen and Harbor keep their own type | Live |
 | P47-08 | **Docs and onboarding for the harnesses** | Planned |
 | P49-01 | **Message priority (owner request, 2026-12-08):** Important and Urgent marks, request acknowledgement, persistent notifications every 5 minutes until acknowledged or replied, in the channel and direct-message composers (`docs/plans/message-priority.md`) | Live 2026-12-08 (menu, label, acknowledge with live count, refusal, and the first reminder checked on the site; phone width checked; other palettes, e2e spec run and visual baselines not done) |
+| P49-02 | **Sidebar dividing lines (owner request, 2026-12-08):** a line below Approvals (above Channels), one above Direct messages and one above Files | Live 2026-12-08 (checked on the site; the sidebar-contract spec now counts the line above Channels, not run) |
 
 
 ---

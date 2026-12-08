@@ -53,6 +53,9 @@ function NavHeader({ item, slug }: { item: NavContribution; slug: string }) {
   return href ? <Link className="it sec sec-link" to={href}>{body}</Link> : <div className="it sec">{body}</div>;
 }
 
+/** The entries that have a dividing line above them. */
+const SEPARATED: ReadonlySet<string> = new Set(['channels', 'direct-messages', 'files']);
+
 /** The sidebar contract, drawn from the `surface.nav` contributions in order. */
 export function Sidebar() {
   const session = useSession();
@@ -74,21 +77,24 @@ export function Sidebar() {
   }
   return (
     <>
-      {main.map((item) =>
-        item.kind === 'group-list' ? (
-          <ChannelGroups key={item.id} slug={slug} guest={guest} />
-        ) : item.id === 'direct-messages' ? (
-          <DirectMessages key={item.id} item={item} slug={slug} />
-        ) : item.id === 'projects' ? (
-          <ProjectsSection key={item.id} item={item} slug={slug} />
-        ) : item.id === 'bots' ? (
-          <BotsSection key={item.id} item={item} slug={slug} />
-        ) : item.kind === 'header' ? (
-          <NavHeader key={item.id} item={item} slug={slug} />
-        ) : (
-          <NavItem key={item.id} item={item} slug={slug} />
-        ),
-      )}
+      {main.map((item, at) => {
+        const row =
+          item.kind === 'group-list' ? (
+            <ChannelGroups key={item.id} slug={slug} guest={guest} />
+          ) : item.id === 'direct-messages' ? (
+            <DirectMessages key={item.id} item={item} slug={slug} />
+          ) : item.id === 'projects' ? (
+            <ProjectsSection key={item.id} item={item} slug={slug} />
+          ) : item.id === 'bots' ? (
+            <BotsSection key={item.id} item={item} slug={slug} />
+          ) : item.kind === 'header' ? (
+            <NavHeader key={item.id} item={item} slug={slug} />
+          ) : (
+            <NavItem key={item.id} item={item} slug={slug} />
+          );
+        // a line above Channels (below Approvals), above Direct messages and above Files (owner, 2026-12-08); never at the very top, as for a guest whose list starts at Channels
+        return at > 0 && SEPARATED.has(item.id) ? [<hr key={`${item.id}-sep`} className="sb-sep side-sep" />, row] : row;
+      })}
     </>
   );
 }

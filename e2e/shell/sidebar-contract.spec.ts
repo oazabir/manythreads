@@ -55,7 +55,8 @@ for (const [key, expected] of PEOPLE) {
       expect(sections).toEqual(expected);
       // the order is also the `order` of the contract entries (2, 5, 6, 8, 10, 20, 25, 30, 33, 36, 40, 43, 46, 50, 53), so a persona-specific reordering cannot hide here
       const channelGroupsAt = await sidebar.locator(':scope > *').evaluateAll((els) => els.findIndex((e) => e.classList.contains('channel-groups')));
-      expect(channelGroupsAt).toBe(key === 'lena' ? 0 : BEFORE_CHANNELS.length);
+      // a member's list has a dividing line (hr) above Channels, then the four entries above it
+      expect(channelGroupsAt).toBe(key === 'lena' ? 0 : BEFORE_CHANNELS.length + 1);
     } finally {
       await context.close();
     }
