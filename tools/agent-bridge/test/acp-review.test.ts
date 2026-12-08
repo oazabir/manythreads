@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RequestError } from '@agentclientprotocol/sdk';
 import { describe, expect, it } from 'vitest';
-import { adapterEnv, hermesGrantProblem, opencodeEnv, opencodePermission, piBoundaryProblem, piEnv, piTools } from '../src/acp/adapter.ts';
+import { adapterEnv, hermesGrantProblem, opencodeEnv, opencodePermission, freehandProblem, piBoundaryProblem, piEnv, piTools } from '../src/acp/adapter.ts';
 import { approvalOf, clipBlock, Frames, MAX_APPROVAL_CHARS, OUTSIDE, programOf, relativePath, runningLabel, viewOf } from '../src/acp/frames.ts';
 import { approvalWaitFor, HERMES_APPROVAL_CAP_SECONDS, isMissingSession } from '../src/acp/session.ts';
 import { parseConfig } from '../src/config.ts';
@@ -275,7 +275,7 @@ describe('pi is held to the bot\'s grants by its tool allowlist, and runs only w
   it('is refused without a boundary, with the reason in words', () => {
     expect(piBoundaryProblem(jobOf('pi', {}, ['files']))).toMatch(/only runs where the machine is the boundary/);
     expect(piBoundaryProblem(jobOf('pi', { boundary: true }, ['files']))).toBeNull();
-    expect(() => jobOf('codex', { boundary: true })).toThrow(/boundary is only for pi/);
+    expect(() => jobOf('codex', { boundary: true })).toThrow(/boundary is only for pi and freehand/);
   });
 
   it('takes the run\'s server address and token from the environment, never from a file', () => {
@@ -287,6 +287,15 @@ describe('pi is held to the bot\'s grants by its tool allowlist, and runs only w
     const bare = jobOf('pi', { boundary: true }, []);
     (bare.request.manythreads as unknown as Record<string, unknown>)['mcp'] = null;
     expect(piEnv(bare)['MANYTHREADS_RUN_TOKEN']).toBeUndefined();
+  });
+});
+
+describe('FreeHand has one shell tool, so it runs only on a boundary machine and only for a bot that has files, shell and web (P47-06)', () => {
+  it('is refused without a boundary, and for a narrower bot, each in words', () => {
+    expect(freehandProblem(jobOf('freehand', {}, ['files', 'shell', 'web']))).toMatch(/only runs where the machine is the boundary/);
+    expect(freehandProblem(jobOf('freehand', { boundary: true }, ['files']))).toMatch(/can do all of shell, web/);
+    expect(freehandProblem(jobOf('freehand', { boundary: true }, ['files', 'shell']))).toMatch(/can do all of web,/);
+    expect(freehandProblem(jobOf('freehand', { boundary: true }, ['files', 'shell', 'web']))).toBeNull();
   });
 });
 

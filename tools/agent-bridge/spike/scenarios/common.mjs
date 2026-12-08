@@ -53,6 +53,11 @@ export const AGENTS = {
     args: [`${SPIKE}/node_modules/pi-acp/dist/index.js`],
     env: () => ({ ...baseEnv(), HOME: `${SPIKE}/home`, PI_CODING_AGENT_DIR: `${SPIKE}/home/.pi/agent`, GATEWAY_KEY: gatewayKey() }),
   },
+  freehand: {
+    cmd: `${SPIKE}/fh-bin-git/freehand`,
+    args: ['--provider', 'openai-chat', '--api-base', 'https://litellm-hetzner.kahf.to/v1', '--model', 'free', '--api-key-env', 'GATEWAY_KEY', 'acp'],
+    env: () => ({ ...baseEnv(), FREEHAND_HOME: `${SPIKE}/fh-home`, GATEWAY_KEY: gatewayKey() }),
+  },
   codex: {
     cmd: process.execPath,
     args: [`${SPIKE}/node_modules/@agentclientprotocol/codex-acp/dist/index.js`],

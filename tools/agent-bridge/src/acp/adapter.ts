@@ -103,6 +103,21 @@ export function piBoundaryProblem(job: DriverJob): string | null {
   return 'pi runs its tools as its own user with no sandbox of its own, so it only runs where the machine is the boundary: an agent pod, or a profile marked "boundary": true by the operator of this machine.';
 }
 
+/**
+ * FreeHand (0.1.3, measured 2026-12-08): its one tool is a shell (`bash`) with the user's full rights, it asks nothing before a command, and it has no tool list to narrow. So no grant can hold it:
+ * it runs only where the machine is the boundary, and only for a bot that is allowed files, shell and web (what a shell can do), never for a narrower bot.
+ */
+export function freehandProblem(job: DriverJob): string | null {
+  if (job.profile.boundary !== true) {
+    return 'FreeHand runs every command as its own user with no sandbox of its own, so it only runs where the machine is the boundary: an agent pod, or a profile marked "boundary": true by the operator of this machine.';
+  }
+  const missing = ['files', 'shell', 'web'].filter((g) => !job.request.manythreads.tools.includes(g));
+  if (missing.length > 0) {
+    return `FreeHand has one tool, a shell, which can do all of ${missing.join(', ')}, so it cannot be held to a bot that is not allowed them. Give the bot files, shell and web, or pick another runner.`;
+  }
+  return null;
+}
+
 const BRIDGE_BIN = new URL('../../bin/', import.meta.url).pathname;
 
 /** The environment of a pi run: what pi-acp starts as `pi`, the tools the grants allow, and the run's platform server (the address and the token, never written to a file). */

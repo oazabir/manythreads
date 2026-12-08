@@ -10,7 +10,7 @@ Owner decisions, 2026-12-07 (answers to the first draft's three questions):
 3. **No harness is part of an image.** Claude Code, Codex, OpenCode, pi, FreeHand, dsh and Hermes' agent programs are downloaded and installed from their original location (npm, PyPI, GitHub
    releases) when a pod or a host needs them. The pod image holds the bridge, the repository sync and the publisher only (section 3, "Installed where it runs").
 
-Status: OpenCode and pi are measured and run on the bridge (P47-03 and P47-05, 2026-12-07: `docs/spikes/harnesses-measured.md`; pi 1.8 has MCP of its own, which changes §2 item 2: no pi extension that speaks MCP is needed, only one that names the run's server); the harness table (`tools/agent-bridge/src/harnesses.ts`, five rows) and OpenCode as an enrolled-server agent (`<server>-opencode`) are built, not deployed; FreeHand and dsh are not built; PLAN rows P47-01 to P47-10 carry the work.
+Status: OpenCode and pi are measured and run on the bridge (P47-03 and P47-05, 2026-12-07: `docs/spikes/harnesses-measured.md`; pi 1.8 has MCP of its own, which changes §2 item 2: no pi extension that speaks MCP is needed, only one that names the run's server); the harness table (`tools/agent-bridge/src/harnesses.ts`, six rows) and OpenCode as an enrolled-server agent (`<server>-opencode`) are built, not deployed; FreeHand is measured and runs on the bridge (P47-06, 2026-12-08; one shell tool, so boundary machines and fully-granted bots only); dsh is not built; PLAN rows P47-01 to P47-10 carry the work.
 
 ## 1. What exists today (read before changing anything)
 

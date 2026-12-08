@@ -55,3 +55,15 @@ OpenCode downloads its provider package (`@ai-sdk/openai-compatible`) from npm t
 - **Session:** pi-acp keeps its sessions in the agent folder (`PI_CODING_AGENT_DIR`) and resumes with `session/load`; through a real bridge two runs of one thread kept the conversation ("KIWI-7"). No usage figures
   come back.
 - Through a real bridge (`tools/agent-bridge/spike/scenarios/pi-bridge.mts`): without `boundary` the run is refused in words; with it the platform tool ran and `echo hi` was reported unavailable.
+
+
+## FreeHand 0.1.3 (microsoft/FreeHand, 2026-12-08, P47-06)
+
+- **Install:** from the repository's guide: `uv tool install --python 3.12 freehand-ai` (PyPI) or `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`. **`freehand acp` is only in the git main, not in the 0.1.3 release on PyPI**
+  (the PyPI build has no `acp` command and starts the terminal screen instead), so the bridge's pin is the git commit `67dfee3a8c7e3b4bb0359d8b9a77fc909db0c3e9` until a release has it. uv is downloaded as one binary; no system package is needed.
+- **ACP:** `initialize` says `loadSession: true`, `promptCapabilities.image/embeddedContext`, `mcpCapabilities.http: true`, `sse: false`. `session/new` takes the run's MCP server with its `Authorization` header (HTTP). It never asks for a permission.
+- **One tool, a shell.** FreeHand has no tool list to narrow: its one model-facing tool is `bash`, which runs with the user's full rights, with no sandbox and no question before a command. MCP servers are not tools: the model reaches them
+  by running `freehand mcp tools|call` in that shell (measured: the stand-in saw `initialize`, `tools/list`, `tools/call`, all with the bearer header). So no grant can hold it.
+- **Rule:** the bridge runs FreeHand only where the profile says the machine is the boundary (`boundary: true`; an agent pod sets it), and only for a bot allowed `files`, `shell` and `web` (what a shell can do); a narrower bot is
+  refused in words, proved through a real bridge. Model: `freehand --provider openai-chat --api-base <gateway>/v1 --model <id> --api-key-env <NAME> acp` (flags go before `acp`; or the same keys in `$FREEHAND_HOME/config.json`).
+- **Resume:** `session/load` kept the conversation across two runs of one thread (KIWI-7). No usage figures.

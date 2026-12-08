@@ -8,7 +8,7 @@ import { childEnv } from '../src/runs.ts';
 
 describe('the harness table', () => {
   it('has one row for each of the four agents, with their words in the order the platform\'s CHECK has them', () => {
-    expect(AGENT_KINDS).toEqual(['claude-code', 'codex', 'hermes-acp', 'opencode', 'pi']);
+    expect(AGENT_KINDS).toEqual(['claude-code', 'codex', 'hermes-acp', 'opencode', 'pi', 'freehand']);
     expect(SERVER_AGENT_KEYS).toEqual(['claude', 'codex', 'hermes', 'opencode']);
     expect(new Set(HARNESSES.map((h) => h.flavor)).size).toBe(HARNESSES.length);
   });
@@ -19,7 +19,8 @@ describe('the harness table', () => {
     expect(adapterCommand({ agent: 'hermes-acp' } as never)).toEqual({ command: 'hermes', args: ['acp'] });
     expect(adapterCommand({ agent: 'opencode' } as never)).toEqual({ command: 'opencode', args: ['acp'] });
     expect(adapterCommand({ agent: 'opencode', acp: { command: '/opt/o/opencode' } } as never)).toEqual({ command: '/opt/o/opencode', args: ['acp'] });
-    expect(AGENT_KINDS.map(flavorOf)).toEqual(['claude', 'codex', 'hermes', 'opencode', 'pi']);
+    expect(AGENT_KINDS.map(flavorOf)).toEqual(['claude', 'codex', 'hermes', 'opencode', 'pi', 'freehand']);
+    expect(adapterCommand({ agent: 'freehand' } as never)).toEqual({ command: 'freehand', args: ['acp'] });
     expect(adapterCommand({ agent: 'pi' } as never)).toEqual({ command: 'pi-acp', args: [] });
   });
 
@@ -27,7 +28,7 @@ describe('the harness table', () => {
     expect(HARNESSES.filter((h) => h.platformSignin).map((h) => h.id)).toEqual(['claude-code', 'codex']);
     expect(HARNESSES.filter((h) => !h.httpMcp).map((h) => h.id)).toEqual(['pi']);
     // OpenCode and Hermes bring no sandbox: their tools are held to the grants by their configuration only
-    expect(HARNESSES.filter((h) => !h.sandbox).map((h) => h.id)).toEqual(['hermes-acp', 'opencode', 'pi']);
+    expect(HARNESSES.filter((h) => !h.sandbox).map((h) => h.id)).toEqual(['hermes-acp', 'opencode', 'pi', 'freehand']);
   });
 
   it('pins an npm version for what this bridge installs, and leaves Hermes to the operator', () => {
@@ -36,7 +37,7 @@ describe('the harness table', () => {
     }
     expect(harnessOf('opencode').install).toEqual({ kind: 'npm', package: 'opencode-ai', version: '1.19.6', bin: 'opencode' });
     expect(harnessOf('hermes-acp').install.kind).toBe('operator');
-    expect(() => harnessOf('freehand' as never)).toThrow(/no harness/);
+    expect(() => harnessOf('dsh' as never)).toThrow(/no harness/);
     expect(harnessOf('pi').serverKey).toBeNull();
     expect(harnessOfServerKey('opencode').id).toBe('opencode');
   });

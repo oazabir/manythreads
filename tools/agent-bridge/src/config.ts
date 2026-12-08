@@ -48,7 +48,7 @@ export interface ProfileConfig {
   /** The folder the agent works in. Created when missing. */
   workdir: string;
   /**
-   * `pi` only: this machine or pod is the boundary (P47-05). pi has no sandbox of its own (its tools read, run and write as its user, anywhere), so the bridge starts it only where the
+   * `pi` and `freehand` only: this machine or pod is the boundary (P47-05, P47-06). Neither has a sandbox of its own (its tools read, run and write as its user, anywhere), so the bridge starts it only where the
    * boundary is real: an agent pod (read-only root, no service account, network policy) or a profile an operator set to `true` for a machine they accept that on.
    */
   boundary?: boolean | undefined;
@@ -286,7 +286,7 @@ export function parseConfig(raw: unknown): BridgeConfig {
     if (fullAccess !== undefined && fullAccess !== false && agent !== 'codex' && agent !== 'claude-code') throw new Error(`config: profile "${name}": fullAccess is only for claude-code and codex profiles`);
     const boundary = p['boundary'];
     if (boundary !== undefined && typeof boundary !== 'boolean') throw new Error(`config: profile "${name}": boundary must be true or false`);
-    if (boundary === true && agent !== 'pi') throw new Error(`config: profile "${name}": boundary is only for pi profiles`);
+    if (boundary === true && agent !== 'pi' && agent !== 'freehand') throw new Error(`config: profile "${name}": boundary is only for pi and freehand profiles`);
     const publish = p['publish'];
     if (publish !== undefined && typeof publish !== 'boolean') throw new Error(`config: profile "${name}": publish must be true or false`);
     const notes = p['instructions'];

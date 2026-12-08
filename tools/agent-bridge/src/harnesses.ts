@@ -6,15 +6,17 @@
 // pi (P47-05) is a row without a server key: it is not offered on an enrolled server yet. Later tasks add rows for FreeHand (P47-06) and dsh (P47-07); `AgentKind` and the switches that read this table grow with them. They are not listed here until they have
 // been measured (docs/spikes/harnesses-measured.md) and have a grant rule: a row without one would be a promise nobody has checked.
 
-export type AgentKind = 'claude-code' | 'codex' | 'hermes-acp' | 'opencode' | 'pi';
+export type AgentKind = 'claude-code' | 'codex' | 'hermes-acp' | 'opencode' | 'pi' | 'freehand';
 /** The word the adapter code switches on (permission option ids, how a session is resumed, how the grants are written). */
-export type Flavor = 'claude' | 'codex' | 'hermes' | 'opencode' | 'pi';
+export type Flavor = 'claude' | 'codex' | 'hermes' | 'opencode' | 'pi' | 'freehand';
 /** The key a harness has in a server's `agents` table, in a server-mode profile name (`opencode--team--bot`) and in the installer's table. */
 export type ServerAgentKey = 'claude' | 'codex' | 'hermes' | 'opencode';
 
 export type InstallSource =
   /** An npm package at a pinned version; `bin` is the program it puts on the PATH. */
   | { kind: 'npm'; package: string; version: string; bin: string }
+  /** A Python program installed with uv from a git address at one commit (`uv tool install --python 3.12 git+<url>@<commit>`); `bin` is the program it puts on the PATH. */
+  | { kind: 'uv'; url: string; commit: string; bin: string }
   /** Not installed by this bridge: the operator installs it system-wide (Hermes: owner decision 2026-11-16). */
   | { kind: 'operator'; hint: string };
 
@@ -116,6 +118,22 @@ export const HARNESSES: readonly Harness[] = [
     cliDriver: false,
     // measured 2026-12-07: pi 1.8.0 with pi-acp 0.0.35 (pi-acp hangs on the old 0.73 package)
     install: { kind: 'npm', package: '@earendil-works/pi-coding-agent', version: '1.8.0', bin: 'pi' },
+  },
+  {
+    id: 'freehand',
+    label: 'FreeHand',
+    flavor: 'freehand',
+    serverKey: null,
+    acp: { command: 'freehand', args: ['acp'] },
+    detect: 'freehand',
+    versionArgs: ['--version'],
+    // measured 2026-12-08: `initialize` says mcpCapabilities.http, and a server passed in session/new with a header was reached (through `freehand mcp` in its one shell tool)
+    httpMcp: true,
+    sandbox: false,
+    platformSignin: false,
+    cliDriver: false,
+    // `freehand acp` is not in the 0.1.3 release on PyPI (2026-12-06); it is in the git main of that day, so the install is pinned to that commit until a release has it
+    install: { kind: 'uv', url: 'https://github.com/microsoft/FreeHand', commit: '67dfee3a8c7e3b4bb0359d8b9a77fc909db0c3e9', bin: 'freehand' },
   },
 ];
 

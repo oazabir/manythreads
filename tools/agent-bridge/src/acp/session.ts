@@ -6,7 +6,7 @@ import { MCP_SERVER_NAME } from '../drivers/claude-code.ts';
 import { cgroupMemoryWatch } from '../memory-watch.ts';
 import { lastLine } from '../process.ts';
 import { CLAUDE_FULL_ACCESS_MODE, FULL_ACCESS_NOT_OFFERED } from '../full-access.ts';
-import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, optionFor, piBoundaryProblem, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
+import { adapterCommand, adapterEnv, desiredMode, flavorOf, hermesGrantProblem, mcpServers, optionFor, piBoundaryProblem, freehandProblem, sessionMeta, sessionOption, wantedOptions, type PermissionOption } from './adapter.ts';
 import { approvalOf, clipText, Frames, KIND_WORDS, mcpServerOf, viewOf } from './frames.ts';
 
 // One run on an ACP adapter (P25-03, docs/plans/acp.md §2): start the adapter process, `initialize`, open the thread's session (resume, else load, else new, as measured
@@ -134,6 +134,10 @@ export async function runAcp(job: DriverJob): Promise<DriverResult> {
   // The adapters that cannot be held to the bot's grants are refused before any process starts (OpenCode can: `opencodePermission`).
   if (flavor === 'hermes') {
     const problem = hermesGrantProblem(job);
+    if (problem !== null) return { ok: false, error: problem };
+  }
+  if (flavor === 'freehand') {
+    const problem = freehandProblem(job);
     if (problem !== null) return { ok: false, error: problem };
   }
   if (flavor === 'pi') {
