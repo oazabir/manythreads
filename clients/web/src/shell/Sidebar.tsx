@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import type { NavContribution } from '@manythreads/shared';
 import { isAdmin, useSession } from '../app/session';
@@ -78,7 +79,10 @@ export function Sidebar() {
         item.kind === 'group-list' ? (
           <ChannelGroups key={item.id} slug={slug} guest={guest} />
         ) : item.id === 'direct-messages' ? (
-          <DirectMessages key={item.id} item={item} slug={slug} />
+          <Fragment key={item.id}>
+            <hr className="sb-sep" aria-hidden="true" />
+            <DirectMessages item={item} slug={slug} />
+          </Fragment>
         ) : item.id === 'projects' ? (
           <ProjectsSection key={item.id} item={item} slug={slug} />
         ) : item.id === 'bots' ? (
@@ -86,7 +90,11 @@ export function Sidebar() {
         ) : item.kind === 'header' ? (
           <NavHeader key={item.id} item={item} slug={slug} />
         ) : (
-          <NavItem key={item.id} item={item} slug={slug} />
+          <Fragment key={item.id}>
+            {item.id === 'files' ? <hr className="sb-sep" aria-hidden="true" /> : null}
+            <NavItem item={item} slug={slug} />
+            {item.id === 'approvals' ? <hr className="sb-sep" aria-hidden="true" /> : null}
+          </Fragment>
         ),
       )}
     </>

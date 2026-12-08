@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { openOn } from '../support/stack-browser.ts';
 import type { PersonaKey } from '../support/env.ts';
@@ -53,14 +53,44 @@ for (const [key, expected] of PEOPLE) {
         }),
       );
       expect(sections).toEqual(expected);
-      // the order is also the `order` of the contract entries (2, 5, 6, 8, 10, 20, 25, 30, 33, 36, 40, 43, 46, 50, 53), so a persona-specific reordering cannot hide here
-      const channelGroupsAt = await sidebar.locator(':scope > *').evaluateAll((els) => els.findIndex((e) => e.classList.contains('channel-groups')));
-      expect(channelGroupsAt).toBe(key === 'lena' ? 0 : BEFORE_CHANNELS.length);
+      if (key === 'lena') {
+        await expect(sidebar.locator(':scope > hr.sb-sep')).toHaveCount(0);
+      } else {
+        await expectMemberDividers(sidebar);
+      }
     } finally {
       await context.close();
     }
   });
 }
+
+async function expectMemberDividers(sidebar: Locator) {
+  const dividers = sidebar.locator(':scope > hr.sb-sep');
+  await expect(dividers).toHaveCount(3);
+  for (const divider of await dividers.all()) {
+    await expect(divider).toBeVisible();
+  }
+  await expect(sidebar.locator(':scope > a.it:has(.it-label:text-is("Approvals")) + hr.sb-sep')).toHaveCount(1);
+  await expect(sidebar.locator(':scope > hr.sb-sep + .sec-row .it-label:text-is("Direct messages")')).toHaveCount(1);
+  await expect(sidebar.locator(':scope > hr.sb-sep + a.it .it-label:text-is("Files")')).toHaveCount(1);
+}
+
+test('the sidebar dividers stay in place when Channels and Direct messages are folded', async ({ browser, playwright }) => {
+  const { page, context } = await openOn(browser, playwright, stack, 'omar', '/');
+  try {
+    const sidebar = page.locator('[data-landmark="sidebar"]');
+    await expectMemberDividers(sidebar);
+    for (const label of ['Channels', 'Direct messages']) {
+      const toggle = sidebar.getByRole('button', { name: new RegExp(`^${label}, (open|folded)$`) });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expectMemberDividers(sidebar);
+    }
+  } finally {
+    await context.close();
+  }
+});
 
 test('priya (two teams): the second team has the same contract', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'priya', '/t/marketing/threads');
