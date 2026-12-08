@@ -169,6 +169,11 @@
   margin: 0;
 }
 
+/* the words of a voice message are spoken, not typed: they are set in italics so they read apart from what a person wrote */
+.vt-body {
+  font-style: italic;
+}
+
 .vt-plain {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
