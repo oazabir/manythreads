@@ -22,6 +22,7 @@ import {
   unfollowThreadRoute,
   type FileSummary,
   type ChannelMessage,
+  type MessageAckSummary,
   type MessageAuthor,
   type MessagePin,
   type ReactionSummary,
@@ -96,6 +97,24 @@ async function pinsFor(tx: PluginTx, messageIds: readonly string[]): Promise<Map
 const withPin = (m: ChannelMessage, pin: MessagePin | undefined): ChannelMessage => (pin && m.deletedAt === null ? { ...m, pinned: pin } : m);
 
 /**
+ * Who acknowledged the root of the thread, when its message asked for it (P49-01, channels migration 0027): how many, whether the caller did, and the newest five, from
+ * the channels plugin's definer function. Only a thread's first message can carry the mark (a reply cannot), so the replies are not asked about.
+ */
+async function ackOfRoot(tx: PluginTx, root: MessageRow): Promise<MessageAckSummary | undefined> {
+  const priority = root.deleted_at === null ? (root.meta['priority'] as { ack?: unknown } | undefined) : undefined;
+  if (priority?.ack !== true) return undefined;
+  const res = await tx.query<{ actor_id: string; display_name: string; total: number; mine: boolean }>(
+    'SELECT actor_id, display_name, total, mine FROM app.message_ack_people($1::uuid[], 5, true)',
+    [[root.id]],
+  );
+  return {
+    count: res.rows[0]?.total ?? 0,
+    mine: res.rows[0]?.mine ?? false,
+    people: res.rows.map((r) => ({ actorId: r.actor_id, displayName: r.display_name, kind: 'person' }) as MessageAckSummary['people'][number]),
+  };
+}
+
+/**
  * The files attached to messages (`meta.attachments`) as cards, in the order the sender listed them, for what the caller may read (the
  * files table's own policy decides; a file the caller cannot see is left out). Touches `app.files` only when a message has attachments.
  */
@@ -147,6 +166,7 @@ export function registerThreadRoutes(ctx: PluginContext): void {
       const attachments = await attachmentsFor(tx, [root, ...page]);
       const authors = await authorsFor(tx, [rootId, ...page.map((r) => r.id)]);
       const pins = await pinsFor(tx, [rootId, ...page.map((r) => r.id)]);
+      const rootAck = await ackOfRoot(tx, root);
       const oldest = page[page.length - 1];
 
       const person = (await tx.query<{ id: string | null }>('SELECT app.person_id() AS id')).rows[0]?.id ?? null;
@@ -160,7 +180,10 @@ export function registerThreadRoutes(ctx: PluginContext): void {
       return json(
         GetThreadResponse.parse({
           channel: toChannelRef(root),
-          root: withPin(toChannelMessage(root, reactions.get(rootId) ?? [], attachments.get(rootId) ?? [], authors.get(root.author_id)), pins.get(rootId)),
+          root: {
+            ...withPin(toChannelMessage(root, reactions.get(rootId) ?? [], attachments.get(rootId) ?? [], authors.get(root.author_id)), pins.get(rootId)),
+            ...(rootAck ? { ack: rootAck } : {}),
+          },
           thread: ThreadState.parse({
             rootMessageId: rootId,
             channelId: root.channel_id,

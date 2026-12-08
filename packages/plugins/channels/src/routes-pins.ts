@@ -16,6 +16,7 @@ import { MESSAGE_COLUMNS, toChannelMessage, type MessageWithThreadRow } from './
 import {
   attachmentsFor,
   audience,
+  acksFor,
   authorsFor,
   findChannelMessage,
   forwardsFor,
@@ -25,6 +26,7 @@ import {
   reactionsFor,
   requireChannel,
   requirePost,
+  withAck,
   withPin,
   type Deps,
 } from './service.ts';
@@ -60,9 +62,12 @@ export function registerPinRoutes(deps: Deps): void {
       const forwards = await forwardsFor(tx, rows);
       const polls = await pollsFor(tx, rows);
       const pins = await pinsFor(tx, ids);
+      const acks = await acksFor(tx, rows);
       return json(
         ListPinsResponse.parse({
-          items: rows.map((r) => withPin(toChannelMessage(r, reactions.get(r.id) ?? [], attachments.get(r.id) ?? [], authors.get(r.author_id), forwards.get(r.id), polls.get(r.id)), pins.get(r.id))),
+          items: rows.map((r) =>
+            withAck(withPin(toChannelMessage(r, reactions.get(r.id) ?? [], attachments.get(r.id) ?? [], authors.get(r.author_id), forwards.get(r.id), polls.get(r.id)), pins.get(r.id)), acks.get(r.id)),
+          ),
         }),
       );
     }),
