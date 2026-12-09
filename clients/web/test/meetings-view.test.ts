@@ -1,13 +1,14 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
-import type { MeetingTranscriptLine, SearchMeetingHit } from '@manythreads/shared';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import type { MeetingOverview, MeetingTranscriptLine, SearchMeetingHit } from '@manythreads/shared';
 import { Message } from '@manythreads/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MeetingView } from '../src/screens/meetings/MeetingView';
 import { NotesBody } from '../src/screens/meetings/NotesCard';
 import { TranscriptLines } from '../src/screens/meetings/TranscriptView';
 import { MeetingHitRow, meetingHitHref, meetingHitWhere } from '../src/search/MeetingHitRow';
-import { id } from './meetings-fixtures';
+import { id, MEETING, meeting } from './meetings-fixtures';
 
 // P15-20 / P15-13: the notes and the transcript as a reader sees them, drawn from data the server would send (no browser, no server).
 
@@ -16,6 +17,48 @@ const act = (over: Record<string, unknown> = {}) => ({ kind: 'action' as const, 
 
 const notesHtml = (notes: Parameters<typeof NotesBody>[0]['notes'], slug: string | null = 'eng', added: Record<string, string> = {}): string =>
   renderToStaticMarkup(createElement(NotesBody, { notes, meetingId: id(1), meetingTitle: 'Stand-up', slug, added, onAdded: noop, onJump: noop, teamSlug: slug }));
+
+const { query } = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock('../src/app/useQuery', () => ({ useQuery: query }));
+vi.mock('../src/app/session', () => ({ useSession: () => ({ role: 'member' }) }));
+vi.mock('../src/shell/messageLink', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../src/shell/messageLink')>(),
+  useOpenMessage: () => vi.fn(),
+}));
+
+describe('the meeting page', () => {
+  it('shows the rounded duration in the meeting facts', () => {
+    const overview: MeetingOverview = {
+      meeting: meeting({ state: 'ended', endedAt: '2026-11-03T10:59:30.000Z' }),
+      teamSlug: 'eng',
+      channelName: null,
+      durationSeconds: 3570,
+      organizerName: 'Nadia',
+      people: [],
+      location: null,
+      transcriptPath: null,
+      notesPath: null,
+      notesStatus: null,
+      thread: null,
+      hasAudio: false,
+      notetaker: null,
+      decisionCount: 0,
+      actionItemCount: 0,
+      you: { isOrganizer: true, canManage: true, canReadNotes: true },
+    };
+    query.mockImplementation((key: string) => key === `meeting-overview:${MEETING}`
+      ? { status: 'ok', data: overview }
+      : { status: 'loading' });
+    const html = renderToStaticMarkup(
+      createElement(MemoryRouter, { initialEntries: [`/t/eng/meetings/${MEETING}`] },
+        createElement(Routes, null,
+          createElement(Route, { path: '/t/:team/meetings/:meetingId', element: createElement(MeetingView) }),
+        ),
+      ),
+    );
+    expect(html).toMatch(/data-testid="meeting-facts"[^>]*>.* · 1 h · 0 people<\/span>/);
+  });
+});
 
 describe('the notes of a meeting', () => {
   const notes = {
