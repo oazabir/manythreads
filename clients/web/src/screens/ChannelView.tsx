@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { fetchChannel } from '../api/endpoints';
+import { prepareChannelView } from '../api/views';
+import { contentDrawn } from '../app/firstContent';
 import { useQuery } from '../app/useQuery';
 import { ChannelLinksBar } from '../channels/ChannelLinksBar';
 import { Composer, type SendOptions } from '../channels/Composer';
@@ -78,6 +80,8 @@ export function ChannelBody({ channelId, name, teamSlug, dm }: { channelId: stri
   const people = usePeople();
   const panel = usePanel();
   const [params] = useSearchParams();
+  // Before any part below asks for its own data: the channel's side reads come in one request, sent once the messages are here (P51)
+  const startView = useMemo(() => prepareChannelView(channelId), [channelId]);
   const info = useQuery(`channel:${channelId}`, () => fetchChannel(channelId));
   useChannelChanged(channelId, info.reload); // a /topic typed in the composer
   // A channel tied to a project says so beside its title. A person who cannot read the team's projects (a guest) simply sees no chip.
@@ -132,15 +136,20 @@ export function ChannelBody({ channelId, name, teamSlug, dm }: { channelId: stri
   const targetMessage = params.get('message');
 
   useEffect(() => {
-    void channelStore.loadChannel(channelId);
     let live = true;
-    void channelStore.loadReadState('channel', channelId).then((r) => live && setReadAtOpen({ known: true, lastReadId: r?.lastReadId ?? null }));
+    // the messages and the reader's place come first, on their own; everything else follows
+    const messages = channelStore.loadChannel(channelId);
+    const place = channelStore.loadReadState('channel', channelId).then((r) => live && setReadAtOpen({ known: true, lastReadId: r?.lastReadId ?? null }));
+    void Promise.allSettled([messages, place]).then(() => {
+      startView();
+      setTimeout(contentDrawn, 0);
+    });
     return () => {
       live = false;
       // leaving the channel: a "Mark unread from here" stops holding the channel unread
       channelStore.releaseUnreadHold('channel', channelId);
     };
-  }, [channelId]);
+  }, [channelId, startView]);
   useEffect(() => {
     const on = (): void => setVisible(document.visibilityState === 'visible');
     document.addEventListener('visibilitychange', on);

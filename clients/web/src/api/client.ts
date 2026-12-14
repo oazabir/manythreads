@@ -1,4 +1,6 @@
 import { ErrorEnvelope, type ApiRoute, type ApiSchemas, type ErrorCode } from '@manythreads/shared';
+import { holdUntilDrawn } from '../app/firstContent';
+import { createReadCache, type ReadCache } from './readCache';
 import { trackRequest } from './ready';
 
 /** Typed API client (PLAN Appendix B.3): parse the request, send, map errors, parse the response. */
@@ -127,6 +129,8 @@ export type ApiClientConfig = {
   /** Cookie string to read the CSRF cookie from; defaults to `document.cookie`. */
   cookies?: () => string | undefined;
   onSessionExpired?: () => void;
+  /** The page's cache of reads (readCache.ts). Without it every call goes to the server (tests, mock mode). */
+  reads?: ReadCache;
 };
 
 export type ApiClient = {
@@ -188,8 +192,20 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     }
 
     let res: TransportResponse;
+    const send = (): Promise<TransportResponse> => config.transport({ method, url, headers, body: reqBody, credentials: 'include' });
+    const writes = !SAFE_METHODS.has(method);
     try {
-      res = await config.transport({ method, url, headers, body: reqBody, credentials: 'include' });
+      // a probe of the session, or a call with headers of its own, is always asked afresh
+      if (config.reads && method === 'GET' && !options.headers && !options.noSessionExpiry) res = await config.reads.read(url, send);
+      else {
+        // before and after: a read that starts while the write is under way must not be used once it is done
+        if (writes) config.reads?.wrote(url);
+        try {
+          res = await send();
+        } finally {
+          if (writes) config.reads?.wrote(url);
+        }
+      }
     } catch (e) {
       throw new ApiError({ code: 'network', status: 0, message: e instanceof Error ? e.message : 'Network error' });
     }
@@ -201,7 +217,10 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
           ? { code: env.data.error.code, message: env.data.error.message, status: res.status, path: env.data.error.path }
           : { code: res.status === 401 ? 'unauthenticated' : 'internal', message: `Request failed (${res.status})`, status: res.status },
       );
-      if (res.status === 401 && !options.noSessionExpiry) expired();
+      if (res.status === 401 && !options.noSessionExpiry) {
+        config.reads?.changed();
+        expired();
+      }
       throw error;
     }
 
@@ -222,11 +241,17 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 }
 
 // ---- default singleton ------------------------------------------------------------------------------
-let current: ApiClient = createApiClient({ transport: fetchTransport });
+const pageReads = createReadCache(fetchTransport, { hold: holdUntilDrawn });
+let current: ApiClient = createApiClient({ transport: fetchTransport, reads: pageReads });
+let reads: ReadCache | null = pageReads;
+
+/** The cache of reads in use, or null when the transport was swapped (mock mode, tests). */
+export const activeReads = (): ReadCache | null => reads;
 
 /** Swap the transport (mock mode, tests). */
 export function setTransport(transport: Transport): void {
   current = createApiClient({ transport });
+  reads = null;
 }
 
 export const call: ApiClient['call'] = (route, schemas, body, params, options) =>

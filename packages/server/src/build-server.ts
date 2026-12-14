@@ -45,6 +45,7 @@ import { authenticateAppToken, isAppRoute, isCanonicalAppRequest, mountAppTokenR
 import { DEV_ACTOR_HEADER, devAuthEnabled, parseDevActor } from './dev-actor.ts';
 import { envelope, errorHandler, notFoundHandler } from './errors.ts';
 import { registerHttpTracing } from './http-trace.ts';
+import { createViewReads } from './views.ts';
 import {
   authenticateCookie,
   clearSessionCookies,
@@ -173,6 +174,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   const realtime = options.realtime ?? createRealtime();
   app.decorate('realtime', realtime);
   options.door?.bind(app);
+  const views = createViewReads();
   app.decorateRequest('actor', null);
   app.decorateRequest('authSession', null);
   app.decorateRequest('staleSessionCookie', false);
@@ -194,10 +196,16 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     if (req.is404) return;
     // The router decodes the path before it matches: the app route has one canonical spelling, any other (`%61pp`) is a plain 404.
     if (isAppRoute(req) && !isCanonicalAppRequest(req)) return reply.status(404).send(envelope('not_found', 'Not found'));
+    // One read of a view (views.ts): made by this process for the view's caller, so it is that caller, with the same session and the same refusals below.
+    const viewed = views.accept(req);
+    if (viewed === 'refused') return reply.status(401).send(envelope('unauthenticated', 'Sign in required'));
     // The server's own call as a person (act-door.ts): a one-time secret that never left this process. A secret that does not fit is refused like no sign-in.
-    const acted = options.door?.accept(req) ?? null;
+    const acted = viewed ? null : (options.door?.accept(req) ?? null);
     if (acted === 'refused') return reply.status(401).send(envelope('unauthenticated', 'Sign in required'));
-    if (acted) {
+    if (viewed) {
+      req.actor = viewed.actor;
+      req.authSession = viewed.authSession;
+    } else if (acted) {
       req.actor = acted;
       req.authSession = null;
     } else {
@@ -395,6 +403,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   }
   mountAppTokenRoute(app, { tokens: appTokens, ...(options.pool ? { pool: options.pool } : {}) });
   await mountPluginRoutes(app, options.host, poolOpt, options.systemPool, sessions, trackSocket);
+  views.mount(app);
   await options.routes?.(app);
   return app;
 }

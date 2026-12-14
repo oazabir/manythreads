@@ -1,4 +1,5 @@
 import { WsEnvelope } from '@manythreads/shared';
+import { activeReads } from '../api/client';
 
 /*
  * One WebSocket per tab (PLAN P3-13). The server sends pushes to a signed-in person's sockets without any subscribe step, so
@@ -136,7 +137,10 @@ export class RealtimeClient {
       this.attempt = 0;
       this.set('open');
       this.armTimers();
-      if (reconnect) for (const l of [...this.reopens]) l();
+      if (reconnect) {
+        activeReads()?.changed();
+        for (const l of [...this.reopens]) l();
+      }
     };
     socket.onmessage = (ev) => {
       if (this.socket !== socket) return;
@@ -150,6 +154,8 @@ export class RealtimeClient {
       }
       const env = WsEnvelope.safeParse(raw);
       if (!env.success || env.data.type === 'pong') return;
+      // something changed on the server: what the page holds from before is old (typing and who is online change nothing that is held)
+      if (!/^(typing|presence)\b/.test(env.data.type)) activeReads()?.changed();
       for (const l of [...this.pushes]) l(env.data);
     };
     socket.onerror = () => {

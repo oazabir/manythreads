@@ -30,6 +30,17 @@ A batch endpoint (8-10 pd) is built only if a prototype A/B test shows that it s
 - *persisted operations*: the server accepts only queries it already knows by a hash.
 - *pd*: person-days.
 
+## What was built (owner's decision, 2026-12-11: no GraphQL for now)
+
+- **Messages first** (`clients/web/src/app/firstContent.ts`, `screens/ChannelView.tsx`).
+- **Views** (`packages/server/src/views.ts`): `GET /api/views/channel/:channelId` (11 reads, one JSON line each as it finishes) and `GET /api/views/setup`
+  (all the setup card's facts). Each read runs through its own route with `app.inject`, as the caller: the same refusals, rate limit, guard and
+  row-level security. This differs from section 3 B (no direct dispatcher, no `composable` mark): it costs a few milliseconds more per read and adds
+  no second path to authorization. At most 4 reads of one view run at once.
+- **Cache** (`clients/web/src/api/readCache.ts`): TanStack Query's cache under the API client, not under `useQuery`, so no screen was rewritten and no
+  two loaders can share a key. A write by this tab or any live push makes everything old.
+- **Not built:** sidebar data on disk, `/boot.js`, the sidebar and thread views, merged presence and notification routes, the measuring harness (P51-02).
+
 ## 1. Facts that shape the answer
 
 | # | Fact | Source |
