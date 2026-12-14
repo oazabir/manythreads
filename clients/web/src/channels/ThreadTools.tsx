@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { BookmarkToggleIcon, FollowIcon, MoreIcon, OpenChannelIcon, SidePanelIcon, SummariseIcon } from '../shell/icons';
 import { useDismiss } from '../shell/useDismiss';
+import { copyText, messageLinkUrl } from './messageActions';
 
 /*
  * A thread's own controls (P34-06): one row of icon buttons in the thread's header, in the same style as the channel's header tools (`icon-btn`, a label
@@ -52,6 +53,25 @@ export function MoreMenu({ children, label = 'More' }: { children: ReactNode; la
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** "Copy thread link" in a thread's More menu: pasted into a message, it says "thread in #dev" and a bot can read it. The menu stays open to say it worked. */
+export function CopyThreadLink({ channelId, rootId }: { channelId: string; rootId: string }) {
+  const [said, setSaid] = useState<string | null>(null);
+  return (
+    <button
+      type="button"
+      className="menu-item"
+      role="menuitem"
+      data-testid="thread-copy-link"
+      onClick={(e) => {
+        e.stopPropagation();
+        void copyText(messageLinkUrl(window.location.origin, { channelId, messageId: rootId, threadRootId: rootId })).then((ok) => setSaid(ok ? 'Link copied' : 'Could not copy the link'));
+      }}
+    >
+      <span role="status">{said ?? 'Copy thread link'}</span>
+    </button>
   );
 }
 

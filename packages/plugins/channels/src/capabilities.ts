@@ -2,6 +2,7 @@ import type { ImportChannelInput, ImportedChannel, MessageEditInput, MessageEdit
 import { AnswerPayload, importChannelName, isSubsequence, repairBotMarkdown } from '@manythreads/shared';
 import { z } from 'zod';
 import { conflict, forbidden, invalid } from './http.ts';
+import { readLinkedMessage } from './read-message.ts';
 import { CHANNEL_COLUMNS, type ChannelRow } from './rows.ts';
 import { editChannelMessage, postChannelMessage, pushChannelCreated, reactToMessage, requireChannel, type Deps } from './service.ts';
 
@@ -91,6 +92,7 @@ async function recordRepair(
 
 export function registerMessageCapabilities(deps: Deps): void {
   const { ctx } = deps;
+  ctx.capabilities.register('messages.read', (input: Record<string, unknown>, tx: PluginTx) => readLinkedMessage(tx, input, ctx.runtime.publicUrl));
   ctx.capabilities.register('messages.post', async (input: Record<string, unknown>, tx: PluginTx): Promise<PostMessageAnswer> => {
     const parsed = PostMessageInput.parse(input);
     const place = await runReplyPlace(tx);

@@ -1,4 +1,5 @@
 import { findCodeRanges } from './code.ts';
+import { bareMessageLinkAt } from './message-links.ts';
 
 /*
  * Markdown to plain text, in linear time.
@@ -457,6 +458,12 @@ export function toPlainText(markdown: string): string {
     at = code.end;
   }
   text = out + text.slice(at);
+
+  // a relative link to a message reads as words in a preview, not as two long ids
+  text = text.replace(/(?<!\S)\/(?:open\?|t\/)[^\s<>()`"'[\]]*/g, (m) => {
+    const found = bareMessageLinkAt(m);
+    return found ? hold('(message link)') + m.slice(found.href.length) : m;
+  });
 
   // 2. Things that must survive verbatim and must not be read as markdown: entity refs and escaped punctuation.
   text = holdEntityRefs(text, hold).replace(ESCAPABLE, (_m, ch: string) => hold(ch));

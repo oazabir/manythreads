@@ -9,7 +9,7 @@
  * text) so hostile input cannot make it slow (see test/markdown.test.ts).
  */
 
-import { cleanText, pathTokenLength } from '@manythreads/shared';
+import { cleanText, pathTokenLength, bareMessageLinkAt } from '@manythreads/shared';
 
 export type Inline =
   | { t: 'text'; v: string }
@@ -131,6 +131,16 @@ export function parseInline(text: string, depth = 0): Inline[] {
         if (href) out.push({ t: 'link', href, c: parseInline(label, depth + 1) });
         else out.push({ t: 'text', v: label });
         i = endParen + 1;
+        continue;
+      }
+    }
+    // a link to a message or a thread of this site is stored without the site's address
+    if (ch === '/' && (prev === '' || /[\s(]/.test(prev))) {
+      const found = bareMessageLinkAt(rest);
+      if (found) {
+        flush();
+        out.push({ t: 'link', href: found.href, c: [{ t: 'text', v: found.href }] });
+        i += found.href.length;
         continue;
       }
     }

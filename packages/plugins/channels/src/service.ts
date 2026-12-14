@@ -19,6 +19,7 @@ import {
   type ReactionChangedPush,
   type ReactionSummary,
   type VoiceMeta,
+  relativizeMessageLinks,
   toPlainText,
 } from '@manythreads/shared';
 import { conflict, forbidden, invalid, notFound } from './http.ts';
@@ -508,7 +509,8 @@ export async function postChannelMessage(deps: Deps, tx: PluginTx, input: PostMe
   // A voice message's transcript state and body are the server's to decide (P32-02, decision D13): the client's claims are dropped, and when the workspace
   // switch is on the message is stored `pending` and a job writes the words (below, in this transaction).
   const voice = input.voice ? decideVoice(input.voice, input.body, await voiceTranscriptsOn(tx)) : undefined;
-  const body = voice ? voice.body : input.body;
+  // a link to a message or a thread of this site is stored relative; an Answer's text must stay the payload's own, and a voice message's is the server's
+  const body = voice ? voice.body : input.meta?.['answer'] !== undefined ? input.body : relativizeMessageLinks(input.body, ctx.runtime.publicUrl);
   // the mark is the server's own write: a `priority` in the extra meta of a caller is dropped, the checked one goes last
   const extraMeta = { ...(input.meta ?? {}) };
   delete extraMeta['priority'];
@@ -616,7 +618,8 @@ export interface EditMessageInput {
  * The caller is `app.actor()`: only the author may edit, a deleted message and an Answer cannot be edited.
  */
 export async function editChannelMessage(deps: Deps, tx: PluginTx, input: EditMessageInput): Promise<ChannelMessage> {
-  const { channelId, messageId, body } = input;
+  const { channelId, messageId } = input;
+  const body = relativizeMessageLinks(input.body, deps.ctx.runtime.publicUrl);
   const channel = await requireChannel(tx, channelId);
   const current = await findChannelMessage(tx, channelId, messageId);
   if (!current) throw notFound('No such message');

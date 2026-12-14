@@ -64,7 +64,8 @@ export function repairBotMarkdown(text: string): { text: string; paths: number; 
     }
     if (open !== null) return line;
     // inline code and link targets stay as they are; only the prose between them is read
-    const keep = /`[^`\n]*`|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|https?:\/\/[^\s<>`)]+/g;
+    // a relative link to a message (`/open?...`, `/t/<team>/c/...`) is a link, not a file path
+    const keep = /`[^`\n]*`|\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|https?:\/\/[^\s<>`)]+|(?<![\w./])\/(?:open\?|t\/[\w-]+\/(?:c|dm|chat)[/?])[^\s<>`)]*/g;
     let out = '';
     let from = 0;
     const prose = (s: string): string => {

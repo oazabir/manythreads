@@ -14,6 +14,7 @@ import { withRunSpaces, type RunSpaces } from '../src/spaces.ts';
 
 const CLASS = {
   'messages.search': 'team_argument',
+  'messages.read': 'team_argument',
   'files.search': 'team_argument',
   'files.read': 'asker_policies',
   'knowledge.search': 'team_argument',

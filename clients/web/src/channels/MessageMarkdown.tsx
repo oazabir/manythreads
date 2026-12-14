@@ -6,6 +6,7 @@ import { CustomEmojiImg } from './EmojiGlyph';
 import { usePeople } from './hooks';
 import { parseInline, parseMarkdown, type Block, type Inline } from './markdown';
 import { isLongHash } from './displayText';
+import { parseMessageLink } from '@manythreads/shared';
 import { MessageRef, splitMessageRefs } from './MessageRef';
 
 /** Parsed messages by their text: scrolling back over a row does not parse it again. Bounded, oldest out first. */
@@ -103,6 +104,9 @@ function inline(nodes: Inline[], teamSlug: string | null, key = '', marker?: Cit
         return <del key={k}>{inline(n.c, teamSlug, `${k}.`, marker, cited)}</del>;
       case 'link': {
         const local = n.href.startsWith('/');
+        // a bare link to a message or a thread says where it leads; one with words of its own keeps them
+        const ref = local && plain(n.c) === n.href ? parseMessageLink(n.href) : null;
+        if (ref) return <MessageRef key={k} messageId={ref.messageId} thread={ref.wholeThread} />;
         if (local) return <Link key={k} to={n.href}>{inline(n.c, teamSlug, `${k}.`, marker, cited)}</Link>;
         // A label that reads like an address of another place ("https://bank.example") over a link to somewhere else shows where the link goes.
         const real = hostOf(n.href);

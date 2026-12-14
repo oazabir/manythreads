@@ -119,6 +119,19 @@ Because the card depends on the reader, a forwarding message is pushed live **wi
 
 "Copy link" copies `<site>/open?channel=<id>&message=<id>[&root=<id>]` (ids only; `root` for a reply). The `/open` page asks for the message first (`GET .../messages/:id`), so a message you cannot read shows "You cannot see this message." and nothing of it, a deleted or unknown one "This message is no longer there.", and a readable one opens the channel scrolled to it, or the thread panel for a reply.
 
+## Pasted links to messages and threads (P53-01)
+
+A link from "Copy link" (a message), "Copy thread link" (the thread's More menu) or the address bar of a conversation can be pasted into the message
+box. The posted text keeps it **without the site's address** (`/open?channel=..&message=..`): the web client takes off the address the page was opened
+at, the server takes off `MANYTHREADS_PUBLIC_URL` (posts, edits, scheduled sends, bot posts). Code, other sites and other pages are left as written.
+A bare link is drawn as "message in #dev" or "thread in #dev"; a reader who may not see it gets "a message you cannot open". Previews read "(message
+link)". `packages/shared/src/markup/message-links.ts` is the one reader of these links.
+
+Bots read them with **`messages.read`** (`{ link | messageId, thread? }`), which every bot has. It runs as the person who asked (the bot when nobody
+did), so their read policies decide. In a run asked in a team channel it reads that team's messages only, never a direct message; in a chat with the
+bot or a direct message it reads whatever that person can. A link to a thread answers with the thread (at most 40,000 characters of text: the first
+message, the linked one, then the newest replies). Every message it returns is logged as a source of the run.
+
 ## Mark unread from here (P14-12)
 
 `POST .../messages/:messageId/unread` calls `ctx.readState.markUnread` (the kernel's read-state service; `markRead` never moves backwards, this is the one door that does). The row is locked while the unread count is taken again with the counter this plugin registered, so a post racing with it is counted once. The kernel emits `reading.state.changed` with reason `read` and pushes the new state to the person's own sockets. The web client holds the view unread while it stays open (opening and watching the bottom do not read it again) and lets go when the person leaves the channel or thread.

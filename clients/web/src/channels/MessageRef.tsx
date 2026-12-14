@@ -26,11 +26,12 @@ export function splitMessageRefs(text: string): RefPart[] {
  * A message a bot named by its id, as a link: "message in #video-check" (a direct message or a chat: "message in a conversation"). A message the reader may not open, or that is gone,
  * is "a message you cannot open", and nothing else about it is said: the server answers both the same way.
  */
-export function MessageRef({ messageId }: { messageId: string }) {
+export function MessageRef({ messageId, thread = false }: { messageId: string; thread?: boolean }) {
   const place = useQuery(`message-place:${messageId}`, () => fetchMessagePlace(messageId));
   const open = useOpenMessage();
-  if (place.status === 'loading') return <span className="md-msgref" data-state="loading">message</span>;
-  if (place.status === 'error') return <span className="md-msgref md-msgref-gone" data-testid="message-ref-gone" data-state="gone">a message you cannot open</span>;
+  const what = thread ? 'thread' : 'message';
+  if (place.status === 'loading') return <span className="md-msgref" data-state="loading">{what}</span>;
+  if (place.status === 'error') return <span className="md-msgref md-msgref-gone" data-testid="message-ref-gone" data-state="gone">{`a ${what} you cannot open`}</span>;
   const p = place.data;
   const where = p.channelKind === 'channel' && p.channelName ? `#${p.channelName}` : p.channelKind === 'meeting' ? 'a meeting' : 'a conversation';
   return (
@@ -39,9 +40,9 @@ export function MessageRef({ messageId }: { messageId: string }) {
       className="md-msgref md-msgref-link"
       data-testid="message-ref"
       data-state="ok"
-      onClick={() => void open({ channelId: p.channelId, channelKind: p.channelKind, channelName: p.channelName, teamId: p.teamId, messageId, threadRootId: p.threadRootId })}
+      onClick={() => void open({ channelId: p.channelId, channelKind: p.channelKind, channelName: p.channelName, teamId: p.teamId, messageId, threadRootId: thread ? messageId : p.threadRootId })}
     >
-      {`message in ${where}`}
+      {`${what} in ${where}`}
     </button>
   );
 }

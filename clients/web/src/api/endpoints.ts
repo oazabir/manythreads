@@ -34,6 +34,7 @@ import {
   setJobHistorySettingsRoute,
   setMaintenanceSettingsRoute,
   setRetentionSettingsRoute,
+  relativizeMessageLinks,
 } from '@manythreads/shared';
 import { z } from 'zod';
 import {
@@ -615,6 +616,9 @@ const PUBLIC = { noSessionExpiry: true } as const;
 
 // ---- session and sign-in -------------------------------------------------------------------------------
 /** Who is signed in, or the enabled sign-in methods when nobody is (the server answers 200 either way). */
+/** A link to a message or a thread copied from this site is sent relative (the server does the same for its own public address). */
+const ownLinks = (body: string): string => (typeof window === 'undefined' || !window.location ? body : relativizeMessageLinks(body, window.location.origin));
+
 export const fetchSession = (): Promise<GetSessionResponse> =>
   call(getSessionRoute, { response: GetSessionResponse }, undefined, undefined, PUBLIC);
 
@@ -885,7 +889,7 @@ export const postMessage = (
     { request: PostMessageRequest, response: PostMessageResponse },
     {
       channelId,
-      body,
+      body: ownLinks(body),
       threadRootId,
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(alsoToChannel && threadRootId ? { alsoToChannel: true } : {}),
@@ -902,7 +906,7 @@ export const unackMessage = (channelId: string, messageId: string) => call(unack
 /** Everyone who acknowledged, oldest first (at most 200). */
 export const listMessageAcks = (channelId: string, messageId: string) => call(listMessageAcksRoute, { response: ListMessageAcksResponse }, undefined, { channelId, messageId });
 export const editMessage = (channelId: string, messageId: string, body: string, confirmBroadcast = false) =>
-  call(editMessageRoute, { request: EditMessageRequest, response: EditMessageResponse }, { body, ...(confirmBroadcast ? { confirmBroadcast: true } : {}) }, { channelId, messageId });
+  call(editMessageRoute, { request: EditMessageRequest, response: EditMessageResponse }, { body: ownLinks(body), ...(confirmBroadcast ? { confirmBroadcast: true } : {}) }, { channelId, messageId });
 /** "Try again" on a voice message whose transcript failed (P32-06): answers with the message, `pending` once more. */
 export const retryVoiceTranscript = (messageId: string) => call(retryVoiceTranscriptRoute, { response: RetryVoiceTranscriptResponse }, undefined, { messageId });
 /** How many people `@channel` and `@here` would notify in this channel for the caller, and the size above which the writer confirms (P14-02). */
@@ -962,9 +966,9 @@ export const fetchScheduled = (channelId: string) => call(listScheduledRoute, { 
 /** Every scheduled and refused message of the caller, in any channel: the "Not sent" list, which needs no open channel. */
 export const fetchAllScheduled = () => call(listAllScheduledRoute, { response: ListScheduledResponse });
 export const scheduleMessage = (channelId: string, body: ScheduleMessageRequest) =>
-  call(scheduleMessageRoute, { request: ScheduleMessageRequest, response: ScheduleMessageResponse }, body, { channelId });
+  call(scheduleMessageRoute, { request: ScheduleMessageRequest, response: ScheduleMessageResponse }, { ...body, body: ownLinks(body.body) }, { channelId });
 export const editScheduled = (channelId: string, scheduledId: string, body: EditScheduledRequest) =>
-  call(editScheduledRoute, { request: EditScheduledRequest, response: EditScheduledResponse }, body, { channelId, scheduledId });
+  call(editScheduledRoute, { request: EditScheduledRequest, response: EditScheduledResponse }, body.body === undefined ? body : { ...body, body: ownLinks(body.body) }, { channelId, scheduledId });
 export const cancelScheduled = (channelId: string, scheduledId: string) =>
   call(cancelScheduledRoute, { response: CancelScheduledResponse }, undefined, { channelId, scheduledId });
 export const deleteMessage = (channelId: string, messageId: string) =>

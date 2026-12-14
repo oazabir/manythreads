@@ -27,7 +27,7 @@ import { placeRuns } from './run-card/place';
 import { RunCard, RunEnd, ThinkingReply } from './run-card/RunCard';
 import { useShownQuestions } from './run-card/shownQuestions';
 import { ArrowDownIcon, ArrowUpIcon, FilesIcon, ThreadsIcon } from '../shell/icons';
-import { ThreadTools, threadTools } from './ThreadTools';
+import { CopyThreadLink, ThreadTools, threadTools } from './ThreadTools';
 import { bookmarksStore, useBookmarkPending, useBookmarked, useBookmarksReady } from '../bookmarks/store';
 import { toggleThreadBookmark } from '../bookmarks/actions';
 import { AutoplaySwitch } from './voice/AutoplaySwitch';
@@ -328,7 +328,12 @@ export function ThreadBody({ rootId, variant, channelId: channelHint = null, awa
       railOpen={railOpen}
       railId={railId}
       onRail={() => setRail(!railOpen)}
-      extra={<AutoplaySwitch />}
+      extra={
+        <>
+          {channelId ? <CopyThreadLink channelId={channelId} rootId={rootId} /> : null}
+          <AutoplaySwitch />
+        </>
+      }
     />
   );
   // Waiting for an answer: the newest message is the reader's own, it is recent, and nothing of theirs is still being sent.

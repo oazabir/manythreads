@@ -1205,6 +1205,7 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 | P51-04 | **Shared read cache (owner: TanStack Query):** every GET of the API client goes through one query cache; identical reads share a request; a write or a live push makes it old | Built |
 | P51-06 | **Views instead of many reads (owner: wrapper APIs, no GraphQL):** `/api/views/channel/:id` streams the channel's side reads, each as it is ready; "Finish setting up" is one call, `/api/views/setup` | Built |
 | P52-01 | **Researcher bot and review lenses (owner request, 2026-12-14):** a Researcher bot in Engineering with six advice rules; Plan reviewer gets the expert, two-options and opportunities lenses; the same two as Claude Code agents in `.claude/agents` | Live on the Engineering team 2026-12-14 |
+| P53-01 | **Links to messages and threads (owner request, 2026-12-14):** a copied link is pasted into the message box, posted as a relative link, drawn as "message/thread in #channel"; bots read it with `messages.read` | Built; docs/plugins/channels.md |
 
 
 ---

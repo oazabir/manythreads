@@ -41,6 +41,8 @@ export default definePlugin({
       { name: 'messages.post', destructive: false },
       // `messages.update`: a bot edits a message it posted itself (a checklist kept current); never wakes anyone.
       { name: 'messages.update', destructive: false },
+      // `messages.read`: what a link to a message or a thread points at. Every bot has it: people paste such links when they ask for something.
+      { name: 'messages.read', destructive: false, default: true },
     ],
     events: {
       emits: [
