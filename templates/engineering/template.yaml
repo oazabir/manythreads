@@ -38,6 +38,9 @@ bots:
   - slug: plan-reviewer
     name: Plan reviewer
     role: "Reads a plan before any code is written and approves it or sends it back."
+  - slug: researcher
+    name: Researcher
+    role: "Finds the real question behind a request, tests the idea against the evidence and recommends a route."
   - slug: coder
     name: Coder
     role: "Owns a task's branch and writes the change."
