@@ -112,6 +112,9 @@
           "updatedAt"
         ]
       }
+    },
+    "callbackUrl": {
+      "type": "string"
     }
   },
   "required": [

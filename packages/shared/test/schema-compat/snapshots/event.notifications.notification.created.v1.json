@@ -35,7 +35,10 @@
         "reminder",
         "meeting_actions",
         "meeting_soon",
-        "meeting_invite"
+        "meeting_invite",
+        "appointment_invite",
+        "appointment_soon",
+        "approval"
       ]
     },
     "refType": {
@@ -45,7 +48,10 @@
         "reminder",
         "meeting",
         "scheduled_meeting",
-        "meeting_invite"
+        "meeting_invite",
+        "appointment_invite",
+        "appointment",
+        "approval"
       ]
     },
     "refId": {

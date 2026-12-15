@@ -70,7 +70,8 @@
                     "enum": [
                       "channel",
                       "dm",
-                      "bot_conversation"
+                      "bot_conversation",
+                      "meeting"
                     ]
                   },
                   "channelName": {
@@ -163,7 +164,8 @@
                     "enum": [
                       "channel",
                       "dm",
-                      "bot_conversation"
+                      "bot_conversation",
+                      "meeting"
                     ]
                   },
                   "channelName": {

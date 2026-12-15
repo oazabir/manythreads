@@ -49,6 +49,11 @@
         "withheld"
       ]
     },
+    "q": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
     "from": {
       "type": "string",
       "format": "date-time",

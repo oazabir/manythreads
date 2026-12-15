@@ -98,6 +98,12 @@
             "added",
             "removed"
           ]
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "out_of_memory"
+          ]
         }
       },
       "required": [

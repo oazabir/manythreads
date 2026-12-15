@@ -6,6 +6,9 @@
     "reminder",
     "meeting",
     "scheduled_meeting",
-    "meeting_invite"
+    "meeting_invite",
+    "appointment_invite",
+    "appointment",
+    "approval"
   ]
 }

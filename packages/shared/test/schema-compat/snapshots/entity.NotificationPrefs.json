@@ -50,6 +50,26 @@
       ],
       "additionalProperties": false
     },
+    "approval": {
+      "default": {
+        "inApp": true,
+        "browser": true
+      },
+      "type": "object",
+      "properties": {
+        "inApp": {
+          "type": "boolean"
+        },
+        "browser": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "inApp",
+        "browser"
+      ],
+      "additionalProperties": false
+    },
     "mutedChannels": {
       "maxItems": 500,
       "type": "array",
@@ -64,6 +84,7 @@
     "mention",
     "reply",
     "dm",
+    "approval",
     "mutedChannels"
   ],
   "additionalProperties": false

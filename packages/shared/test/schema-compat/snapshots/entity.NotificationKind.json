@@ -9,6 +9,9 @@
     "reminder",
     "meeting_actions",
     "meeting_soon",
-    "meeting_invite"
+    "meeting_invite",
+    "appointment_invite",
+    "appointment_soon",
+    "approval"
   ]
 }

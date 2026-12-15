@@ -309,6 +309,11 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100
+          },
+          "device": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
           }
         },
         "required": [

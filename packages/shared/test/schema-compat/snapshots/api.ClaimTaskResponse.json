@@ -27,7 +27,7 @@
         },
         "description": {
           "type": "string",
-          "maxLength": 8000
+          "maxLength": 32000
         },
         "state": {
           "type": "string",
@@ -178,6 +178,17 @@
                 "state",
                 "mergeSha"
               ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "testSiteUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300
             },
             {
               "type": "null"

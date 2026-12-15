@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "headSha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "atRecordedHead": {
+      "type": "boolean"
+    },
+    "summary": {
+      "type": "string",
+      "enum": [
+        "passing",
+        "failing",
+        "pending",
+        "none"
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "passing",
+              "failing",
+              "pending",
+              "skipped"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "link"
+        ]
+      }
+    },
+    "unreadable": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "headSha",
+    "atRecordedHead",
+    "summary",
+    "checks",
+    "unreadable"
+  ]
+}

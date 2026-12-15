@@ -21,6 +21,9 @@
           "type": "null"
         }
       ]
+    },
+    "help": {
+      "type": "boolean"
     }
   },
   "additionalProperties": false

@@ -10,7 +10,7 @@
     "description": {
       "default": "",
       "type": "string",
-      "maxLength": 8000
+      "maxLength": 32000
     },
     "kind": {
       "default": "code",

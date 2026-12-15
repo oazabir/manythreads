@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "passing",
+        "failing",
+        "pending",
+        "skipped"
+      ]
+    },
+    "link": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "name",
+    "state",
+    "link"
+  ]
+}

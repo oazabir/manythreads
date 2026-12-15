@@ -35,6 +35,7 @@
                   "no_gateway",
                   "unbound",
                   "refused",
+                  "address_blocked",
                   "auth",
                   "model_not_found",
                   "rate_limited",

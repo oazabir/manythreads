@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "asComment": {
+      "type": "boolean"
+    },
+    "merged": {
+      "type": "boolean"
+    },
+    "mergeSha": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "handedTo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "asComment",
+    "merged",
+    "mergeSha",
+    "handedTo"
+  ]
+}

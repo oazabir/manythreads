@@ -47,7 +47,8 @@
           "enum": [
             "channel",
             "dm",
-            "bot_conversation"
+            "bot_conversation",
+            "meeting"
           ]
         },
         "private": {
@@ -79,6 +80,10 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "help": {
+          "default": false,
+          "type": "boolean"
         },
         "archivedAt": {
           "anyOf": [

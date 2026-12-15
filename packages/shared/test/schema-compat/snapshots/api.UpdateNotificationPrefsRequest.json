@@ -50,6 +50,22 @@
       ],
       "additionalProperties": false
     },
+    "approval": {
+      "type": "object",
+      "properties": {
+        "inApp": {
+          "type": "boolean"
+        },
+        "browser": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "inApp",
+        "browser"
+      ],
+      "additionalProperties": false
+    },
     "mutedChannels": {
       "maxItems": 500,
       "type": "array",

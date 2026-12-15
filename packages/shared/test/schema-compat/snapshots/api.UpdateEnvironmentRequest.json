@@ -65,6 +65,15 @@
     "credentialRef": {
       "type": "string",
       "maxLength": 200
+    },
+    "approvalChain": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
     }
   },
   "additionalProperties": false

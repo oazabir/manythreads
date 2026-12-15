@@ -48,7 +48,11 @@
               "not_woken",
               "pull_request_opened",
               "pull_request_closed",
-              "described"
+              "described",
+              "pull_request_reviewed",
+              "test_site",
+              "test_site_leased",
+              "test_site_removed"
             ]
           },
           "data": {

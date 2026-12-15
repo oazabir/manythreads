@@ -47,6 +47,25 @@
         "browser"
       ]
     },
+    "approval": {
+      "default": {
+        "inApp": true,
+        "browser": true
+      },
+      "type": "object",
+      "properties": {
+        "inApp": {
+          "type": "boolean"
+        },
+        "browser": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "inApp",
+        "browser"
+      ]
+    },
     "mutedChannels": {
       "maxItems": 500,
       "type": "array",

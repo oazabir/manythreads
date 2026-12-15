@@ -500,6 +500,25 @@
         "string",
         "null"
       ]
+    },
+    "idleBots": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ]
+      }
     }
   },
   "required": [
