@@ -5,7 +5,7 @@ import { deleteLlmAlias, fetchLlmAliasTests, setLlmAlias } from '../../../api/en
 import { useQuery } from '../../../app/useQuery';
 import { announceOnboardingChange } from '../../onboarding/useOnboarding';
 import { AliasTestButton, AliasTestStatus } from '../../../components/AliasTest';
-import { Alert, Notice, Toggle } from '../../../components/ui';
+import { Alert, Notice } from '../../../components/ui';
 
 /*
  * Workspace → LLM → Aliases (SPEC §10.1, PLAN P5-06/P5-08). An alias is the only model vocabulary a bot knows: a BOT.md
@@ -28,6 +28,7 @@ const isTestable = (alias: LlmAliasName): boolean => (LLM_TESTABLE_ALIASES as re
 function AliasRow({
   alias,
   bound,
+  boundNames,
   providers,
   test,
   onTested,
@@ -36,6 +37,8 @@ function AliasRow({
 }: {
   alias: LlmAliasName;
   bound: LlmAlias | undefined;
+  /** The aliases that have a model now: a fallback to one that has none is skipped by the gateway. */
+  boundNames: ReadonlySet<string>;
   /** The newest test call of this alias, if it was ever tested. */
   test: LlmAliasTest | undefined;
   onTested: () => void;
@@ -104,19 +107,30 @@ function AliasRow({
           {enabled.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </td>
-      <td data-label="Fallbacks">
-        <div className="alias-fallbacks">
-          {others.map((o) => (
-            <Toggle
-              key={o}
-              label={`${alias} falls back to ${o}`}
-              checked={fallbacks.includes(o)}
-              disabled={!fallbacks.includes(o) && fallbacks.length >= MAX_FALLBACKS}
-              onChange={(v) => toggleFallback(o, v)}
-            />
-          ))}
+      <td data-label="If it fails, try">
+        <div className="fb-cell" data-testid="alias-fallbacks">
+          {fallbacks.length === 0 ? (
+            <span className="fb-none">Nothing. The call fails.</span>
+          ) : (
+            <ol className="fb-chain" aria-label={`${alias} tries these aliases in this order`}>
+              {fallbacks.map((f, i) => (
+                <li key={f} className={`fb-chip ${boundNames.has(f) ? '' : 'unbound'}`} data-fallback={f} title={boundNames.has(f) ? undefined : `${f} is not bound yet, so it is skipped`}>
+                  <span className="fb-n">{i + 1}.</span>
+                  <span className="mono">{f}</span>
+                  <button type="button" className="fb-x" aria-label={`Stop ${alias} falling back to ${f}`} onClick={() => toggleFallback(f, false)}>×</button>
+                </li>
+              ))}
+            </ol>
+          )}
+          {fallbacks.length < MAX_FALLBACKS ? (
+            <select aria-label={`Add a fallback for ${alias}`} value="" onChange={(e) => e.target.value && toggleFallback(e.target.value as LlmAliasName, true)}>
+              <option value="">{fallbacks.length === 0 ? 'Add a fallback…' : 'Add another…'}</option>
+              {others.filter((o) => !fallbacks.includes(o)).map((o) => <option key={o} value={o}>{boundNames.has(o) ? o : `${o} (not bound)`}</option>)}
+            </select>
+          ) : (
+            <span className="fb-none">Three is the most.</span>
+          )}
         </div>
-        <span className="faint mono">{fallbacks.length ? fallbacks.join(' → ') : 'none'}</span>
       </td>
       <td data-label="State">
         {bound ? <span className="kind h">bound</span> : <span className="kind ru">unbound</span>}
@@ -146,6 +160,9 @@ export function AliasesSection({ providers, aliases, reload }: { providers: LlmP
           What a bot asks for by name. An unbound alias fails a run that asks for it, which is why the row says so before
           anyone finds out the hard way.
         </p>
+        <p className="fld-hint" data-testid="alias-fallback-help">
+          <b>If it fails, try</b>: when the model behind an alias errors or is out of reach, the gateway tries the aliases listed here, in order, up to three. An alias that is not bound is skipped.
+        </p>
         {error ? <Alert>{error}</Alert> : null}
         {note ? <Notice>{note}</Notice> : null}
         <div className="table-wrap">
@@ -155,7 +172,7 @@ export function AliasesSection({ providers, aliases, reload }: { providers: LlmP
                 <th scope="col">Alias</th>
                 <th scope="col">Model</th>
                 <th scope="col">Provider</th>
-                <th scope="col">Fallbacks</th>
+                <th scope="col">If it fails, try</th>
                 <th scope="col">State</th>
                 <th scope="col"><span className="faint">Actions</span></th>
               </tr>
@@ -166,6 +183,7 @@ export function AliasesSection({ providers, aliases, reload }: { providers: LlmP
                   key={alias}
                   alias={alias}
                   bound={byAlias.get(alias)}
+                  boundNames={new Set(byAlias.keys())}
                   providers={providers}
                   test={testOf.get(alias)}
                   onTested={() => {

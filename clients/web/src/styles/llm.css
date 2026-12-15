@@ -1,0 +1,137 @@
+/* Workspace → LLM (P55-01): the Guard presets as radio cards and an alias's fallback chain. Classes: `preset-` and `fb-`. Shared classes (.block, .table, .btn, .fld, .d, .faint, .mono) are used, never redefined. */
+
+/* ---- Guard presets: one card per preset, the radio on the left, the title and what it does stacked on the right ---- */
+.preset-set {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.preset-set > legend {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.preset-card {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.preset-card:hover {
+  border-color: var(--control-border);
+}
+
+.preset-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.preset-card:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.preset-card input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+}
+
+.preset-card > span {
+  display: grid;
+  gap: 2px;
+}
+
+.preset-card b {
+  font-size: var(--fs-body);
+}
+
+.preset-card .d {
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+/* ---- Aliases: "If it fails, try" ---- */
+.fb-cell {
+  display: grid;
+  gap: 8px;
+  min-width: 180px;
+}
+
+.fb-chain {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fb-chip {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--fs-caption);
+}
+
+.fb-chip .fb-n {
+  color: var(--faint);
+}
+
+.fb-chip.unbound {
+  border-style: dashed;
+  color: var(--warn-ink);
+}
+
+.fb-x {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fb-x:hover {
+  background: var(--rule);
+  color: var(--ink);
+}
+
+.fb-none {
+  color: var(--faint);
+  font-size: var(--fs-caption);
+}
+
+.fb-cell select {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-caption);
+}

@@ -1207,6 +1207,7 @@ Plan and rules: docs/plans/bots-operate-the-app.md.
 | P52-01 | **Researcher bot and review lenses (owner request, 2026-12-14):** a Researcher bot in Engineering with six advice rules; Plan reviewer gets the expert, two-options and opportunities lenses; the same two as Claude Code agents in `.claude/agents` | Live on the Engineering team 2026-12-14 |
 | P53-01 | **Links to messages and threads (owner request, 2026-12-14):** a copied link is pasted into the message box, posted as a relative link, drawn as "message/thread in #channel"; bots read it with `messages.read` | Built; docs/plugins/channels.md |
 | P54-01 | **LLM page and sign-in pop-up (owner request, 2026-12-15):** "Add a provider" starts from 17 known providers (name, kind, base URL, API version, local flag, link to the key page); the agent sign-in pop-up has one spacing rhythm, with Send and Cancel in one row | Built; live |
+| P55-01 | **LLM page fixes (owner request, 2026-12-15):** Guard presets drawn as cards; an alias's fallbacks are an ordered "If it fails, try" list with an add box instead of seven bare switches; every settings screen reviewed by independent agents (REVIEW_FEEDBACK.md) | Fixes built; review in progress |
 
 
 ---

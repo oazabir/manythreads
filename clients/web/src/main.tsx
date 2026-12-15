@@ -69,6 +69,7 @@ import './styles/recorder.css';
 import './styles/onboarding.css';
 import './styles/import.css';
 import './styles/runners.css';
+import './styles/llm.css';
 import './styles/brain.css';
 import './styles/mfa.css';
 import './styles/connections.css';
