@@ -17,6 +17,9 @@ let rootId: string;
 let replyId: string;
 let dmMessageId: string;
 let dmId: string;
+let privateId: string;
+let secretRootId: string;
+let secretReplyId: string;
 
 const post = async (channelId: string, body: string, threadRootId: string | null = null) => {
   const res = await world.call(nadia, 'POST', `/api/channels/${channelId}/messages`, { channelId, body, threadRootId });
@@ -73,6 +76,17 @@ beforeAll(async () => {
   expect([200, 201], JSON.stringify(dm.body)).toContain(dm.status);
   dmId = (dm.body as { dm: { channel: { id: string } } }).dm.channel.id;
   dmMessageId = (await post(dmId, 'A note between the two of us.')).id;
+  // a private channel of the same team that only Omar is in (Nadia reads the team's public channels, not this one)
+  const priv = await world.call(omar, 'POST', '/api/teams/engineering/channels', { name: 'link-secret', private: true });
+  expect(priv.status, JSON.stringify(priv.body)).toBe(201);
+  privateId = (priv.body as { channel: { id: string } }).channel.id;
+  const asOmar = async (body: string, threadRootId: string | null = null) => {
+    const res = await world.call(omar, 'POST', `/api/channels/${privateId}/messages`, { channelId: privateId, body, threadRootId });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    return (res.body as { id: string }).id;
+  };
+  secretRootId = await asOmar('The launch moves to March.');
+  secretReplyId = await asOmar('Do not tell the customers yet.', secretRootId);
 });
 
 afterAll(async () => {
@@ -111,5 +125,37 @@ describe('messages.read', () => {
     const missing = await read(run, { messageId: '01900000-0000-7000-8000-00000000abcd' });
     expect([hidden.error, missing.error]).toEqual([true, true]);
     expect(hidden.body).toEqual(missing.body);
+  });
+
+  it('reads a private channel only for an asker who is in it: a link is no key', async () => {
+    const link = `/open?channel=${privateId}&message=${secretReplyId}&root=${secretRootId}`;
+    // Nadia is in the team, not in the private channel: neither the message, the reply, the thread nor the link form gives her anything
+    const run = await openRun(nadia.actorId, devId);
+    for (const args of [{ messageId: secretReplyId }, { messageId: secretRootId }, { messageId: secretRootId, thread: true }, { link }, { link: `${link}&thread=1` }]) {
+      const res = await read(run, args);
+      expect(res.error, JSON.stringify(args)).toBe(true);
+      expect(JSON.stringify(res.body)).not.toMatch(/launch|customers|link-secret|March/);
+    }
+    // also when the chat is the asker's own conversation, where more teams are open
+    const own = await read(await openRun(nadia.actorId, dmId, 'conversation'), { link });
+    expect(own.error).toBe(true);
+    expect(JSON.stringify(own.body)).not.toMatch(/launch|customers|link-secret|March/);
+    // a bot with no asker (a routine, a webhook) is no member of it either
+    const bot = await read(await openRun(null, devId), { link });
+    expect(bot.error).toBe(true);
+    // Omar is in it: the same call gives him the thread
+    const mine = await read(await openRun(omar.actorId, devId), { link, thread: true });
+    expect(mine.body, JSON.stringify(mine.body)).toMatchObject({ ok: true, message: { text: 'Do not tell the customers yet.' } });
+    expect(mine.body.thread!.messages.map((m) => m.id)).toEqual([secretRootId, secretReplyId]);
+  });
+
+  it('follows the asker as it is now: a person taken out of the channel loses the thread in the same run', async () => {
+    const added = await world.call(omar, 'POST', `/api/channels/${privateId}/members`, { personId: nadia.personId });
+    expect([200, 201, 204], JSON.stringify(added.body)).toContain(added.status);
+    const run = await openRun(nadia.actorId, devId);
+    expect((await read(run, { messageId: secretRootId })).error).toBe(false);
+    const removed = await world.call(omar, 'DELETE', `/api/channels/${privateId}/members/${nadia.personId}`);
+    expect([200, 204], JSON.stringify(removed.body)).toContain(removed.status);
+    expect((await read(run, { messageId: secretRootId, thread: true })).error).toBe(true);
   });
 });
