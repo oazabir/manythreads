@@ -4,12 +4,6 @@
   gap: 18px;
 }
 
-.gr-group {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-}
-
 .gr-h3 {
   margin: 0;
   font-size: var(--fs-body);
@@ -20,17 +14,6 @@
 .gr-row {
   align-items: flex-start;
   gap: 14px;
-}
-
-.gr-row select {
-  max-width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--control-border);
-  border-radius: var(--radius-sm);
-  background: var(--control-bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-small);
 }
 
 .gr-rule-main {

@@ -19,7 +19,7 @@ export function AccountChatApps() {
   const q = useQuery('account-chat-apps', fetchMyBridges);
   return (
     <>
-      <PageHeader title="Chat apps" description="Link your Telegram, WhatsApp, Slack or Teams account so you can talk to a bot from there. What you write there is posted as you." />
+      <PageHeader title="My chat apps" description="Link your Telegram, WhatsApp, Slack or Teams account so you can talk to a bot from there. What you write there is posted as you." />
       <QueryView q={q}>
         {({ available, identities }) =>
           available.length === 0 ? (

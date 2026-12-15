@@ -14,69 +14,12 @@
   font-size: var(--fs-small);
 }
 
-.au-sub {
-  margin: 16px 0 8px;
-  font-size: var(--fs-body);
-}
-
-.au-when {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-  margin: 10px 0;
-}
-
-.au-when select,
-.au-days input {
-  max-width: 160px;
-}
-
-.au-tasks {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.au-task {
-  padding: 10px 12px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-sm);
-}
-
-.au-task p {
-  margin: 4px 0 8px;
-}
-
 .au-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   margin-bottom: 10px;
-}
-
-.au-table {
-  width: 100%;
-  max-width: 100%;
-  margin-bottom: 12px;
-  border-collapse: collapse;
-  font-size: var(--fs-small);
-}
-
-.au-table th,
-.au-table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--hairline);
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.au-table thead th {
-  color: var(--faint);
-  font-weight: 600;
 }
 
 .au-days {
@@ -104,4 +47,55 @@
 
 .au-hour {
   margin: 6px 0 10px;
+}
+
+.au-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.au-agents {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.au-agent {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.au-agent:last-child {
+  border-bottom: 0;
+}
+
+.au-agent p {
+  margin: 4px 0 8px;
+}
+
+.au-agent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.au-schedule select {
+  min-width: 96px;
+}
+
+.au-schedule .au-days {
+  margin: 0;
+}
+
+.au-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }

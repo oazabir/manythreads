@@ -6,6 +6,25 @@ import { ChannelNameInput, ChannelPurpose } from './common.ts';
 
 // The sidebar's channel directory is `navChannelDirectoryRoute` (GET /api/teams/:slug/channels, surfaces/nav.ts).
 
+/**
+ * The team's channels as team settings lists them (P56-01): every channel the caller can see, archived ones included, with how many people are in it. `canManage` says whether
+ * the caller may rename or archive (a team lead or workspace admin). A bot is not a channel member (it answers where it is mentioned), so there is no bot count.
+ */
+export const TeamChannelRow = z.object({
+  id: ChannelId,
+  name: z.string(),
+  purpose: z.string(),
+  private: z.boolean(),
+  archivedAt: z.iso.datetime({ offset: true }).nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  lastActivityAt: z.iso.datetime({ offset: true }),
+  memberCount: z.number().int().nonnegative(),
+});
+export type TeamChannelRow = z.infer<typeof TeamChannelRow>;
+export const TeamChannelOverview = z.object({ canManage: z.boolean(), channels: z.array(TeamChannelRow) });
+export type TeamChannelOverview = z.infer<typeof TeamChannelOverview>;
+export const teamChannelOverviewRoute = { method: 'GET', path: '/api/teams/:slug/channel-overview' } as const;
+
 /** Create a channel in a team (team lead or workspace admin). A private channel starts with its creator as the only member. */
 export const CreateChannelRequest = z.strictObject({
   name: ChannelNameInput,

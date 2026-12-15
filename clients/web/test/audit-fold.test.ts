@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AuditEntry } from '@manythreads/shared';
-import { FOLD_WINDOW_MS, foldAudit, foldLabel, foldTarget, topActors } from '../src/screens/audit/format';
+import { FOLD_WINDOW_MS, REPEAT_WINDOW_MS, foldAudit, foldLabel, foldSpan, foldTarget, topActors } from '../src/screens/audit/format';
 
 const OMAR = '11111111-1111-4111-8111-111111111111';
 const NADIA = '22222222-2222-4222-8222-222222222222';
@@ -22,6 +22,29 @@ function row(over: { actor?: string; name?: string; kind?: 'person' | 'bot' | 's
     source: 'event',
   };
 }
+
+describe('folding a timer that writes the same row every hour', () => {
+  const hourly = (m: number, over: Partial<Parameters<typeof row>[0]> = {}) => row({ minutesAgo: m, kind: 'system', name: 'System', action: 'model_alias.tested', outcome: 'failed', target: 'smart', ...over });
+
+  it('folds rows an hour apart that agree in everything into one group, whose time range reads oldest to newest', () => {
+    const rows = Array.from({ length: 20 }, (_, i) => hourly(i * 60));
+    const groups = foldAudit(rows);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.rows).toHaveLength(20);
+    const span = foldSpan(groups[0]!);
+    expect(Date.parse(span.from)).toBeLessThan(Date.parse(span.to));
+    expect(REPEAT_WINDOW_MS).toBeGreaterThan(60 * 60_000);
+  });
+
+  it('keeps rows apart that are an hour apart but differ in the thing they were done to, or are far apart', () => {
+    expect(foldAudit([hourly(0), hourly(60, { target: 'fast' })]).map((g) => g.rows.length)).toEqual([1, 1]);
+    expect(foldAudit([hourly(0), hourly(60 * 5)]).map((g) => g.rows.length)).toEqual([1, 1]);
+  });
+
+  it('does not fold rows of a person an hour apart that agree only in who and what (a sign-in tomorrow is its own row)', () => {
+    expect(foldAudit([row({ minutesAgo: 0 }), row({ minutesAgo: 60 })]).map((g) => g.rows.length)).toEqual([1, 1]);
+  });
+});
 
 describe('folding repeated audit rows', () => {
   it('folds neighbours with the same actor, action and outcome within ten minutes, newest first', () => {

@@ -10,10 +10,11 @@ import { noSidewaysScroll } from '../support/stack-browser.ts';
  */
 test.use({ storageState: authState('omar') });
 
-const RANK: Record<string, number> = { down: 0, warn: 1, ok: 2, off: 3 };
-const WORDS: Record<string, string> = { down: 'Down', warn: 'Over limit', ok: 'Fine', off: 'Off' };
+const RANK: Record<string, number> = { down: 0, warn: 1, note: 2, ok: 3, off: 4 };
+// a check over its limit says "Over limit"; the page's own warning about jobs given up on says "Needs a look"; a recent restart is a note
+const WORDS: Record<string, string[]> = { down: ['Down'], warn: ['Over limit', 'Needs a look'], note: ['Restarted'], ok: ['Fine'], off: ['Off'] };
 
-test('System health: a verdict line, problems first, a dot and a word on every check', async ({ page }) => {
+test('System health: a verdict line, problems first, an icon and a word on every check', async ({ page }) => {
   await page.goto('/settings/workspace/health');
   await expect(page.getByRole('heading', { level: 1, name: 'System health' })).toBeVisible();
   const rows = page.locator('[data-check]');
@@ -23,8 +24,14 @@ test('System health: a verdict line, problems first, a dot and a word on every c
   const ranks = statuses.map((s) => RANK[s]);
   expect(ranks.every((r) => r !== undefined)).toBe(true);
   expect(ranks, 'worst first, switched-off last').toEqual([...ranks].sort((a, b) => (a ?? 0) - (b ?? 0)));
-  // each row says its status in a word, not only in a colour
-  for (let i = 0; i < statuses.length; i += 1) await expect(rows.nth(i).locator('.health-st')).toHaveText(WORDS[statuses[i]!]!);
+  // each row says its status in a word, not only in a colour (rows of checks that are fine sit in a folded list: their text is still there)
+  for (let i = 0; i < statuses.length; i += 1) {
+    const word = ((await rows.nth(i).locator('.health-st').textContent()) ?? '').trim();
+    expect(WORDS[statuses[i]!], `row ${i} says "${word}"`).toContain(word);
+  }
+  // a disk that two folders share is one row, and the page says when it was read
+  await expect(page.locator('[data-check*="volume_"]')).not.toHaveCount(3);
+  await expect(page.getByTestId('health-updated')).toHaveText(/^Updated \d{2}:\d{2} UTC$/);
   // the verdict counts exactly the rows that are Down or Over limit
   const problems = statuses.filter((s) => s === 'down' || s === 'warn').length;
   await expect(page.getByTestId('health-summary')).toHaveText(problems === 0 ? 'All fine' : problems === 1 ? '1 problem' : `${problems} problems`);
@@ -102,5 +109,86 @@ test('Usage: a range with nothing in it says "No data yet" instead of drawing ba
   await expect(chart).toBeVisible();
   await expect(chart.getByText('No data yet')).toBeVisible();
   await expect(chart.locator('.usage-col')).toHaveCount(0);
+  expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('Usage: the period is said in words, the legend names the colours and the as-of line sits at the top', async ({ page }) => {
+  await withDays(page, true);
+  await page.goto('/settings/workspace/usage');
+  const period = page.getByTestId('usage-period');
+  await expect(period).toContainText('the last 30 days');
+  await expect(period).toContainText('Every number below covers this period');
+  const chart = page.getByTestId('usage-chart-usage-runs-chart');
+  await expect(chart.getByRole('list', { name: 'What the colours mean' })).toContainText('Failed runs');
+  // the as-of line and Refresh are above the first card, with the range chips
+  const updated = page.getByTestId('usage-updated');
+  await expect(updated).toContainText(/As of \d{1,2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} UTC/);
+  await expect(updated.getByRole('button', { name: 'Refresh' })).toBeVisible();
+  const head = await page.getByTestId('usage-headline').boundingBox();
+  const upd = await updated.boundingBox();
+  expect(upd!.y).toBeLessThan(head!.y);
+  // the line under the plot follows the focused bar, and the definitions are one click away
+  await chart.locator('.usage-col').last().focus();
+  await expect(page.getByTestId('usage-read-usage-runs-chart')).toContainText(/^\d{1,2} [A-Z][a-z]{2}: \d+ runs/);
+  await page.getByTestId('usage-help').locator('summary').click();
+  await expect(page.getByTestId('usage-help')).toContainText('Model calls');
+  expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('Usage: one huge day is cut off so the other days stay readable, and "Show full scale" undoes it', async ({ page }) => {
+  await page.route(/\/api\/workspace\/usage\?/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { range: { days: number; until: string }; daily: Array<Record<string, unknown>> };
+    const end = Date.parse(`${body.range.until}T00:00:00.000Z`);
+    body.daily = Array.from({ length: body.range.days }, (_, i) => ({
+      day: new Date(end - (body.range.days - 1 - i) * 86_400_000).toISOString().slice(0, 10),
+      runs: 1, failedRuns: 0, toolCalls: 1, answers: 0, spendUsd: i === 3 ? 40 : 0.5,
+    }));
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto('/settings/workspace/usage');
+  const chart = page.getByTestId('usage-chart-usage-spend-chart');
+  await expect(chart.locator('.usage-bar[data-cut="true"]')).toHaveCount(1);
+  await expect(page.getByTestId('usage-cut-usage-spend-chart')).toContainText('cut off');
+  await chart.getByRole('button', { name: 'Show full scale' }).click();
+  await expect(chart.locator('.usage-bar[data-cut="true"]')).toHaveCount(0);
+  await expect(page.getByTestId('usage-cut-usage-spend-chart')).toContainText('full scale');
+});
+
+test('Usage: the Bots table sorts by a column header and exports a CSV', async ({ page }) => {
+  // the shared server may have had no bot run yet: the answer gets three bots (the page reads them; nothing is written)
+  await page.route(/\/api\/workspace\/usage\?/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.json()) as { bots: unknown[] };
+    const bot = (n: number, runs: number) => ({
+      botId: `00000000-0000-4000-8000-00000000000${n}`, slug: `bot-${n}`, name: `Bot ${n}`, teamId: null, teamSlug: 'engineering', teamName: 'Engineering',
+      runs, failedRuns: n === 2 ? 1 : 0, toolCalls: runs * 2, answers: runs, spendUsd: runs / 10, errorRate: n === 2 ? 1 / runs : 0,
+    });
+    body.bots = [bot(1, 9), bot(2, 4), bot(3, 7)];
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto('/settings/workspace/usage');
+  const rows = page.getByTestId('usage-bot-row');
+  await expect(rows.first()).toBeVisible();
+  const header = page.getByTestId('usage-bots').getByRole('columnheader', { name: 'Runs' });
+  await header.getByRole('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'descending');
+  await header.getByRole('button').click();
+  await expect(header).toHaveAttribute('aria-sort', 'ascending');
+  const runs = await rows.locator('td.num').evaluateAll((tds) => tds.filter((_, i) => i % 5 === 0).map((td) => Number((td.textContent ?? '').replace(/,/g, ''))));
+  expect(runs, 'smallest first').toEqual([...runs].sort((a, b) => a - b));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('usage-bots').getByRole('button', { name: 'Download CSV' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^manythreads-usage-bots-\d{4}-\d{2}-\d{2}-to-\d{4}-\d{2}-\d{2}\.csv$/);
+});
+
+test('Usage: the team page is titled like the other team pages, and says which bots had no runs', async ({ page }) => {
+  await page.goto('/settings/team/engineering/usage');
+  const h1 = page.getByRole('heading', { level: 1 });
+  await expect(h1).toContainText('Team settings');
+  await expect(h1).toContainText('Usage');
+  await expect(page.getByTestId('usage-bots')).toBeVisible();
+  const caption = page.getByTestId('usage-read-usage-runs-chart');
+  const axis = page.getByTestId('usage-chart-usage-runs-chart').locator('.usage-axis');
+  if (await caption.count()) expect((await caption.boundingBox())!.y, 'the caption sits under the date axis').toBeGreaterThan((await axis.boundingBox())!.y);
   expect(await noSidewaysScroll(page)).toBe(true);
 });

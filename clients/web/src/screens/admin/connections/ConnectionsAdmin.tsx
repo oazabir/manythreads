@@ -9,14 +9,14 @@ import { PeopleScopes } from './PeopleScopes';
 export const CONNECTIONS_ADMIN_READY = true;
 
 const TABS = [
-  { id: 'connectors', label: 'Connectors' },
-  { id: 'people', label: 'People' },
+  { id: 'connectors', label: 'By app' },
+  { id: 'people', label: 'By person' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
 /**
- * `/settings/workspace/connections`: per service, how many people are connected, who needs to sign in again, failures and the permissions asked (Connectors), and who connected
- * what with a Disconnect action (People). Removing a leaving person's connections is on Members. Workspace owners and admins only; the server says 403 to anyone else.
+ * `/settings/workspace/connections`: per app, how many people are connected, who needs to sign in again, failures and the permissions asked (By app), and who connected
+ * what with a Disconnect action (By person; the address keeps `?tab=people`). Removing a leaving person's connections is on Members. Workspace owners and admins only; the server says 403 to anyone else.
  */
 export function ConnectionsAdmin() {
   const [params, setParams] = useSearchParams();
@@ -33,7 +33,7 @@ export function ConnectionsAdmin() {
   };
   return (
     <section className="ac-screen" data-testid="connections-admin">
-      <PageHeader title="Connected apps" description="How the apps people and teams connect are being used, and who connected what." />
+      <PageHeader title="Connected apps" description="How the apps people and teams connect are being used, and who connected what. Each person connects their own on My connections; a team's are on its Connections page in team settings." />
       <div className="ac-tabs" role="tablist" aria-label="Connected apps" onKeyDown={onKey}>
         {TABS.map((t, i) => (
           <button

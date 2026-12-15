@@ -1,6 +1,6 @@
 import type { PluginTx } from '@manythreads/sdk';
 import { invalid } from '@manythreads/sdk';
-import type { AuditEntry } from '@manythreads/shared';
+import { AUDIT_ACTIONS, type AuditEntry } from '@manythreads/shared';
 
 // The one place an `audit_events` row becomes an `AuditEntry`, and the one place the filters become SQL.
 
@@ -49,6 +49,8 @@ export interface AuditFilter {
   targetKind?: string | undefined;
   targetId?: string | undefined;
   outcome?: string | undefined;
+  /** Words to look for (the search box). */
+  q?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
 }
@@ -69,6 +71,17 @@ export function filterEcho(f: AuditFilter): Record<string, string> {
   return out;
 }
 
+/** A text as a `LIKE` pattern that matches it literally anywhere: the wildcards `%` and `_` and the escape character are escaped. */
+export const likeContains = (text: string): string => `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+/** The actions whose plain words ("Signed in", "Tested a model alias") contain the search words, so a search for "signed in" finds `sign_in.succeeded`. */
+export function actionsMatching(q: string): string[] {
+  const needle = q.toLowerCase();
+  return Object.entries(AUDIT_ACTIONS)
+    .filter(([, a]) => a.label.toLowerCase().includes(needle))
+    .map(([action]) => action);
+}
+
 /** WHERE clauses for a workspace and a filter, with their parameters. `values[0]` is always the workspace. */
 export function whereOf(workspaceId: string, f: AuditFilter): { clauses: string[]; values: unknown[] } {
   const values: unknown[] = [workspaceId];
@@ -84,6 +97,15 @@ export function whereOf(workspaceId: string, f: AuditFilter): { clauses: string[
   if (f.targetKind) add('target_kind = ?', f.targetKind);
   if (f.targetId) add('target_id = ?', f.targetId);
   if (f.outcome) add('outcome = ?', f.outcome);
+  if (f.q) {
+    values.push(likeContains(f.q));
+    const like = `$${values.length}`;
+    values.push(actionsMatching(f.q));
+    const known = `$${values.length}`;
+    clauses.push(
+      `(actor_name ILIKE ${like} OR target_label ILIKE ${like} OR target_kind ILIKE ${like} OR reason ILIKE ${like} OR replace(action, '_', ' ') ILIKE ${like} OR action = ANY(${known}::text[]))`,
+    );
+  }
   if (f.from) add('occurred_at >= ?::timestamptz', f.from);
   if (f.to) add('occurred_at < ?::timestamptz', f.to);
   return { clauses, values };

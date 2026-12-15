@@ -140,6 +140,7 @@ export function Security() {
 
       <section className="block" aria-labelledby="acc-sessions" data-landmark="sessions">
         <h2 className="bh" id="acc-sessions">Sessions</h2>
+        {session.expiresAt ? <p className="note-row" data-testid="session-ends">This session ends <Time iso={session.expiresAt} />.</p> : null}
         <QueryView q={sessions}>
           {({ sessions: list }) => (
             <>

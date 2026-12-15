@@ -16,7 +16,7 @@ export class SignInPage extends PageObject {
     return this.page.getByLabel('Password', { exact: true });
   }
   get submit() {
-    return this.page.getByRole('button', { name: 'Sign in' });
+    return this.page.getByRole('button', { name: 'Sign in', exact: true });
   }
 
   async open(): Promise<this> {

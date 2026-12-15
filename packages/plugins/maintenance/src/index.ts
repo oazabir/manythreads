@@ -19,7 +19,8 @@ export default definePlugin({
     kind: 'server',
     extends: ['event.emit', 'job.register'],
     events: { emits: ['maintenance.run.completed', 'maintenance.settings.changed'], consumes: [] },
-    dependsOn: [],
+    // The jobs task keeps what the Job history page says (retention's `job_history_settings`): one number of days for jobs.
+    dependsOn: ['retention'],
     migrations: 'migrations',
   },
   register(ctx: PluginContext) {

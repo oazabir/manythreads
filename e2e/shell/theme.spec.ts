@@ -142,12 +142,12 @@ test('the look is kept across sign-out and sign-in, and on a new device', async 
     const out = await page.request.post('/api/auth/sign-out', { headers: csrf ? { 'x-csrf-token': csrf.value } : {} });
     expect(out.status()).toBe(200);
     await page.goto('/sign-in');
-    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
     expect(await html(page, 'data-theme')).toBe('dark');
     // sign in again: the server's value is still Dark
     await page.getByLabel('Email').fill(personaEmail('nadia'));
     await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page.getByTestId('app-frame')).toBeVisible();
     expect(await html(page, 'data-theme')).toBe('dark');
   } finally {

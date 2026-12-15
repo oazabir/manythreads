@@ -8,7 +8,7 @@ import { appendRows } from './write.ts';
 export { analyticsEnabled, eventMonths, oldestKeptMonth } from './config.ts';
 export { CONSUMED_EVENTS, rowsOfEvent } from './emitters.ts';
 export { PARTITIONS_QUEUE, RETAIN_QUEUE, ROLLUP_QUEUE, SWEEP_QUEUE, ensurePartitions, labelSql, retainEvents, rollupDays, rollupRange, sweepSources } from './sweep.ts';
-export { aliasesOf, botRowsOf, dailyOf, qualityOf, readSeries, signInsOf, teamRowsOf, totalsOf, usageRange } from './usage.ts';
+export { aliasesOf, botRowsOf, brainsOf, dailyOf, idleBotsOf, qualityOf, qualityRowsOf, readSeries, signInsOf, teamRowsOf, totalsOf, usageRange } from './usage.ts';
 export { appendRows, cleanDims, derivedId, ensureMonths, monthsBetween, type EventRow } from './write.ts';
 
 /**

@@ -7,6 +7,9 @@ import {
   addProblem,
   allowedCount,
   closedSummary,
+  closesNetwork,
+  closeWarning,
+  followers,
   hostsFromText,
   isChanged,
   NETWORK_WORDS,
@@ -153,5 +156,32 @@ describe('the mock answers the pod network routes like the server', () => {
     expect(empty.runners[0]!.note).toMatch(/no site is allowed yet/);
     const own = await setRunnerNetwork(claude.id, 'open');
     expect(own.runners[0]).toMatchObject({ network: 'open', effective: 'open', note: null });
+  });
+});
+
+describe('closing the network for every pod asks first (P56-01)', () => {
+  it('asks only when the workspace goes from open to closed', () => {
+    expect(closesNetwork({ default: 'open' }, { default: 'closed' })).toBe(true);
+    expect(closesNetwork({ default: 'closed' }, { default: 'closed' })).toBe(false);
+    expect(closesNetwork({ default: 'closed' }, { default: 'open' })).toBe(false);
+    expect(closesNetwork({ default: 'open' }, { default: 'open' })).toBe(false);
+  });
+
+  it('counts the runners that follow the workspace choice', () => {
+    expect(followers([{ network: 'inherit' }, { network: 'open' }, { network: 'inherit' }, { network: 'closed' }])).toBe(2);
+    expect(followers([])).toBe(0);
+  });
+
+  it('says how many runners lose access and what stays reachable', () => {
+    expect(closeWarning(3, 0)).toMatch(/All 3 runners that follow the workspace choice will lose access to sites that are not listed/);
+    expect(closeWarning(3, 0)).toMatch(/No site is listed/);
+    expect(closeWarning(1, 4)).toMatch(/All 1 runner that follows/);
+    expect(closeWarning(1, 4)).toMatch(/4 sites are listed/);
+    expect(closeWarning(0, 1)).toMatch(/No runner follows this choice/);
+    expect(closeWarning(2, 1)).toMatch(/1 site is listed/);
+  });
+
+  it('has a plain word for the saved state when nothing changed', () => {
+    expect(NETWORK_WORDS.noChanges).toBe('No changes');
   });
 });

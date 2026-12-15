@@ -25,6 +25,9 @@ export function GuardSection({ settings, reload }: { settings: LlmWorkspaceSetti
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
+  const strict = preset === 'strict-egress';
+  const dirty = preset !== settings.preset || caching !== settings.caching || allowlist.split(/[\n,]/).map((h) => h.trim()).filter(Boolean).join('\n') !== settings.egressAllowlist.join('\n');
+
   const hosts = allowlist
     .split(/[\n,]/)
     .map((h) => h.trim())
@@ -55,6 +58,7 @@ export function GuardSection({ settings, reload }: { settings: LlmWorkspaceSetti
 
         <fieldset className="preset-set" data-testid="llm-presets">
           <legend className="faint">What may leave the gateway</legend>
+          <p className="fld-hint gd-gloss" data-testid="llm-guard-gloss">Egress means a call leaving this deployment. A detection is a secret or a card number found in the text of a call.</p>
           {LLM_GUARD_PRESET_ORDER.map((name) => {
             const def = LLM_GUARD_PRESETS[name];
             return (
@@ -75,35 +79,40 @@ export function GuardSection({ settings, reload }: { settings: LlmWorkspaceSetti
           })}
         </fieldset>
 
-        <div className="fld">
-          <label htmlFor="llm-egress">Egress allowlist</label>
+        <div className={`fld gd-allow ${strict ? '' : 'idle'}`}>
+          <label htmlFor="llm-egress">Sites a call may reach (Strict egress only)</label>
           <textarea
             id="llm-egress"
             rows={4}
             value={allowlist}
+            disabled={!strict}
             onChange={(e) => setAllowlist(e.target.value)}
-            placeholder={'api.anthropic.com\nlocalhost:11434'}
+            placeholder={'One site per line, for example api.anthropic.com'}
           />
           <div className="fld-hint">
             {preset === 'strict-egress'
               ? hosts.length === 0
                 ? 'Empty means nothing leaves this box — that is a choice, not a blank to leave.'
                 : `${hosts.length} host${hosts.length === 1 ? '' : 's'} may be reached.`
-              : 'Only the strict egress preset reads this list; it is kept for when you switch to it.'}
+              : 'Only the Strict egress guard reads this list. It is kept, and you can edit it once you pick Strict egress.'}
           </div>
         </div>
 
+        <h3 className="sh gd-perf">Performance</h3>
         <ul className="rows">
           <li className="srow">
             <div>
-              <div id="llm-caching">Answer identical requests from the proxy's cache</div>
-              <div className="d">Off means every call reaches the provider, which costs more and hides nothing.</div>
+              <div id="llm-caching">Answer identical requests from the cache</div>
+              <div className="d">Off means every call goes to the provider and is billed. It does not change what is hidden or allowed.</div>
             </div>
             <Toggle label="Cache identical requests" checked={caching} disabled={busy} onChange={setCaching} />
           </li>
         </ul>
 
-        <button type="button" className="btn primary" disabled={busy} onClick={() => void save()}>Save guard</button>
+        <div className="form-actions gd-save">
+          <button type="button" className="btn primary" disabled={busy || !dirty} onClick={() => void save()}>Save guard</button>
+          {!dirty ? <span className="faint" data-testid="llm-guard-nochange">No changes</span> : <span className="faint">Not saved yet</span>}
+        </div>
       </div>
     </section>
   );

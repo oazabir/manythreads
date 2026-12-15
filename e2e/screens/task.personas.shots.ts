@@ -29,7 +29,7 @@ async function signIn(browser: Browser, who: string, viewport: { width: number; 
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(mail(who));
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page, `${who} signs in with the screenshot password (is it current?)`).not.toHaveURL(/\/sign-in/);
   return page;
 }

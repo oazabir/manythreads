@@ -8,6 +8,7 @@ import { parseConfig } from '../../tools/agent-bridge/src/config.ts';
 import { startBridge, type Bridge } from '../../tools/agent-bridge/src/server.ts';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { apiOn, noSidewaysScroll, openOn, PHONE } from '../support/stack-browser.ts';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * Workspace → Runners → a pod runner signed in from the page (PLAN P26-09, P26-10, P26-16a), with no real cluster and no real login. The stand-in of the Kubernetes API lets the claude-pods
@@ -84,6 +85,7 @@ test('a Codex pod runner is signed in from the page with a device code, turns Re
     const row = page.locator('[data-testid="runner-row"][data-runner="codex-pod"]');
     await expect(row.getByTestId('runner-state')).toHaveText(/Waiting for sign-in/);
     // a new pod runner offers the page's own sign-in, not an upload form
+    await openManage(row);
     await expect(row.getByTestId('runner-signin-open')).toHaveCount(0);
     await row.getByTestId('runner-agent-signin-open').click();
     const dialog = page.getByRole('dialog', { name: 'Sign-in for Codex pod' });
@@ -101,6 +103,7 @@ test('a Codex pod runner is signed in from the page with a device code, turns Re
     await expect(row.getByTestId('runner-state')).toHaveText(/Ready/, { timeout: 15_000 });
 
     // sign out asks first, then the runner waits for a sign-in again
+    await openManage(row);
     await row.getByTestId('runner-agent-signin-open').click();
     const again = page.getByRole('dialog', { name: 'Sign-in for Codex pod' });
     await again.getByTestId('agent-auth-logout').click();
@@ -125,6 +128,7 @@ test('a Claude Code pod runner is signed in with a pasted code, which is on no p
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
     const row = page.locator('[data-testid="runner-row"][data-runner="claude-pod"]');
+    await openManage(row);
     await row.getByTestId('runner-agent-signin-open').click();
     const dialog = page.getByRole('dialog', { name: 'Sign-in for Claude pod' });
     await expect(dialog.getByTestId('agent-auth-status')).toContainText('Claude Code is not signed in.');
@@ -148,6 +152,7 @@ test('the older way, a sign-in file, is one button inside the dialog', async ({ 
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
     const row = page.locator('[data-testid="runner-row"][data-runner="claude-pod"]');
+    await openManage(row);
     await row.getByTestId('runner-agent-signin-open').click();
     const dialog = page.getByRole('dialog', { name: 'Sign-in for Claude pod' });
     await dialog.getByTestId('agent-auth-use-file').click();
@@ -170,15 +175,19 @@ test('Codex full access shows its words first, turns on for a one-team runner an
   try {
     const row = page.locator('[data-testid="runner-row"][data-runner="codex-pod"]');
     // P35-01: a Claude Code pod runner has the same switch
-    await expect(page.locator('[data-testid="runner-row"][data-runner="claude-pod"]').getByTestId('runner-full-access-open')).toHaveCount(1);
+    const claudePod = page.locator('[data-testid="runner-row"][data-runner="claude-pod"]');
+    await openManage(claudePod);
+    await expect(claudePod.getByTestId('runner-full-access-open')).toHaveCount(1);
     // a Codex runner of one team starts with full access on (the owner's decision); turning it off asks nothing more
     await expect(row.getByTestId('runner-full-access-badge')).toBeVisible();
+    await openManage(row);
     await row.getByTestId('runner-full-access-open').click();
     await page.getByRole('dialog', { name: 'Full access for Codex pod' }).getByTestId('runner-full-access-confirm').click();
     await expect(page.getByTestId('runner-status')).toContainText('no longer has full access');
     await expect(row.getByTestId('runner-full-access-badge')).toHaveCount(0);
 
     // turning it on shows its words first
+    await openManage(row);
     await row.getByTestId('runner-full-access-open').click();
     const dialog = page.getByRole('dialog', { name: 'Full access for Codex pod' });
     await expect(dialog.getByTestId('runner-full-access-words')).toHaveText(
@@ -195,11 +204,13 @@ test('Codex full access shows its words first, turns on for a one-team runner an
     // two teams (P26-21): each team has a pod of its own, so full access is not refused; the page says what the teams share
     const two = page.locator('[data-testid="runner-row"][data-runner="codex-two"]');
     await expect(two.getByTestId('runner-full-access-badge')).toBeVisible();
+    await openManage(two);
     await expect(two.getByTestId('runner-server-signin-warning')).toContainText('share its sign-in');
     await expect(row.getByTestId('runner-shared-signin-note')).toHaveCount(0);
     await two.getByTestId('runner-full-access-open').click();
     await page.getByRole('dialog', { name: 'Full access for Codex two teams' }).getByTestId('runner-full-access-confirm').click();
     await expect(two.getByTestId('runner-full-access-badge')).toHaveCount(0);
+    await openManage(two);
     await two.getByTestId('runner-full-access-open').click();
     const again = page.getByRole('dialog', { name: 'Full access for Codex two teams' });
     await again.getByTestId('runner-full-access-confirm').click();
@@ -234,13 +245,16 @@ test('a runner shared by two teams lists both teams and both teams\' bots, says 
     const names = await stack.sql<{ name: string }>('SELECT name FROM app.teams WHERE id = ANY($1::uuid[]) ORDER BY name', [[teamId, otherTeamId]]);
     for (const n of names) await expect(row.getByTestId('runner-teams')).toContainText(n.name);
     await expect(row.getByTestId('runner-bots')).toHaveText('2 bots');
+    await openManage(row);
     await expect(row.getByTestId('runner-server-signin-warning')).toContainText('share its sign-in');
     await expect(row.getByTestId('runner-state')).toHaveText(/Waiting for sign-in/);
 
     // the same words in the Teams dialog, then one sign-in for the runner
+    await openManage(row);
     await row.getByTestId('runner-teams-open').click();
     await expect(page.getByRole('dialog').getByTestId('runner-shared-signin-note')).toBeVisible();
     await page.keyboard.press('Escape');
+    await openManage(row);
     await row.getByTestId('runner-agent-signin-open').click();
     const dialog = page.getByRole('dialog', { name: 'Sign-in for Codex duo' });
     await dialog.locator('[data-method="chat-gpt-device-code"]').click();
@@ -269,6 +283,7 @@ test('a member cannot reach the routes, and the dialog fits a phone', async ({ b
   }
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH, { viewport: PHONE, mobile: true });
   try {
+    await openManage(page.locator('[data-testid="runner-row"][data-runner="codex-pod"]'));
     await page.locator('[data-testid="runner-row"][data-runner="codex-pod"]').getByTestId('runner-agent-signin-open').click();
     await expect(page.getByRole('dialog', { name: 'Sign-in for Codex pod' })).toBeVisible();
     expect(await noSidewaysScroll(page)).toBe(true);

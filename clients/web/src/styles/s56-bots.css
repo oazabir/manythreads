@@ -1,0 +1,203 @@
+/* Settings review fixes (P56-01), area: bots. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined. Classes: `rn-` (runners, extended), `bn-` (brain, extended). */
+
+/* ---- runners: a row is a summary; the Manage button opens a panel under it ---- */
+.rn-note {
+  margin: 0;
+  padding: 10px 15px 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.rn-slug {
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+}
+
+.rn-meta {
+  gap: 6px 14px;
+}
+
+.rn-row.open {
+  background: var(--shell);
+}
+
+.rn-manage {
+  flex: 1 1 100%;
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.rn-manage .rn-detail {
+  margin: 0;
+}
+
+.rn-manage .callout {
+  margin: 0;
+}
+
+.rn-group {
+  display: grid;
+  gap: 6px;
+}
+
+.rn-group-h {
+  margin: 0;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.rn-group-b {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.rn-manage .danger-zone {
+  margin: 4px 0 0;
+}
+
+.rn-manage .dz-text b {
+  display: block;
+}
+
+/* the pod network's save row is part of its card, not a bar stuck to the window */
+.rn-net-bar {
+  position: static;
+  margin: 14px 0 0;
+  padding: 10px 0 0;
+  box-shadow: none;
+}
+
+/* ---- brain: titles above descriptions above notes, one card padding ---- */
+.bn-card .bn-main > div:first-child {
+  font-size: var(--fs-body);
+}
+
+.bn-card .d {
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.bn-card .block-body {
+  padding: 12px 15px;
+}
+
+.bn-card .bn-intro {
+  padding-bottom: 0;
+}
+
+.bn-card .bn-intro .d {
+  margin: 0;
+}
+
+/* a paragraph in a card's body has no browser margin of its own: the card's padding is the only space above it, and two paragraphs sit 8px apart */
+.bn-card .block-body .d {
+  margin: 0;
+}
+
+.bn-card .block-body .d + .d {
+  margin-top: 8px;
+}
+
+.bn-card .rows + .block-body {
+  border-top: 1px solid var(--hairline);
+}
+
+@media (width <= 760px) {
+  .rn-group-b .btn,
+  .rn-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* ---- runners: the glossary under the list's intro ---- */
+.rn-gloss {
+  margin: 6px 15px 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.rn-gloss summary {
+  cursor: pointer;
+}
+
+.rn-gloss dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 4px;
+}
+
+.rn-gloss dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rn-gloss dd {
+  margin: 0;
+}
+
+/* ---- pod network: a group's checkbox stays beside its whole name, however many lines the name takes ---- */
+.rn-net-group .check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.rn-net-group .check input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
+.rn-net-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- runners on a phone: a row is a name, its facts in short lines, and one small Manage button beside the name ---- */
+@media (width <= 600px) {
+  .rn-row {
+    flex-wrap: nowrap;
+    gap: 8px 10px;
+    padding: 10px 12px;
+  }
+
+  .rn-row .rn-main {
+    flex: 1 1 0;
+  }
+
+  .rn-row .rn-actions {
+    width: auto;
+    flex: 0 0 auto;
+  }
+
+  .rn-row .rn-manage {
+    flex: 1 1 100%;
+  }
+
+  .rn-row.open {
+    flex-wrap: wrap;
+  }
+
+  .rn-row .rn-meta {
+    gap: 2px 10px;
+    margin-top: 2px;
+  }
+}
+
+/* ---- memory sharing: the state badge sits beside the share's title, also on a phone where each cell is a label and a value ---- */
+.ms-share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+}

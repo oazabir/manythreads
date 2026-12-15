@@ -16,6 +16,8 @@ import {
   reachWords,
   runsOnWords,
   modelTitle,
+  modelUse,
+  unboundModels,
 } from '../src/screens/admin/brain/brainWords';
 
 /*
@@ -50,6 +52,11 @@ describe('the words of the Brain page', () => {
   it('says whether the Brain is on, off or needs a fix, and why', () => {
     expect(brainState({ status: 'active', invalid: null })).toMatchObject({ tone: 'ok', label: 'On' });
     expect(brainState({ status: 'disabled', invalid: null })).toMatchObject({ tone: 'warn', label: 'Off' });
+    const unanswerable = brainState({ status: 'active', invalid: null }, ['smart', 'fast']);
+    expect(unanswerable).toMatchObject({ tone: 'warn', label: 'On, but it cannot answer: no model is chosen' });
+    expect(unanswerable.sentence).toContain('smart and fast');
+    expect(unboundModels([{ name: 'smart', bound: null }, { name: 'fast', bound: 'm' }])).toEqual(['smart']);
+    expect(unboundModels(null)).toEqual([]);
     const bad = brainState({ status: 'invalid', invalid: { fieldPath: 'model', message: 'unknown model name', at: '2026-11-01T00:00:00.000Z', definitionSha: SHA } });
     expect(bad).toMatchObject({ tone: 'alert', label: 'Needs a fix' });
     expect(bad.sentence).toContain('unknown model name');
@@ -71,9 +78,14 @@ describe('the words of the Brain page', () => {
   });
 
   it('shows what each model name it asks for is bound to, and null when the names could not be read', () => {
+    // both models are listed: the careful one and the quick one; a name with no binding reads null (Unbound on the page)
     expect(modelLines([{ alias: 'smart', model: 'anthropic/claude-sonnet-4' }])).toEqual([
       { name: 'smart', bound: 'anthropic/claude-sonnet-4' },
+      { name: 'fast', bound: null },
     ]);
+    expect(modelLines([{ alias: 'smart', model: 'a/b' }, { alias: 'fast', model: 'a/c' }])?.map((m) => m.bound)).toEqual(['a/b', 'a/c']);
+    expect(modelUse('smart')).toMatch(/questions/);
+    expect(modelUse('fast')).toMatch(/helper jobs/);
     expect(modelLines(null)).toBeNull();
     // plain words, no model names or version hashes on the page
     expect([modelTitle('smart'), modelTitle('fast')]).toEqual(['Careful answers', 'Quick jobs']);
@@ -86,6 +98,8 @@ describe('the words of the Brain page', () => {
     expect(CONSENT_DEFAULT).toMatch(/until that person turns it off/);
     expect(RETIRED_TEAM_BRAINS).toMatch(/stay readable/);
     expect(NOT_EDITABLE).toMatch(/only shows/);
+    // nothing says the server cannot list the old Brains: that was a limit of the server, not a fact for the reader
+    expect(RETIRED_TEAM_BRAINS).not.toMatch(/server gives no list/);
   });
 });
 

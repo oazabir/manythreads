@@ -64,7 +64,7 @@ Once a minute the server judges the numbers above against these limits. Set them
 | Check | Trips when | Variable | Default |
 |---|---|---|---|
 | Volume | a volume is fuller than | `MANYTHREADS_ALERT_VOLUME_PERCENT` | 85 (percent) |
-| Outbox lag | the oldest waiting change is older than | `MANYTHREADS_ALERT_OUTBOX_LAG_SECONDS` | 60 |
+| Delay before events are delivered | the oldest waiting change is older than | `MANYTHREADS_ALERT_OUTBOX_LAG_SECONDS` | 60 |
 | Oldest job | the oldest due job has waited longer than | `MANYTHREADS_ALERT_JOB_AGE_SECONDS` | 600 |
 | Run slots | all slots are taken **and** runs are queued, for longer than | `MANYTHREADS_ALERT_RUN_SLOTS_SECONDS` | 600 |
 | Approval | the oldest pending approval is older than | `MANYTHREADS_ALERT_APPROVAL_HOURS` | 24 |

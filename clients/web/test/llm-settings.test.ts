@@ -47,7 +47,7 @@ const REPLIES: Record<string, unknown> = {
   'GET /api/workspace/llm/aliases': { aliases: [{ alias: 'smart', providerId: null, model: 'anthropic/claude-sonnet-4', fallbacks: ['fast'], updatedAt: AT }] },
   'PUT /api/workspace/llm/aliases/smart': { alias: { alias: 'smart', providerId: null, model: 'anthropic/claude-sonnet-4', fallbacks: [], updatedAt: AT } },
   'DELETE /api/workspace/llm/aliases/smart': { ok: true },
-  'GET /api/workspace/llm/limits': { limits: [{ id: LIMIT, workspaceId: WS, scope: 'workspace', teamId: null, botId: null, window: 'month', limitUsd: 50, requestsPerMinute: null, updatedAt: AT }] },
+  'GET /api/workspace/llm/limits': { limits: [{ id: LIMIT, workspaceId: WS, scope: 'workspace', teamId: null, botId: null, window: 'month', limitUsd: 50, requestsPerMinute: null, spentUsd: 12.5, updatedAt: AT }] },
   'PUT /api/workspace/llm/limits': { limit: { id: LIMIT, workspaceId: WS, scope: 'workspace', teamId: null, botId: null, window: 'month', limitUsd: 50, requestsPerMinute: null, updatedAt: AT } },
   [`DELETE /api/workspace/llm/limits/${LIMIT}`]: { ok: true },
   'GET /api/workspace/llm/settings': { settings: { preset: 'standard', egressAllowlist: [], caching: true, updatedAt: AT } },
@@ -162,6 +162,11 @@ describe('the LLM endpoints reach the routes the gateway mounts', () => {
     const query = new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1));
     expect(query.get('since')).toBe('2026-03-01T00:00:00.000Z');
     expect(query.get('until')).toBeNull();
+  });
+
+  it('reads what a budget has spent so far from the list of limits', async () => {
+    const { limits } = await fetchLlmLimits();
+    expect(limits[0]?.spentUsd).toBe(12.5);
   });
 
   it('validates the response instead of trusting it', async () => {

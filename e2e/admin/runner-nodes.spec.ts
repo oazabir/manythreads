@@ -2,6 +2,7 @@ import { startFakeK8s, type FakeK8s } from '@manythreads/test-utils';
 import { expect, test, type Page } from '@playwright/test';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { PHONE, apiOn, noSidewaysScroll, openOn } from '../support/stack-browser.ts';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * Workspace → Runners → Machine (PLAN P19-08) end to end, with no real cluster. A local double of the Kubernetes API (packages/test-utils `startFakeK8s`) answers
@@ -57,6 +58,7 @@ test('an admin picks a machine from the operator\'s list; a machine that is not 
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
     await expect(row(page)).toBeVisible();
+    await openManage(row(page));
     await expect(row(page).getByTestId('runner-place')).toHaveText('The cluster chooses the machine. No team pod has started yet.');
 
     // from the keyboard: Enter opens it, focus lands inside, Esc closes it and focus goes back to the button
@@ -104,9 +106,11 @@ test('a running pod is shown with its machine, and a move to another machine ask
   });
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
+    await openManage(row(page));
     await expect(row(page).getByTestId('runner-place')).toHaveText('Running on ubuntu-vm');
     await expect(row(page).getByTestId('runner-place')).toHaveAttribute('data-state', 'running');
 
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     const dialog = page.getByRole('dialog', { name: 'Machine for Team pods' });
     await expect(dialog.getByTestId('runner-node-state')).toHaveText('Running on ubuntu-vm');
@@ -151,10 +155,12 @@ test('a chosen machine that stops being Ready is said so on the row, and the Pen
   });
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
+    await openManage(row(page));
     await expect(row(page).getByTestId('runner-place')).toHaveText('Waiting: node worker-2 is not Ready');
     await expect(row(page).getByTestId('runner-place')).toHaveAttribute('data-state', 'waiting');
     expect(await page.content()).not.toContain('10.1.2.3');
     // the machine already chosen stays in the select, though it is not Ready, so the dialog does not show a choice nobody made
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     await expect(page.getByTestId('runner-node-select')).toHaveValue('worker-2');
     await page.keyboard.press('Escape');
@@ -176,7 +182,9 @@ test('a machine changed by something else waits for the admin: nothing is moved,
   });
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
+    await openManage(row(page));
     await expect(row(page).getByTestId('runner-place')).toHaveText('Waiting: the machine for this pod changed, and nothing has been moved. Open Machine and confirm the move.');
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     const dialog = page.getByRole('dialog', { name: 'Machine for Team pods' });
     // the machine in the select is the one already saved, yet the button is there: it opens the question
@@ -207,6 +215,7 @@ test('a one-machine install shows its one machine and says there is nothing to c
   k8s.claims.length = 0;
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     const dialog = page.getByRole('dialog', { name: 'Machine for Team pods' });
     await expect(dialog.getByTestId('runner-node-select').locator('option')).toHaveCount(3); // the cluster's choice, the one machine, and the one saved earlier that is gone
@@ -222,6 +231,7 @@ test('with no cluster answering, the dialog says so in a sentence and offers not
   k8s.failNext(2);
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     const dialog = page.getByRole('dialog', { name: 'Machine for Team pods' });
     await expect(dialog.getByTestId('runner-node-note')).toContainText('The cluster did not answer');
@@ -247,6 +257,7 @@ test('at 390 px nothing scrolls sideways, on the row and in the Machine dialog',
   try {
     await expect(row(page)).toBeVisible();
     expect(await noSidewaysScroll(page)).toBe(true);
+    await openManage(row(page));
     await row(page).getByTestId('runner-node-open').click();
     await expect(page.getByRole('dialog', { name: 'Machine for Team pods' })).toBeVisible();
     expect(await noSidewaysScroll(page)).toBe(true);

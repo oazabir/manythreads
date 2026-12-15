@@ -12,9 +12,11 @@ test('an idle session sends the browser to sign-in and back to where it was', as
   await expect(page).toHaveURL(`${WEB_IDLE}/sign-in?return=%2Faccount%2Fprofile`);
   await page.getByLabel('Email').fill(personaEmail('nadia'));
   await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(`${WEB_IDLE}/account/profile`);
   await expect(page.getByRole('heading', { level: 1, name: 'Profile' })).toBeVisible();
+  // the app offers a passkey after a password sign-in: it is put off so it does not cover the page
+  await page.getByRole('dialog', { name: 'Save a passkey?' }).getByRole('button', { name: 'Not now' }).click();
 
   // idle past the limit, then use the app: the 401 sends us to sign-in with the page we were on
   await page.waitForTimeout((IDLE_SECONDS + 2) * 1000);
@@ -25,7 +27,7 @@ test('an idle session sends the browser to sign-in and back to where it was', as
   // signing in again returns to /teams
   await page.getByLabel('Email').fill(personaEmail('nadia'));
   await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(`${WEB_IDLE}/teams`);
 
   // a reload after another idle period does the same through the session probe
@@ -41,7 +43,7 @@ test('sign out everywhere ends every session of the person, in every browser, an
     await page.goto('/sign-in');
     await page.getByLabel('Email').fill(personaEmail('sameera'));
     await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expectInApp(page);
     return { context, page };
   };

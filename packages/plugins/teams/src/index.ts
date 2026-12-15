@@ -35,6 +35,7 @@ export default definePlugin({
         'team.tag.removed',
         'workspace.invitation.created',
         'workspace.invitation.accepted',
+        'workspace.invitation.revoked',
         'workspace.settings.updated',
         'workspace.member.role_changed',
         'workspace.member.status_changed',

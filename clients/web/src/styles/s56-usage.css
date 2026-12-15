@@ -1,0 +1,314 @@
+/* Settings review fixes (P56-01), area: usage. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined. Rules that override usage.css come after it (this file is imported later). */
+
+/* ---- the top of the page: period chips, when the numbers were taken, downloads ---- */
+.usage-bar-top {
+  display: grid;
+  gap: 8px;
+}
+
+.usage-range .btn {
+  min-height: 32px;
+  padding: 6px 16px;
+  font-size: var(--fs-small);
+}
+
+/* the picked chip is a filled, bold chip with a ring, not only a pale tint */
+.usage-range .btn[aria-pressed="true"] {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--human);
+}
+
+.usage-updated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.usage-period {
+  margin: 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.box-h .usage-csv {
+  margin-left: auto;
+}
+
+/* ---- summary cards: the label is the biggest text after the number, the notes are the smallest, one fact per line ---- */
+.usage-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* a card that ends a row grows to fill it, so there is never a lone small card */
+.usage-kpi {
+  flex: 1 1 170px;
+}
+
+.usage-kpi-l {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.usage-kpi-n {
+  margin-top: 2px;
+}
+
+.usage-kpi-note {
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.usage-help {
+  font-size: var(--fs-small);
+  color: var(--mute);
+}
+
+.usage-help summary {
+  cursor: pointer;
+  min-height: 28px;
+  color: var(--human);
+}
+
+.usage-help dl {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr;
+  gap: 6px 14px;
+  margin: 8px 0 0;
+}
+
+.usage-help dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.usage-help dd {
+  margin: 0;
+}
+
+/* ---- budget ---- */
+.usage-meter {
+  height: 14px;
+}
+
+.usage-budget-text {
+  margin: 8px 0 0;
+  font-size: var(--fs-body);
+}
+
+/* ---- charts ---- */
+.usage-y,
+.usage-axis {
+  font-size: var(--fs-caption);
+}
+
+.usage-bar-bad {
+  background-color: var(--alert);
+  background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--surface) 55%, transparent) 2px 4px);
+}
+
+/* a bar cut off at the chart's top: a break across it, near the top */
+.usage-bar[data-cut="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 4px;
+  height: 3px;
+  background: var(--surface);
+}
+
+.usage-read {
+  min-height: 3em;
+  margin: 8px 0 0;
+  color: var(--ink);
+  font-size: var(--fs-small);
+}
+
+.usage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.usage-key {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--human);
+  vertical-align: -1px;
+}
+
+.usage-key.bad {
+  background-color: var(--alert);
+  background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--surface) 55%, transparent) 2px 4px);
+}
+
+.usage-cutnote {
+  margin: 8px 0 0;
+}
+
+/* ---- tables: numbers on the right and lined up, a header that sorts, a name with its team under it ---- */
+.usage-table th.num,
+.usage-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-table td.num {
+  color: var(--ink);
+}
+
+.usage-table a {
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.usage-table a:hover {
+  text-decoration: underline;
+}
+
+.usage-sort {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.usage-sort::after {
+  content: "\2195";
+  margin-left: 4px;
+  color: var(--faint);
+}
+
+.usage-sort[data-on="asc"]::after {
+  content: "\25B2";
+  color: var(--ink);
+}
+
+.usage-sort[data-on="desc"]::after {
+  content: "\25BC";
+  color: var(--ink);
+}
+
+.usage-sub {
+  display: block;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.usage-link {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--human);
+  font: inherit;
+  font-size: var(--fs-caption);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.usage-link[aria-pressed="true"] {
+  color: var(--mute);
+  text-decoration: none;
+}
+
+.usage-idle {
+  margin: 8px 0 0;
+}
+
+.usage-only {
+  margin: 0 0 8px;
+}
+
+/* the phone has no column headers (rows are cards), so sorting is a select there */
+.usage-sortsel {
+  display: none;
+}
+
+.usage-page .kv .k {
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+@media (width <= 720px) {
+  /* Answer quality reads like the table rows on a phone: the label, then its value on the same line, wrapping in place */
+  .usage-page .kv {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .usage-help dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .usage-help dd {
+    margin-bottom: 8px;
+  }
+}
+
+@media (width <= 600px) {
+  .usage-range .btn {
+    min-height: 44px;
+    padding-inline: 18px;
+  }
+
+  .usage-kpi {
+    flex-basis: 150px;
+  }
+
+  .usage-sortsel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  /* a row is two lines: the name with its team under it, then "Runs 143  Failed 7 (4.9 %)  ..." wrapping in place, not one labelled line per number */
+  .usage-table.usage-compact tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    padding: 10px 0;
+  }
+
+  .usage-table.usage-compact td {
+    display: inline-flex;
+    gap: 4px;
+    padding: 0;
+    text-align: left;
+  }
+
+  .usage-table.usage-compact td.usage-name {
+    display: block;
+    flex: 1 0 100%;
+  }
+
+  .usage-table.usage-compact td.usage-name::before {
+    display: none;
+  }
+
+  .usage-table.usage-compact td.num {
+    font-size: var(--fs-small);
+  }
+}

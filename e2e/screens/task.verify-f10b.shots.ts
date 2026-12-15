@@ -69,7 +69,7 @@ test('1 login', async ({ browser }) => {
     await go(c.page, '/sign-in');
     await c.page.getByLabel('Email').fill(process.env['OMAR_EMAIL'] ?? '');
     await c.page.getByLabel('Password', { exact: true }).fill(process.env['OMAR_PASSWORD'] ?? '');
-    await c.page.getByRole('button', { name: 'Sign in' }).click();
+    await c.page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(c.page).not.toHaveURL(/\/sign-in/, { timeout: 20_000 });
   }
   log('signed in');

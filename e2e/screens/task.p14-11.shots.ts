@@ -31,7 +31,7 @@ async function signIn(browser: Browser, who: string, phone: boolean): Promise<Pa
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(`${who}@kahf.example`);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page, `${who} signs in with the screenshot password`).not.toHaveURL(/\/sign-in/);
   await page.goto(HOME);
   await expect(page.getByTestId('app-frame')).toBeVisible(T);

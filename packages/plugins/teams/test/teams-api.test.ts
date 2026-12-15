@@ -6,6 +6,7 @@ import {
   CreateInvitationResponse,
   GetTeamResponse,
   GetTeamRosterResponse,
+  ListPendingInvitationsResponse,
   ListTeamsResponse,
   ListTemplatesResponse,
   ListWorkspaceMembersResponse,
@@ -46,6 +47,8 @@ const ENGINEERING_BOT_FILES = [
   'bots/note-taker/evals/note-taker.yaml',
   'bots/plan-reviewer/BOT.md',
   'bots/plan-reviewer/evals/plan-reviewer.yaml',
+  'bots/researcher/BOT.md',
+  'bots/researcher/evals/researcher.yaml',
   'bots/scribe/BOT.md',
   'bots/scribe/evals/scribe.yaml',
   'bots/standup-relay/BOT.md',
@@ -454,6 +457,27 @@ describe('workspace and guest invitations', () => {
     expect(ListTeamsResponse.parse(ok(await w.call(guest, 'GET', '/api/teams'))).teams).toEqual([]);
     expect((await w.call(guest, 'GET', '/api/teams/engineering')).status).toBe(403);
     expect((await w.call(guest, 'GET', '/api/workspace/members')).status).toBe(404);
+  });
+
+  it('admins list, resend and revoke open invitations; the old link dies and nobody else may', async () => {
+    const made = CreateInvitationResponse.parse(ok(await w.call(omar, 'POST', '/api/invitations', { email: 'pending@partner.example', role: 'member' }), 201));
+    expect((await w.call(nadia, 'GET', '/api/workspace/invitations')).status).toBe(404);
+    const listed = ListPendingInvitationsResponse.parse(ok(await w.call(omar, 'GET', '/api/workspace/invitations')));
+    expect(listed.invitations.find((i) => i.id === made.invitation.id)).toMatchObject({ email: 'pending@partner.example', role: 'member', teamSlug: null, invitedByName: omar.name });
+
+    expect((await w.call(nadia, 'POST', `/api/workspace/invitations/${made.invitation.id}/resend`)).status).toBe(404);
+    const again = CreateInvitationResponse.parse(ok(await w.call(omar, 'POST', `/api/workspace/invitations/${made.invitation.id}/resend`), 201));
+    expect(again.invitation).toMatchObject({ email: 'pending@partner.example', role: 'member' });
+    expect(again.invitation.id).not.toBe(made.invitation.id);
+    expect((await w.call(null, 'GET', `/api/invitations/${made.token}`)).status).toBe(404);
+    expect((await w.call(null, 'GET', `/api/invitations/${again.token}`)).status).toBe(200);
+
+    expect((await w.call(nadia, 'DELETE', `/api/workspace/invitations/${again.invitation.id}`)).status).toBe(404);
+    expect(ok(await w.call(omar, 'DELETE', `/api/workspace/invitations/${again.invitation.id}`))).toEqual({ revoked: true });
+    expect((await w.call(omar, 'DELETE', `/api/workspace/invitations/${again.invitation.id}`)).status).toBe(404);
+    expect((await w.call(null, 'GET', `/api/invitations/${again.token}`)).status).toBe(404);
+    const after = ListPendingInvitationsResponse.parse(ok(await w.call(omar, 'GET', '/api/workspace/invitations')));
+    expect(after.invitations.some((i) => i.email === 'pending@partner.example')).toBe(false);
   });
 
   it('a team lead cannot use a team invitation to promote a guest, and a stale lead invitation is dead', async () => {

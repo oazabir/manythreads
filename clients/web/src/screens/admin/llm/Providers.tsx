@@ -1,9 +1,15 @@
 import { useState, type FormEvent } from 'react';
-import { LlmProviderKind, type LlmProvider } from '@manythreads/shared';
+import { LlmProviderKind, type LlmAlias, type LlmProvider } from '@manythreads/shared';
 import { isApiError } from '../../../api/client';
 import { createLlmProvider, deleteLlmProvider, updateLlmProvider } from '../../../api/endpoints';
-import { Alert, Field, Notice, Time, Toggle } from '../../../components/ui';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { StatusBadge } from '../../../components/StatusBadge';
+import { formatStamp } from '../../../components/when';
+import { Alert, Field, Notice, Toggle } from '../../../components/ui';
+import { ProviderEditDialog } from './ProviderEditDialog';
+import { aliasesOnProvider, removeWords, turnOffWords } from './providerEdit';
 import { DEFAULT_PRESET_ID, PRESET_GROUPS, presetById, presetsIn } from './providerPresets';
+import { SavedNote, useSaved } from './useSaved';
 
 /*
  * Workspace → LLM → Model providers (SPEC §10.1, PLAN P5-06/P5-08). Where the calls go and how they authenticate.
@@ -18,6 +24,9 @@ import { DEFAULT_PRESET_ID, PRESET_GROUPS, presetById, presetsIn } from './provi
  *
  * "Add a provider" starts from a list of known providers (`providerPresets.ts`): choosing one fills in the name, kind, base URL, API version and the local flag, and links to
  * the page where that provider hands out a key. Every field stays editable; "Custom" leaves them empty and shows the kind.
+ *
+ * A provider row has an Edit button (name, base URL, API version, a new key, Local), and switching one off or removing one asks first and names the aliases that depend on it.
+ * A switch in the table saves the moment it is pressed and says "Saved" beside the row. "Local" is the one word for "runs inside this deployment".
  *
  * A disabled provider stays configured but is skipped when the gateway rebuilds the model list, so turning one off is
  * how an admin takes a provider out of service without losing its endpoint.
@@ -35,7 +44,7 @@ const kindLabel: Record<string, string> = {
   openai_compatible: 'OpenAI-compatible',
 };
 
-export function ProvidersSection({ providers, reload }: { providers: LlmProvider[]; reload: () => void }) {
+export function ProvidersSection({ providers, aliases, reload }: { providers: LlmProvider[]; aliases: LlmAlias[]; reload: () => void }) {
   const first = presetById(DEFAULT_PRESET_ID);
   const [presetId, setPresetId] = useState(first.id);
   const [name, setName] = useState(first.name);
@@ -47,6 +56,11 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [editing, setEditing] = useState<LlmProvider | null>(null);
+  const [confirm, setConfirm] = useState<{ kind: 'off' | 'remove'; provider: LlmProvider } | null>(null);
+  // the form is folded away while there is a provider to look at: it is not an edit form for the rows above it
+  const [adding, setAdding] = useState(providers.length === 0);
+  const { saved, flash } = useSaved();
 
   const preset = presetById(presetId);
 
@@ -87,6 +101,7 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
       setApiVersion(preset.apiVersion);
       setIsLocal(preset.local);
       setNote('Provider added. The gateway is being brought in line.');
+      setAdding(false);
       reload();
     } catch (err) {
       fail(err);
@@ -100,7 +115,7 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
     setNote(null);
     try {
       await updateLlmProvider(provider.id, { enabled });
-      setNote(`${provider.name} is ${enabled ? 'on' : 'off'}.`);
+      flash(provider.id);
       reload();
     } catch (err) {
       fail(err);
@@ -112,7 +127,7 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
     setNote(null);
     try {
       await updateLlmProvider(provider.id, { local });
-      setNote(`${provider.name} ${local ? 'runs inside this deployment' : 'is treated as outside this deployment'}.`);
+      flash(provider.id);
       reload();
     } catch (err) {
       fail(err);
@@ -138,7 +153,7 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
         {error ? <Alert>{error}</Alert> : null}
         {note ? <Notice>{note}</Notice> : null}
         {providers.length === 0 ? (
-          <p className="faint" data-testid="llm-no-providers">No provider yet. Add one before binding an alias.</p>
+          <p className="faint llm-help" data-testid="llm-no-providers">No provider yet. Add one before binding an alias.</p>
         ) : (
           <div className="table-wrap">
             <table className="table" data-testid="llm-providers">
@@ -148,8 +163,9 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
                   <th scope="col">Kind</th>
                   <th scope="col">Endpoint</th>
                   <th scope="col">Key</th>
-                  <th scope="col" title="Runs inside this deployment — never egress">Local</th>
+                  <th scope="col" title="Local: runs inside this deployment, nothing leaves it">Local</th>
                   <th scope="col">On</th>
+                  <th scope="col">Updated</th>
                   <th scope="col"><span className="faint">Actions</span></th>
                 </tr>
               </thead>
@@ -158,22 +174,32 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
                   <tr key={p.id} data-provider={p.name}>
                     <td data-label="Name">{p.name}</td>
                     <td data-label="Kind" className="d-cell">{kindLabel[p.kind] ?? p.kind}</td>
-                    <td data-label="Endpoint" className="d-cell">
+                    <td data-label="Endpoint" className="d-cell wrap-any">
                       {p.apiBase ? <span className="mono">{p.apiBase}</span> : <span className="faint">provider default</span>}
                       {p.apiVersion ? <span className="faint"> · {p.apiVersion}</span> : null}
                     </td>
                     <td data-label="Key">
-                      {p.hasSecret ? <span className="kind h">stored</span> : <span className="kind ru">none</span>}
+                      {p.hasSecret ? (
+                        <StatusBadge tone="ok">Key stored</StatusBadge>
+                      ) : p.local || p.apiBase ? (
+                        <StatusBadge tone="info" title="An endpoint you host yourself often needs no key">No key needed</StatusBadge>
+                      ) : (
+                        <StatusBadge tone="warn" title="This provider has no key yet. Open Edit to add one.">No key</StatusBadge>
+                      )}
                     </td>
                     <td data-label="Local">
                       <Toggle label={`${p.name} runs inside this deployment`} checked={p.local} onChange={(v) => void setLocal(p, v)} />
                     </td>
                     <td data-label="On">
-                      <Toggle label={`${p.name} enabled`} checked={p.enabled} onChange={(v) => void toggle(p, v)} />
+                      <Toggle label={`${p.name} enabled`} checked={p.enabled} onChange={(v) => (v ? void toggle(p, true) : setConfirm({ kind: 'off', provider: p }))} />
                     </td>
+                    <td data-label="Updated" className="d-cell">{formatStamp(p.updatedAt)}</td>
                     <td data-label="Actions" className="d-cell">
-                      <button type="button" className="btn" onClick={() => void remove(p)}>Remove</button>
-                      <span className="faint"> · updated <Time iso={p.updatedAt} /></span>
+                      <div className="bm-actions">
+                        <button type="button" className="btn sm" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`} data-testid="llm-provider-edit-open">Edit</button>
+                        <button type="button" className="btn sm danger-quiet" onClick={() => setConfirm({ kind: 'remove', provider: p })} aria-label={`Remove ${p.name}`}>Remove</button>
+                        <SavedNote on={saved === p.id} />
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -182,11 +208,19 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
           </div>
         )}
 
-        <p className="faint" data-testid="llm-local-warning">
-          Changing a provider's base URL clears "Runs inside this deployment" unless you tick it again in the same change.
+        <p className="faint llm-help" data-testid="llm-local-warning">
+          Local means the model runs inside this deployment and nothing leaves it. Changing a provider's base URL clears Local unless you tick it again in the same change.
+          A switch in the table saves as soon as you press it.
         </p>
 
-        <form className="stack-form" onSubmit={add} noValidate data-testid="llm-add-provider">
+        <div>
+          <button type="button" className="btn" aria-expanded={adding} aria-controls="llm-add-provider-form" onClick={() => setAdding(!adding)} data-testid="llm-add-provider-open">
+            {adding ? 'Hide the form' : 'Add a provider'}
+          </button>
+        </div>
+
+        {adding ? (
+        <form id="llm-add-provider-form" className="stack-form" onSubmit={add} noValidate data-testid="llm-add-provider">
           <h3 className="sh">Add a provider</h3>
           <div className="form-grid">
             <div className="fld">
@@ -240,7 +274,7 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
               <Field label="API version" value={apiVersion} onChange={(e) => setApiVersion(e.target.value)} hint="Azure needs one; most kinds do not." />
             ) : null}
           </div>
-          {preset.note ? <p className="faint" data-testid="llm-provider-note">{preset.note}</p> : null}
+          {preset.note ? <p className="faint llm-help" data-testid="llm-provider-note">{preset.note}</p> : null}
           <label className="check" htmlFor="llm-provider-local">
             <input
               id="llm-provider-local"
@@ -249,12 +283,46 @@ export function ProvidersSection({ providers, reload }: { providers: LlmProvider
               checked={isLocal}
               onChange={(e) => setIsLocal(e.target.checked)}
             />{' '}
-            Runs inside this deployment — never egress
+            Local: runs inside this deployment, nothing leaves it
           </label>
-          <p className="faint">Only for endpoints you host inside this deployment.</p>
-          <p className="faint">Tick it for a model you host yourself (an in-cluster Service, a machine on your network). The gate's classifier and the air-gapped preset use only such a model.</p>
-          <button type="submit" className="btn primary" disabled={busy || name.trim() === ''}>Add provider</button>
+          <p className="fld-hint">Tick it only for a model you host yourself (a service in this cluster, a machine on your network). Only such a model may run the safety check, and the Air-gapped guard allows only such models.</p>
+          <div className="form-actions">
+            <button type="submit" className="btn primary" disabled={busy || name.trim() === ''}>Add provider</button>
+            {providers.length > 0 ? <button type="button" className="btn" onClick={() => setAdding(false)} disabled={busy}>Cancel</button> : null}
+          </div>
         </form>
+        ) : null}
+
+        {editing ? (
+          <ProviderEditDialog
+            provider={editing}
+            onClose={() => setEditing(null)}
+            onSaved={(text) => {
+              setEditing(null);
+              setError(null);
+              setNote(text);
+              reload();
+            }}
+          />
+        ) : null}
+        {confirm ? (
+          <ConfirmDialog
+            title={confirm.kind === 'off' ? `Switch off ${confirm.provider.name}?` : `Remove ${confirm.provider.name}?`}
+            confirmLabel={confirm.kind === 'off' ? 'Switch off' : 'Remove provider'}
+            danger
+            testId="llm-provider-confirm"
+            onCancel={() => setConfirm(null)}
+            onConfirm={async () => {
+              if (confirm.kind === 'off') await toggle(confirm.provider, false);
+              else await remove(confirm.provider);
+              setConfirm(null);
+            }}
+          >
+            <p data-testid="llm-provider-confirm-text">
+              {confirm.kind === 'off' ? turnOffWords(confirm.provider, aliasesOnProvider(confirm.provider, aliases)) : removeWords(confirm.provider, aliasesOnProvider(confirm.provider, aliases))}
+            </p>
+          </ConfirmDialog>
+        ) : null}
       </div>
     </section>
   );

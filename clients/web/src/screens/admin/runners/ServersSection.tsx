@@ -35,7 +35,7 @@ import {
 
 /*
  * Servers (PLAN P26-13, docs/plans/agents-anywhere.md §5.1). A server is a machine of your own where the installer put the agent bridge: you press "Add a server", paste one
- * command there, and the machine shows up with the agents it has, each with a Sign-in button. Each agent becomes a runner (listed above) that you share with teams like any
+ * command there, and the machine shows up with the agents it has, each with a Sign-in button. Each agent becomes a runner (listed below) that you share with teams like any
  * other. The page shows the command once (the code in it works once, for 15 minutes); the careful way and the variant that asks for the code on the keyboard are under it.
  * Rotate key and Remove server are here too. No key is ever shown: the page says only whether one exists.
  */
@@ -97,10 +97,10 @@ export function ServersSection({ onRunnersChanged }: { onRunnersChanged?: () => 
       <div className="block-body">
         <p className="lede">
           A server is a machine of your own where Claude Code, Codex, Hermes or OpenCode run for your teams. You paste one command on it; it connects out to this site, so it needs no open port.
-          Each agent it has becomes a runner above.
+          Each agent it has becomes a runner in the list below.
         </p>
         <p>
-          <button type="button" className="btn primary" onClick={() => setDialog({ kind: 'add' })} data-testid="server-add">Add a server</button>
+          <button type="button" className="btn" onClick={() => setDialog({ kind: 'add' })} data-testid="server-add">Add a server</button>
         </p>
         {error ? <Alert>{error}</Alert> : null}
         <div className="rn-status" role="status" aria-live="polite" data-testid="server-status">{note ? <p className="notice ok">{note}</p> : null}</div>

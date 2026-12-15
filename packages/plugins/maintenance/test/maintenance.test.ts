@@ -215,14 +215,24 @@ describe('a run', () => {
     await w.call(omar, 'PUT', URL, { tasks: [{ id: 'jobs', enabled: true }] });
   });
 
-  it('keeps what a longer time asks for: 365 days leaves a month-old job alone', async () => {
+  it('uses the one number of days of the Job history page: 365 days leaves a month-old job alone, 30 removes it', async () => {
     await w.system((tx) => tx.query(`INSERT INTO app.jobs (queue, state, payload, finished_at) VALUES ('${TAG}.month-old', 'done', '{"seeded":true}'::jsonb, now() - interval '45 days')`));
-    await w.call(omar, 'PUT', URL, { tasks: [{ id: 'jobs', days: 365 }] });
+    const HISTORY = '/api/workspace/job-history';
+    expect((await w.call(omar, 'PUT', HISTORY, { keepDays: 365 })).status).toBe(200);
+    // the Maintenance page reports that same number, read-only
+    expect((await settings()).tasks.find((t) => t.id === 'jobs')!.days).toBe(365);
     await runNow(false);
     expect(await left.jobs('month-old')).toBe(1);
-    await w.call(omar, 'PUT', URL, { tasks: [{ id: 'jobs', days: 30 }] });
+    expect((await w.call(omar, 'PUT', HISTORY, { keepDays: 30 })).status).toBe(200);
     await runNow(false);
     expect(await left.jobs('month-old')).toBe(0);
+    expect((await w.call(omar, 'PUT', HISTORY, { keepDays: 7 })).status).toBe(200);
+  });
+
+  it('refuses a number of days for the jobs task: it has none of its own', async () => {
+    const res = await w.call(omar, 'PUT', URL, { tasks: [{ id: 'jobs', days: 30 }] });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('Job history');
   });
 });
 

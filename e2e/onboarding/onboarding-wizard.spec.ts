@@ -145,8 +145,10 @@ test('a fresh install walks to Brain\'s answer; a working runner is required; th
     await expect(step(page, 'runners')).toHaveAttribute('data-done', 'false');
     await expect(step(page, 'runners').getByTestId('ob-runner-offer')).toBeVisible();
     await expect(step(page, 'runners').getByTestId('ob-runner-deploy')).toBeEnabled();
-    // the required step cannot be walked past
-    await expect(step(page, 'runners').getByTestId('ob-continue-runners')).toBeDisabled();
+    // the required step can be left for later (the checklist stays open) and the button says so
+    await expect(step(page, 'runners').getByTestId('ob-continue-runners')).toBeEnabled();
+    await expect(step(page, 'runners').getByTestId('ob-continue-runners')).toHaveText('Do this later and go on');
+    await expect(step(page, 'runners')).toContainText('The checklist stays open until this step is done');
     await shot(page, '04-runner-offer', isMobile);
     // a runner that is ready is still not enough (a Hermes gateway the stand-in answers for): it has to answer a real question
     const made = await omarApi.ctx.post('/api/admin/bot-runners', { data: { name: 'house', label: 'House Hermes', kind: 'hermes_gateway', baseUrl: gateway.url, apiKey: GATEWAY_KEY, teams: { all: true } }, headers });

@@ -1,0 +1,409 @@
+/* Settings review fixes (P56-01), area: apps. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined.
+   Three screens: Connected apps (`ac-`), Chat apps (`br-`, admin page only) and Import (`imp-`). Their own files (admin-connections.css, bridges.css, import.css) load in
+   an order that depends on the screen, so every override here is scoped under `.settings-main`, which wins whatever the order. */
+
+/* ---------- Connected apps ---------- */
+
+/* a zero is quiet, a problem is red: the eye goes to what is not zero */
+.settings-main .ac-zero {
+  color: var(--faint);
+}
+
+.settings-main .ac-bad-n {
+  color: var(--alert-ink);
+  font-weight: 700;
+}
+
+.settings-main a.ac-bad-n {
+  text-decoration: underline;
+}
+
+.settings-main .ac-alert-line {
+  margin: 0 0 4px;
+}
+
+.settings-main .ac-alert-line:last-child {
+  margin-bottom: 0;
+}
+
+.settings-main .ac-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-small);
+}
+
+.settings-main .ac-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-end;
+  margin-bottom: 14px;
+}
+
+.settings-main .ac-filters .ac-search {
+  flex: 1 1 240px;
+  margin-bottom: 0;
+}
+
+.settings-main .ac-state-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-main .ac-state-pick label {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.settings-main .ac-state-pick select {
+  min-width: 200px;
+}
+
+/* ---------- Chat apps (admin page) ---------- */
+
+.settings-main .br-list {
+  gap: 20px;
+}
+
+/* the shared .block brings its own 20 px bottom margin: with the list gap that made 40 px between cards */
+.settings-main .br-list > .br-card {
+  margin-bottom: 0;
+}
+
+/* the card is a summary row: name, status, one button. The form opens under it and uses the whole card width. */
+.settings-main .br-head {
+  gap: 8px 12px;
+  padding: 8px 16px 8px 0;
+}
+
+.settings-main .br-head > .bh {
+  flex: 1 1 auto;
+}
+
+.settings-main .br-head .br-open {
+  flex: 0 0 auto;
+  min-width: 96px;
+}
+
+.settings-main .br-body .br-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 24px;
+  max-width: none;
+}
+
+.settings-main .br-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px 24px;
+}
+
+.settings-main .br-list .br-note {
+  max-width: 70ch;
+}
+
+/* one plain list of what to have in hand and the steps ahead, so Set up is never a leap in the dark */
+.settings-main .br-plan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--shell);
+  font-size: var(--fs-small);
+}
+
+.settings-main .br-plan .br-label {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.settings-main .br-need,
+.settings-main .br-steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.settings-main .br-need li,
+.settings-main .br-steps li {
+  margin-bottom: 2px;
+}
+
+.settings-main .br-steps li.now {
+  font-weight: 600;
+}
+
+/* the id and secret inputs are code, their labels and help are words */
+.settings-main .br-id input {
+  font-family: var(--mono);
+}
+
+/* a normal primary button, left aligned, with the reason it is off written beside it */
+.settings-main .br-form .br-submit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+/* full-width items of the form grid: after the plainer rules above, so they win without a specificity clash */
+.settings-main .br-body .br-form > .br-plan,
+.settings-main .br-body .br-form > .br-note,
+.settings-main .br-body .br-form > .br-submit,
+.settings-main .br-body .br-form > .br-fields {
+  grid-column: 1 / -1;
+}
+
+.settings-main .br-form .br-submit .btn {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: auto;
+}
+
+.settings-main .br-why {
+  min-width: 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.settings-main .br-saved {
+  font-size: var(--fs-caption);
+}
+
+/* ---------- Import ---------- */
+
+.settings-main .imp-page > .lede {
+  max-width: 70ch;
+}
+
+.settings-main .imp-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-main .imp-step {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1.45;
+}
+
+.settings-main .imp-step.now {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.settings-main .imp-step-n {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--shell);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+.settings-main .imp-step.now .imp-step-n {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.settings-main .imp-step-t {
+  display: grid;
+  gap: 2px;
+}
+
+.settings-main .imp-step-t b {
+  color: var(--ink);
+}
+
+/* contents line up with the card title: the card already has its own padding */
+.settings-main .imp-form {
+  max-width: 560px;
+  padding: 0;
+}
+
+.settings-main .imp-form select {
+  width: 100%;
+  max-width: none;
+}
+
+.settings-main .imp-form .fld-hint,
+.settings-main .imp-past .fld-hint {
+  max-width: 64ch;
+}
+
+.settings-main .imp-actions {
+  padding: 0;
+}
+
+/* the drop zone: the whole box is the file picker; the real input is hidden but still takes the keyboard */
+.settings-main .imp-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  padding: 16px;
+  border: 2px dashed var(--control-border);
+  border-radius: var(--radius-md);
+  background: var(--shell);
+  color: var(--mute);
+  text-align: center;
+  cursor: pointer;
+}
+
+.settings-main .imp-drop:hover,
+.settings-main .imp-drop.over {
+  border-color: var(--ink);
+  background: var(--surface);
+}
+
+.settings-main .imp-drop.has {
+  border-style: solid;
+}
+
+.settings-main .imp-drop:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.settings-main .imp-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+}
+
+.settings-main .imp-drop-t {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-small);
+}
+
+.settings-main .imp-drop-t b {
+  color: var(--ink);
+}
+
+.settings-main .imp-problem {
+  color: var(--alert-ink);
+  font-size: var(--fs-small);
+}
+
+/* Past imports: one card, each run a section inside it */
+.settings-main .imp-past {
+  margin-top: 16px;
+}
+
+.settings-main .imp-run {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.settings-main .imp-run:first-of-type {
+  border-top: 0;
+}
+
+.settings-main .imp-run-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 4px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.settings-main .imp-run .imp-status {
+  margin-left: 0;
+}
+
+.settings-main .imp-meta,
+.settings-main .imp-working,
+.settings-main .imp-report {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.settings-main .imp-run .imp-actions {
+  padding-top: 10px;
+}
+
+@media (width <= 640px) {
+  /* the label column of a table card was 76 px and wrapped "People connected": give it room, and put numbers on the left of their own line */
+  .settings-main .ac-wrap .table td {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+
+  .settings-main .ac-wrap .table td.num {
+    text-align: left;
+  }
+
+  .settings-main .ac-state-pick select {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .settings-main .br-form .br-submit .btn {
+    width: 100%;
+  }
+
+  .settings-main .imp-form select {
+    min-height: 44px;
+  }
+
+  .settings-main .imp-drop {
+    min-height: 120px;
+  }
+}
+
+/* ---------- Connected apps: chips and the row action that removes everyone ---------- */
+
+.settings-main .ac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-main .ac-chip {
+  padding: 2px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--shell);
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.settings-main .ac-notyet {
+  margin-top: 4px;
+}
+
+.settings-main .ac-link.ac-danger {
+  color: var(--alert-ink);
+  text-align: left;
+}

@@ -1,5 +1,6 @@
 import { conflict, forbidden, json, route, type PluginContext, type PluginTx } from '@manythreads/sdk';
 import {
+  JOB_HISTORY_DAYS,
   MAINTENANCE_TASKS,
   MaintenanceSettingsResponse,
   RunMaintenanceRequest,
@@ -29,7 +30,8 @@ const loadRow = async (tx: PluginTx, workspaceId: string): Promise<SettingsRow |
   (await tx.query<SettingsRow>(`SELECT ${SETTINGS_COLUMNS} FROM app.maintenance_settings WHERE workspace_id = $1::uuid`, [workspaceId])).rows[0];
 
 async function loadSettings(ctx: PluginContext, tx: PluginTx, workspaceId: string): Promise<MaintenanceSettings> {
-  return toSettings(await loadRow(tx, workspaceId), ctx.runtime.now(), maintenanceOn());
+  const jobs = (await tx.query<{ keep_days: number }>('SELECT keep_days FROM app.job_history_settings WHERE workspace_id = $1::uuid', [workspaceId])).rows[0];
+  return toSettings(await loadRow(tx, workspaceId), ctx.runtime.now(), maintenanceOn(), jobs?.keep_days ?? JOB_HISTORY_DAYS.default);
 }
 
 export function registerRoutes(ctx: PluginContext): void {
@@ -61,7 +63,6 @@ export function registerRoutes(ctx: PluginContext): void {
         if (change.enabled === false) next.disabled.add(change.id);
         if (change.days !== undefined) {
           if (change.id === 'outbox') next.outboxDays = change.days;
-          if (change.id === 'jobs') next.jobsDays = change.days;
         }
       }
 
@@ -74,7 +75,6 @@ export function registerRoutes(ctx: PluginContext): void {
         if (next.disabled.has(task) !== before.disabled.has(task)) changes.push({ setting: TASK_NAMES[task]!, from: onOff(!before.disabled.has(task)), to: onOff(!next.disabled.has(task)) });
       }
       if (next.outboxDays !== before.outboxDays) changes.push({ setting: 'Delivered events days', from: String(before.outboxDays), to: String(next.outboxDays) });
-      if (next.jobsDays !== before.jobsDays) changes.push({ setting: 'Finished jobs days', from: String(before.jobsDays), to: String(next.jobsDays) });
 
       // Saying what is already so writes nothing and leaves no audit line.
       if (changes.length > 0) {

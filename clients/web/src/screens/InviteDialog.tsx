@@ -14,7 +14,7 @@ const ROLE_HINT: Record<Role, string> = {
  * Invite someone to the workspace by email (admins only). The one-time link is shown after sending, because mail may not be set up; it works once.
  * A guest needs channels chosen first, so guests are invited from a channel, not here.
  */
-export function InviteDialog({ onClose }: { onClose: () => void }) {
+export function InviteDialog({ onClose, onSent }: { onClose: () => void; onSent?: () => void }) {
   const roleId = useId();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('member');
@@ -29,6 +29,7 @@ export function InviteDialog({ onClose }: { onClose: () => void }) {
     try {
       const res = await createWorkspaceInvitation({ email: email.trim(), role });
       setSent({ email: res.invitation.email, link: `${window.location.origin}/invite/${res.token}` });
+      onSent?.();
     } catch (err) {
       setError(isApiError(err) ? err.message : 'Could not send the invitation. Try again.');
     } finally {

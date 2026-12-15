@@ -76,7 +76,7 @@ test('Later and reminders, end to end', async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill('omar@kahf.example');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
 
   await page.goto('/t/engineering');

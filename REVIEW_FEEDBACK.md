@@ -1251,3 +1251,14 @@ Compared with them, this page lacks hover values on the bars, a sortable table, 
 
 ---
 
+
+---
+
+## What was fixed (P56-01, 2026-12-15)
+Every High and Medium item above was fixed in two rounds and is live. Round 1: eight workers, one per group of screens (People, LLM and runners, Apps and import, Operations, Data protection and HTTPS, Audit/Health/Setup, Usage, Team), on shared parts: one confirmation dialog, one status badge, one danger zone, one date format, one disabled-button and select style. Round 2: five independent reviewers looked at pictures of the deployed pages at 1440 px and 390 px against the fix lists above; their findings were fixed (the Audit list on a phone, the LLM alias table at 1440 px, the Team Channels page with 78 archived channels, the Operations unit fields, Setup order and names, and more).
+
+**Checked:** typecheck, eslint, CSS, copy and contrast lint; 3,505 web tests; the server tests of every package that changed; the Playwright specs of these screens; all 26 screens load at 1440 px without errors and none scrolls sideways at 390 px; the dialogs (add provider with redirect URL and Copy, two-factor confirm, remove and edit provider, Run now, new updater key, closing the pod network, the audit chips, Invite) were opened on the live site with writes blocked.
+
+**Not built (a bigger feature or an owner decision):** workspace logo upload; a runner busy/idle heartbeat; a team Test connection, Update team to template and a bot-removal route; job counts; backup download and one-click restore (only the restore commands are shown); Connected apps Turn off or Ask to sign in again (Disconnect everyone is a loop over the existing per-person route); audit IP and client (the audit rules forbid storing them); a failed-jobs list; merging Brain and Memory sharing; per-app chat logos.
+
+**Owner decisions it raises:** failed jobs now go after the one job-retention number (default 7 days, not the old 30); a team's allowed-hosts limit does not cover a bot's own tool calls; the Usage sign-in number counts every sign-in through the form, scripts and tests included.

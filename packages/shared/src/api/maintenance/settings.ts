@@ -11,7 +11,7 @@ import type { ApiRoute } from '../client/route.ts';
 
 // Settings → Maintenance (PLAN P43-01). Workspace owners and admins only.
 
-/** What to change about one task: on or off, and for the two tasks that keep recent rows, the days. */
+/** What to change about one task: on or off, and for the delivered-events task, the days. (The jobs task has no days of its own: see Job history.) */
 export const MaintenanceTaskChange = z
   .strictObject({
     id: MaintenanceTaskId,
@@ -20,6 +20,11 @@ export const MaintenanceTaskChange = z
   })
   .superRefine((task, ctx) => {
     if (task.days === undefined) return;
+    // One number of days for jobs, on one page (P56-01): the weekly task uses the one Settings → Job history keeps.
+    if (task.id === 'jobs') {
+      ctx.addIssue({ code: 'custom', path: ['days'], message: 'The days for finished and failed jobs are set on the Job history page.' });
+      return;
+    }
     const bounds = MaintenanceDaysTask.safeParse(task.id).success ? MAINTENANCE_DAYS[task.id as MaintenanceDaysTask] : null;
     if (!bounds) ctx.addIssue({ code: 'custom', path: ['days'], message: `The ${task.id} task has no number of days.` });
     else if (task.days < bounds.min || task.days > bounds.max) ctx.addIssue({ code: 'custom', path: ['days'], message: `Days must be from ${bounds.min} to ${bounds.max}.` });

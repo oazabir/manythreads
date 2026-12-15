@@ -7,8 +7,36 @@ export const SOURCE_NAMES: Record<ImportSource, string> = { slack: 'Slack', matt
 /** What to tell the admin about the file they can pick, per source. */
 export const SOURCE_HELP: Record<ImportSource, string> = {
   slack: 'The zip file Slack gives you from Settings, Import/Export Data, Export. Do not unpack it.',
-  mattermost: 'The file made by "mmctl export create" and downloaded, either the zip or the JSON-lines file inside it.',
+  mattermost: 'The file made by "mmctl export create" and downloaded, either the zip or the JSON-lines file inside it. Do not unpack the zip.',
 };
+
+/** The file types the drop zone says it takes, per source (the picker's `accept` list in words). */
+export const SOURCE_TYPES: Record<ImportSource, string> = { slack: 'a .zip file', mattermost: 'a .zip, .jsonl or .json file' };
+
+/** The three steps of an import, shown above the form. `undo` says plainly what cannot be taken back. */
+export const IMPORT_STEPS: ReadonlyArray<{ id: 'upload' | 'review' | 'start'; title: string; text: string }> = [
+  { id: 'upload', title: 'Upload', text: 'Pick where the export is from, the team it goes into, and the file. Nothing is written yet.' },
+  { id: 'review', title: 'Review the dry run', text: 'A read-only pass. It shows how many channels and messages there are, which people match an account by email and which get an "(imported)" placeholder until they sign in, and what would be left out.' },
+  { id: 'start', title: 'Start', text: 'Writes the channels and messages. It cannot be undone: what was written stays, even if you cancel part way. Running the same file again skips what is already there.' },
+];
+
+/** Which of the three steps is next, from the newest run that is not over: an upload waits for its dry run, a read dry run waits for Start, otherwise a new upload. */
+export function stepNow(runs: ReadonlyArray<Pick<ImportRun, 'status'>>): 'upload' | 'review' | 'start' {
+  if (runs.some((r) => r.status === 'analysed')) return 'start';
+  if (runs.some((r) => r.status === 'uploaded' || r.status === 'analysing')) return 'review';
+  return 'upload';
+}
+
+/** Why Upload cannot go on yet, as one sentence that names what is missing; null when the file and team are fine. The button stays enabled and shows this. */
+export function uploadProblem(source: ImportSource, file: Pick<File, 'name' | 'size'> | null, team: string): string | null {
+  if (!team) return 'Choose the team the channels go into.';
+  if (!file) return `Choose the export file first: ${SOURCE_TYPES[source]}.`;
+  const ext = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? '';
+  const allowed = SOURCE_ACCEPT[source].split(',');
+  if (!allowed.includes(ext)) return `That file does not look right. A ${SOURCE_NAMES[source]} export is ${SOURCE_TYPES[source]}.`;
+  if (file.size === 0) return 'That file is empty.';
+  return null;
+}
 
 /** The accept attribute of the file picker; the server reads the first bytes whatever the name says. */
 export const SOURCE_ACCEPT: Record<ImportSource, string> = { slack: '.zip', mattermost: '.zip,.jsonl,.json' };
@@ -22,6 +50,18 @@ export const STATUS_WORDS: Record<ImportStatus, string> = {
   done: 'Finished',
   failed: 'Stopped',
   cancelled: 'Cancelled',
+};
+
+/** The colour of a run's status mark: green when it finished, red when it stopped on an error, amber when it waits for the admin, grey when cancelled. */
+export const STATUS_TONE: Record<ImportStatus, 'ok' | 'warn' | 'bad' | 'off' | 'info'> = {
+  uploaded: 'warn',
+  analysing: 'info',
+  analysed: 'warn',
+  queued: 'info',
+  running: 'info',
+  done: 'ok',
+  failed: 'bad',
+  cancelled: 'off',
 };
 
 /** A run that a background job is working on: the screen keeps asking until it is over. */

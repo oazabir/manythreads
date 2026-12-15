@@ -113,6 +113,11 @@ export const LlmLimit = z.object({
   limitUsd: z.number().nonnegative().nullable(),
   /** Calls per minute at this scope; null when the row only carries a spend cap. */
   requestsPerMinute: z.number().int().positive().nullable(),
+  /**
+   * What the scope has spent so far in its current window (this month or today), so a budget can be drawn as "$0.15 of $25.00". Only the list
+   * route fills it; it is absent on a limit just saved, and null for a session limit (a session has no calendar window) or a row with no budget.
+   */
+  spentUsd: z.number().nonnegative().nullable().optional(),
   updatedAt: IsoDateTime,
 });
 export type LlmLimit = z.infer<typeof LlmLimit>;

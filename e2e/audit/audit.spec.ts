@@ -54,6 +54,12 @@ test.afterAll(async () => {
 
 const actions = (page: import('@playwright/test').Page) => page.locator('[data-testid="audit-table"] tbody tr').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-action')));
 
+/** On a phone the filters sit behind a "Filters" button, shut at first; open them. On a wide screen the button is hidden and the filters are always there. */
+async function openFilters(page: import('@playwright/test').Page): Promise<void> {
+  const toggle = page.getByTestId('audit-filters-toggle');
+  if ((await toggle.isVisible()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+}
+
 test('the admin sees the proposal applied, the approval decided and the sign-in, and filters to one', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'omar', '/settings/workspace/audit');
   try {
@@ -62,6 +68,7 @@ test('the admin sees the proposal applied, the approval decided and the sign-in,
     expect(await actions(page)).toContain('sign_in.failed');
     expect(await noSidewaysScroll(page)).toBe(true);
 
+    await openFilters(page);
     await page.getByLabel('Did what').selectOption('proposal.applied');
     await expect.poll(async () => [...new Set(await actions(page))]).toEqual(['proposal.applied']);
     await expect(page.getByTestId('audit-table')).toContainText('Omar');
@@ -88,6 +95,7 @@ test('repeated sign-ins fold into one row that opens; Who and Outcome are chips;
     await toggle.click();
     await expect(page.locator('tr.audit-sub')).toHaveCount(0);
 
+    await openFilters(page);
     // Who: a chip toggles, pressing it again clears. The rows must change to Omar's alone; an empty list would also pass "every row is Omar's", so it must hold some.
     const omarChip = page.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Omar', exact: true });
     await expect(omarChip).toHaveAttribute('aria-pressed', 'false');
@@ -128,10 +136,51 @@ test('repeated sign-ins fold into one row that opens; Who and Outcome are chips;
   }
 });
 
+test('search, ready-made time ranges and a row\'s details work, and the CSV export saves the rows that match', async ({ browser, playwright, isMobile }) => {
+  const { page, context } = await openOn(browser, playwright, stack, 'omar', '/settings/workspace/audit');
+  try {
+    await expect(page.getByTestId('audit-table')).toBeVisible();
+    if (isMobile) {
+      // a phone shows each row as a card: the values have the width of the card and wrap on words, not on single letters
+      const cell = page.locator('[data-testid="audit-table"] tbody tr.audit-row td[data-label="Did what"]').first();
+      expect((await cell.boundingBox())!.width).toBeGreaterThan(250);
+      expect((await page.locator('[data-testid="audit-table"] tbody tr.audit-row').first().boundingBox())!.height).toBeLessThan(400);
+    }
+    await expect.poll(() => actions(page), { timeout: 60_000 }).toContain('proposal.applied');
+    await openFilters(page);
+
+    // the search looks in the action's plain words too: "applied a proposal" finds proposal.applied
+    await page.getByTestId('audit-search').fill('applied a proposal');
+    await expect.poll(async () => [...new Set(await actions(page))]).toEqual(['proposal.applied']);
+
+    // a chip that is on says so with a check mark as well as aria-pressed
+    const week = page.getByRole('group', { name: 'Time range' }).getByRole('button', { name: 'Last 7 days', exact: true });
+    await week.click();
+    await expect(week).toHaveAttribute('aria-pressed', 'true');
+    await expect(week.locator('svg')).toHaveCount(1);
+    await expect.poll(async () => (await actions(page)).includes('proposal.applied')).toBe(true);
+
+    // a row opens to its details: the whole target and the row id
+    const first = page.locator('[data-testid="audit-table"] tbody tr.audit-row').first();
+    await first.getByTestId('audit-details-toggle').click();
+    await expect(page.getByTestId('audit-details').first()).toContainText('Row id');
+    expect(await noSidewaysScroll(page)).toBe(true);
+
+    // the CSV holds what the filters show, in a spreadsheet file
+    const download = page.waitForEvent('download');
+    await page.getByTestId('audit-export-csv').click();
+    expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+    await expect(page.getByTestId('audit-export-csv-done')).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
 test('a filter with no match shows the empty state', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'omar', '/settings/workspace/audit');
   try {
     await expect(page.getByTestId('audit-table')).toBeVisible();
+    await openFilters(page);
     const withheld = page.getByRole('group', { name: 'Outcome' }).getByRole('button', { name: 'Withheld', exact: true });
     await withheld.click();
     await expect(withheld).toHaveAttribute('aria-pressed', 'true');

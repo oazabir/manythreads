@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OnboardingState } from '@manythreads/shared';
-import { DEFAULT_WORKSPACE_NAME, isWorkingRunner, onboardingSteps, provenRunner, type OnboardingInput, type RunnerFact } from '../src/screens/onboarding/steps';
+import { DEFAULT_WORKSPACE_NAME, STEP_GROUPS, isWorkingRunner, onboardingSteps, provenRunner, type OnboardingInput, type RunnerFact } from '../src/screens/onboarding/steps';
 
 /*
  * PLAN P10-01 and Phase 27: the setup wizard. Every step's "done" is a fact (a model that answered a test after its last change, an enabled sign-in method, a team,
@@ -60,7 +60,7 @@ const ready: OnboardingInput = {
 describe('the setup wizard', () => {
   it('has the thirteen steps in order, and on a new install only the first sign-in is done', () => {
     const s = onboardingSteps(base);
-    expect(s.steps.map((x) => x.n)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(s.steps.map((x) => x.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     expect(s.steps.map((x) => x.id)).toEqual([
       'bootstrap', 'theme', 'organization', 'infrastructure', 'models', 'signin', 'teams', 'servers', 'runners', 'bots', 'code', 'launch', 'delivery',
     ]);
@@ -99,6 +99,68 @@ describe('the setup wizard', () => {
     expect(step({ ...base, tests: [{ alias: 'smart', outcome: 'ok', current: false }] }, 'models').done).toBe(false);
     expect(step({ ...base, tests: [{ alias: 'smart', outcome: 'failed', current: true }] }, 'models').done).toBe(false);
     expect(step({ ...base, tests: [{ alias: 'smart', outcome: 'ok', current: true }] }, 'models').done).toBe(true);
+  });
+
+  it('puts the steps under four headings, each group in one run', () => {
+    const groups = onboardingSteps(base).steps.map((x) => x.group);
+    expect(groups).toEqual(['workspace', 'workspace', 'workspace', 'workspace', 'models', 'models', 'teams', 'teams', 'teams', 'teams', 'proof', 'proof', 'proof']);
+    expect(STEP_GROUPS.map((g) => g.id)).toEqual(['workspace', 'models', 'teams', 'proof']);
+  });
+
+  it('is not done for HTTPS while a check on the Domain & HTTPS page needs attention, even on an https address', () => {
+    const secure = { ...base, secure: true };
+    expect(step(secure, 'infrastructure').done).toBe(true);
+    expect(step({ ...secure, httpsAttention: 0 }, 'infrastructure').done).toBe(true);
+    const bad = step({ ...secure, httpsAttention: 2 }, 'infrastructure');
+    expect(bad.done).toBe(false);
+    expect(bad.status).toBe('todo');
+    expect(bad.attention).toBe('2 checks on Domain & HTTPS need attention');
+    expect(bad.hint).toContain('need attention');
+    expect(step({ ...secure, httpsAttention: 1 }, 'infrastructure').attention).toBe('1 check on Domain & HTTPS needs attention');
+    // an optional step: it never holds the checklist open, and not reading the checks goes by the address alone
+    expect(step({ ...secure, httpsAttention: 2 }, 'infrastructure').optional).toBe(true);
+    expect(step({ ...secure, httpsAttention: null }, 'infrastructure').done).toBe(true);
+    // plain http is not "needs attention": the step is simply not done
+    expect(step({ ...base, httpsAttention: 3 }, 'infrastructure').attention).toBeNull();
+  });
+
+  it('says in the Models step which model answered and which one Brain needs, naming the aliases', () => {
+    const ok = (alias: 'smart' | 'fast' | 'code') => ({ alias, outcome: 'ok' as const, current: true });
+    const failed = { alias: 'smart' as const, outcome: 'failed' as const, current: true };
+    const hint = step({ ...base, llmProviders: 1, boundAliases: ['smart', 'fast', 'code'], tests: [ok('code'), ok('fast'), failed] }, 'models').hint;
+    expect(hint).toContain('"code" and "fast" answer');
+    expect(hint).toContain('Brain runs on the "smart" model');
+    expect(hint).toContain('failed its last test');
+    expect(hint).toContain('An alias is the name bots use for a model');
+    expect(step({ ...base, llmProviders: 1, boundAliases: ['smart'], tests: [ok('smart')] }, 'models').hint).toBe('The "smart" model answered a test call. Brain runs on it.');
+    expect(step({ ...base, llmProviders: 1, boundAliases: ['smart', 'fast', 'code'], tests: [ok('fast')] }, 'models').hint).toContain('has not answered a test yet');
+  });
+
+  it('says "not set up" for an alias with no model, never "changed since the last test", and uses the right grammar for one or several', () => {
+    // the provider was recreated: only the embedding aliases are bound, and the old tests are stale
+    const stale = [{ alias: 'smart' as const, outcome: 'ok' as const, current: false }, { alias: 'fast' as const, outcome: 'ok' as const, current: false }];
+    const none = step({ ...base, llmProviders: 1, boundAliases: ['embed', 'transcribe'], tests: stale }, 'models').hint;
+    expect(none).toContain('"smart", "fast" and "code" are not set up yet: no model is connected to them');
+    expect(none).not.toContain('changed');
+    const one = step({ ...base, llmProviders: 1, boundAliases: ['fast', 'code'], tests: [] }, 'models').hint;
+    expect(one).toContain('"smart" is not set up yet: no model is connected to it');
+    // bound but edited after the last test: the grammar follows the number
+    const two = step({ ...base, llmProviders: 1, boundAliases: ['smart', 'fast', 'code'], tests: [{ ...stale[0]!, outcome: 'ok' }, { ...stale[1]! }] }, 'models').hint;
+    expect(two).toContain('"smart" and "fast" were changed after their last test. Test them again.');
+    expect(step({ ...base, llmProviders: 1, boundAliases: ['smart', 'fast', 'code'], tests: [stale[0]!] }, 'models').hint).toContain('"smart" was changed after its last test. Test it again.');
+  });
+
+  it('marks "Next" on the first step still to do that is required or needs attention, never on an optional step nobody started', () => {
+    expect(onboardingSteps(base).focus?.id).toBe('organization');
+    const named = { ...base, workspaceName: 'Kahf Software' };
+    // optional steps not started (look, HTTPS, sign-in) are passed over: Models is the first that needs doing
+    expect(onboardingSteps(named).focus?.id).toBe('models');
+    // an https address whose Domain & HTTPS checks fail needs attention, so it comes first even though it is optional
+    expect(onboardingSteps({ ...named, secure: true, httpsAttention: 1 }).focus?.id).toBe('infrastructure');
+    // a later step already done (a project exists) does not move it
+    expect(onboardingSteps({ ...named, projects: 1 }).focus?.id).toBe('models');
+    expect(onboardingSteps(ready).focus).toBeNull();
+    expect(step(base, 'infrastructure').title).toBe('Domain & HTTPS');
   });
 
   it('counts a team, and names the templates not made yet', () => {

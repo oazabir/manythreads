@@ -110,7 +110,7 @@ async function signIn(site: Site, who: Who): Promise<any> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(c.email);
   await page.getByLabel('Password', { exact: true }).fill(c.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page, `sign in ${who} on ${site}`).not.toHaveURL(/\/sign-in/, T);
   const st = await ctx.storageState();
   await ctx.close();

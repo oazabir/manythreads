@@ -5,7 +5,7 @@ import { expectInApp } from '../fixtures/oidc.ts';
 async function fillAndSubmit(page: import('@playwright/test').Page, email: string, password: string) {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
 test('Nadia signs in and the session cookie is HttpOnly', async ({ page, context }) => {

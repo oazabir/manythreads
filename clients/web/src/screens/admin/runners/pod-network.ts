@@ -28,6 +28,7 @@ export const NETWORK_WORDS = {
   saving: 'Saving…',
   discard: 'Discard',
   unsaved: 'Unsaved changes',
+  noChanges: 'No changes',
   saved: 'Pod network saved.',
   notEnforced: 'This install has no agent pods turned on, so the choice is saved but nothing applies it yet. An operator turns the pods on in the chart.',
   locked: 'Always on',
@@ -108,4 +109,20 @@ export function allowedCount(data: Pick<GetPodNetworkResponse, 'groups'>, draft:
 export function closedSummary(count: number): string {
   if (count === 0) return 'Nothing is allowed yet. A closed pod can reach only this platform and its own agent service, so it cannot install packages or open web pages. Tick a group or add a site.';
   return `${count} ${count === 1 ? 'site is' : 'sites are'} allowed, besides this platform and each agent’s own service.`;
+}
+
+/** True when saving this draft turns the workspace from open to closed: the one change that can cut every pod off at once, so it asks first. */
+export const closesNetwork = (saved: Pick<PodNetworkSetting, 'default'>, draft: Pick<PodNetworkSetting, 'default'>): boolean => saved.default !== 'closed' && draft.default === 'closed';
+
+/** How many runners follow the workspace's choice (their pods are the ones a change here reaches). */
+export const followers = (runners: ReadonlyArray<Pick<PodNetworkRunner, 'network'>>): number => runners.filter((r) => r.network === 'inherit').length;
+
+/** The sentence of the confirmation before the network is closed: how many runners' pods lose access, and what stays reachable. */
+export function closeWarning(runnersFollowing: number, allowed: number): string {
+  const who =
+    runnersFollowing === 0
+      ? 'No runner follows this choice right now, so no pod changes yet; a runner set to follow it later will be closed.'
+      : `All ${runnersFollowing} ${runnersFollowing === 1 ? 'runner that follows' : 'runners that follow'} the workspace choice will lose access to sites that are not listed.`;
+  const what = allowed === 0 ? 'No site is listed, so a pod can reach only this platform and its own agent service.' : `${allowed} ${allowed === 1 ? 'site is' : 'sites are'} listed.`;
+  return `${who} ${what}`;
 }

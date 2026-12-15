@@ -126,7 +126,8 @@ export type OidcProvider = z.infer<typeof OidcProvider>;
 export const OidcProviderResponse = z.object({ provider: OidcProvider });
 export type OidcProviderResponse = z.infer<typeof OidcProviderResponse>;
 
-export const ListOidcProvidersResponse = z.object({ providers: z.array(OidcProvider) });
+/** `callbackUrl` is the one redirect address every provider registers (the same for all), so the page can show it before a provider exists. Absent from an older server. */
+export const ListOidcProvidersResponse = z.object({ providers: z.array(OidcProvider), callbackUrl: z.string().optional() });
 export type ListOidcProvidersResponse = z.infer<typeof ListOidcProvidersResponse>;
 
 export const TestOidcProviderResponse = z.object({ result: OidcTestResult, provider: OidcProvider });

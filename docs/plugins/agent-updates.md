@@ -13,7 +13,7 @@ Two parts, because the platform's server cannot build images:
 
 ## What an admin sees
 
-- **Updater** box: whether an updater is connected (it asked for work in the last half hour), and "Make a key" (shown once; the server keeps only its SHA-256).
+- **Updater** box: whether an updater is connected (it asked for work in the last half hour), when the current key was made, and "Make a new key" (asks first; the old key stops working; shown once; the server keeps only its SHA-256).
 - One box per agent: *Update overnight*, the days, the hour (UTC), the next update, **what runs now** (in the pods; on this machine) and **what is newest**, and
   *Check now* / *Update now*.
 - **History**: the last 30 runs, with the versions and a sentence from the updater. A "(check)" run only looked.

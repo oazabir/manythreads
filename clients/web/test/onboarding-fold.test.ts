@@ -14,6 +14,15 @@ describe('which step of the setup wizard is open', () => {
     expect(stepOpenAtStart(steps, null)).toBe('models');
   });
 
+  it('opens a step that needs attention before a later required one', () => {
+    const list = [
+      { id: 'bootstrap', status: 'done', optional: false },
+      { id: 'infrastructure', status: 'todo', optional: true, attention: '1 check needs attention' },
+      { id: 'models', status: 'todo', optional: false },
+    ] as const;
+    expect(stepOpenAtStart(list, null)).toBe('infrastructure');
+  });
+
   it('opens the step the address names, even a done one', () => {
     expect(stepOpenAtStart(steps, 'bootstrap')).toBe('bootstrap');
     expect(stepOpenAtStart(steps, 'launch')).toBe('launch');

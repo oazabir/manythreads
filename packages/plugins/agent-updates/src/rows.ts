@@ -83,6 +83,7 @@ export function toState(settings: SettingRow[], runs: RunRow[], updater: Updater
     versions,
     updater: {
       keySet: updater !== undefined,
+      keyCreatedAt: updater?.key_created_at.toISOString() ?? null,
       connected: lastSeen !== null && now.getTime() - lastSeen.getTime() <= UPDATER_ONLINE_MS,
       lastSeenAt: lastSeen?.toISOString() ?? null,
     },

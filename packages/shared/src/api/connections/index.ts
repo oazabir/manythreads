@@ -25,6 +25,26 @@ export const ListConnectionsResponse = z.strictObject({
 export type ListConnectionsResponse = z.infer<typeof ListConnectionsResponse>;
 export const listConnectionsRoute = { method: 'GET', path: '/api/teams/:slug/connections' } as const satisfies ApiRoute;
 
+/**
+ * What the team settings page adds to each connection of the team (P56-01): which bots name it in their definition, who set it up, when its credential was stored and the
+ * last day a tool call went through it. Counts and names only; never a credential. Anyone who can read the team's connections can read this. `credentialStoredOn` and
+ * `lastUsedOn` are null when there is nothing to say.
+ */
+export const ConnectionBotUse = z.strictObject({ slug: z.string(), name: z.string(), tools: z.array(z.string()) });
+export type ConnectionBotUse = z.infer<typeof ConnectionBotUse>;
+export const ConnectionUse = z.strictObject({
+  connectionId: ConnectionId,
+  ownerName: z.string().nullable(),
+  credentialStoredAt: IsoDateTime.nullable(),
+  /** The newest day (UTC, `YYYY-MM-DD`) with a counted tool call. */
+  lastUsedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+  bots: z.array(ConnectionBotUse),
+});
+export type ConnectionUse = z.infer<typeof ConnectionUse>;
+export const ListConnectionUseResponse = z.strictObject({ uses: z.array(ConnectionUse) });
+export type ListConnectionUseResponse = z.infer<typeof ListConnectionUseResponse>;
+export const listConnectionUseRoute = { method: 'GET', path: '/api/teams/:slug/connections/use' } as const satisfies ApiRoute;
+
 /** The signed-in person's own connections, across the workspace (the account page). */
 export const listMyConnectionsRoute = { method: 'GET', path: '/api/me/connections' } as const satisfies ApiRoute;
 

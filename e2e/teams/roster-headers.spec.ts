@@ -2,26 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { authState } from '../support/env.ts';
 
 /**
- * The buttons in a block header on the team roster (People: Add person and Invite; Template definition: Open) sit fully inside their card
+ * The buttons in the block header on the team roster (People and bots: Add people and Add a bot) sit fully inside their card
  * and never overlap, at the desktop, laptop and phone widths. A shared `.act` icon-button rule (26 px wide) once squeezed the group, the
- * card clipped it and "Open" read "Oper". The viewport is set here because the phone project does not run the teams folder.
+ * card clipped it and a label read "Oper". The viewport is set here because the phone project does not run the teams folder.
  */
 test.use({ storageState: authState('omar') });
 
 const WIDTHS = [1440, 1024, 390] as const;
-
-/** The seeded Engineering team was made blank (no Template definition card, so no Open button); the live team has one. Give the response one. */
-const DEFINITION = {
-  id: 'engineering',
-  name: 'Engineering',
-  description: 'A team that plans, codes, reviews and ships.',
-  version: 1,
-  channels: [{ name: '#general', purpose: 'Everyone' }],
-  board: { name: 'Engineering board', columns: ['Open', 'Done'] },
-  bots: [{ slug: 'brain', name: 'Brain', role: 'Team memory.' }],
-  roleTags: [],
-  teamMd: '# Engineering',
-};
 
 interface Box {
   x: number;
@@ -49,22 +36,15 @@ async function headerButtons(page: Page, landmark: string): Promise<{ card: Box;
 const overlap = (a: Box, b: Box): boolean => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 for (const width of WIDTHS) {
-  test(`the People and Template definition header buttons lie inside their cards at ${width}px`, async ({ page }) => {
-    await page.route('**/api/teams/engineering', async (route) => {
-      const res = await route.fetch();
-      const body = (await res.json()) as { team: Record<string, unknown> };
-      await route.fulfill({ response: res, json: { ...body, team: { ...body.team, templateDefinition: DEFINITION } } });
-    });
+  test(`the People and bots header buttons lie inside their card at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/settings/team/engineering/roster');
     await expect(page.getByRole('heading', { name: 'Engineering', level: 1 })).toBeVisible();
-    await expect(page.locator('[data-landmark="template-definition"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add person' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add people' })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
 
     for (const [landmark, names] of [
-      ['people', ['Add person', 'Invite']],
-      ['template-definition', ['Open']],
+      ['people', ['Add people', 'Add a bot']],
     ] as const) {
       const { card, buttons } = await headerButtons(page, landmark);
       expect(buttons.map((b) => b.name), landmark).toEqual(names);

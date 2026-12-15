@@ -26,7 +26,7 @@ async function login(browser: Browser, who: string, w: number, h: number): Promi
   log(`sign-in title: ${await page.title()}`);
   await page.getByLabel('Email').fill(process.env[`${who}_EMAIL`] ?? '');
   await page.getByLabel('Password', { exact: true }).fill(process.env[`${who}_PASSWORD`] ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, T);
   return { ctx, page };
 }

@@ -108,7 +108,7 @@ test('message actions, end to end', async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill('omar@kahf.example');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
 
   await page.goto('/t/engineering');
@@ -288,7 +288,7 @@ test('clean up what an aborted run left', async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill('omar@kahf.example');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
   for (const url of ['/t/engineering/c/alerts', '/t/engineering/c/general', '/t/delivery/c/general']) console.log('cleanup', url, await sweep(page, url));
   await page.goto('/t/engineering/c/alerts');
@@ -315,7 +315,7 @@ test('layout fixes at the bottom of the list', async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill('omar@kahf.example');
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/);
   console.log('leftovers swept before:', await sweep(page, path));
   try {
@@ -469,7 +469,7 @@ test('the More menu and Forward on a phone', async ({ browser }) => {
   await p.goto('/sign-in');
   await p.getByLabel('Email').fill('omar@kahf.example');
   await p.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await p.getByRole('button', { name: 'Sign in' }).click();
+  await p.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(p).not.toHaveURL(/\/sign-in/);
   await p.goto(new URL(channelUrl).pathname);
   await expect(p.getByTestId('channel-view')).toBeVisible(T);

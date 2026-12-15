@@ -262,3 +262,37 @@ export async function budgetOf(tx: PluginTx, workspaceId: string, scope: 'worksp
   );
   return UsageBudget.parse({ scope, window: row.budget_window, limitUsd: Number(row.limit_usd), spentUsd: Number(spent.rows[0]?.spent ?? 0), since: since.toISOString() });
 }
+
+export type BrainRef = { id: string; slug: string };
+
+/**
+ * Every Brain whose answers belong on a team's "Brain quality" card. The workspace Brain has no team of its own (its answers carry the team of the conversation they were
+ * given in) and the team's old Brain, retired when the workspace Brain took over, keeps its history, so a lookup by team alone finds the retired one and misses the one that
+ * answers. The workspace Brain comes first, so `brainSlug` names the live one.
+ */
+export async function brainsOf(tx: PluginTx, workspaceId: string, teamId: string): Promise<BrainRef[]> {
+  const res = await tx.query<BrainRef>(
+    `SELECT id, slug FROM app.bots
+      WHERE workspace_id = $1 AND slug = 'brain' AND (scope = 'workspace' OR team_id = $2)
+      ORDER BY (scope = 'workspace') DESC, retired_at NULLS FIRST, id`,
+    [workspaceId, teamId],
+  );
+  return res.rows;
+}
+
+/** The rows the quality card adds up: the Brain's own, or all of them when the team has no Brain. */
+export function qualityRowsOf(rows: readonly SeriesRow[], brains: readonly BrainRef[]): SeriesRow[] {
+  if (brains.length === 0) return [...rows];
+  const ids = new Set(brains.map((b) => b.id));
+  return rows.filter((r) => r.bot_id !== null && ids.has(r.bot_id));
+}
+
+/** The team's live bots that have no row in the range: the Bots table lists only bots that did something, and says how many it left out. */
+export async function idleBotsOf(tx: PluginTx, teamId: string, rows: readonly SeriesRow[]): Promise<Array<{ slug: string; name: string }>> {
+  const active = new Set(rows.map((r) => r.bot_id).filter((id): id is string => id !== null));
+  const res = await tx.query<{ id: string; slug: string; name: string }>(
+    `SELECT id, slug, name FROM app.bots WHERE team_id = $1 AND scope = 'team' AND status = 'active' AND retired_at IS NULL ORDER BY name`,
+    [teamId],
+  );
+  return res.rows.filter((b) => !active.has(b.id)).map((b) => ({ slug: b.slug, name: b.name }));
+}

@@ -3,8 +3,11 @@ import type { BotSummary, LlmBudgetWindow, LlmLimit, LlmLimitScope, ListBotsResp
 import { isApiError } from '../../../api/client';
 import { deleteLlmLimit, setLlmLimit } from '../../../api/endpoints';
 import { useQuery } from '../../../app/useQuery';
-import { Alert, Notice, Time, Field } from '../../../components/ui';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { formatStamp } from '../../../components/when';
+import { Alert, Notice, Field } from '../../../components/ui';
 import { fetchBots } from '../../bots/api';
+import { budgetUse } from './limitUse';
 
 /*
  * Workspace → LLM → Budgets and rate limits (SPEC §10.1, PLAN P5-07/P5-08). A call must pass every scope that applies
@@ -28,8 +31,25 @@ const SCOPES: ReadonlyArray<{ value: LlmLimitScope; label: string }> = [
 
 const SCOPE_NOUN: Record<LlmLimitScope, string> = { workspace: 'workspace', team: 'team', bot: 'bot', session: 'session' };
 
-const usd = (n: number) => `$${n.toFixed(2)}`;
 const short = (id: string) => `${id.slice(0, 8)}…`;
+
+/** A budget's use: "$0.15 of $25.00 this month", a bar, amber from 80 percent and red when it is used up. */
+function BudgetCell({ row }: { row: LlmLimit }) {
+  const use = budgetUse(row);
+  if (use === null) return <span className="faint">none</span>;
+  return (
+    <div className="lm-use" data-testid="llm-budget-use" data-tone={use.tone}>
+      <span className="lm-use-text">{use.text}</span>
+      {use.fraction !== null && row.limitUsd !== null ? (
+        <div className={`lm-bar ${use.tone}`} role="progressbar" aria-label={`Budget used: ${use.text}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={use.percent ?? 0}>
+          <span style={{ width: `${Math.max(2, Math.round(use.fraction * 100))}%` }} />
+        </div>
+      ) : null}
+      {use.tone === 'warn' ? <span className="lm-use-warn">{use.percent}% used. Close to the limit.</span> : null}
+      {use.tone === 'bad' ? <span className="lm-use-warn">The limit is used up. Calls at this scope are refused.</span> : null}
+    </div>
+  );
+}
 
 export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; teams: TeamSummary[]; reload: () => void }) {
   const [scope, setScope] = useState<LlmLimitScope>('workspace');
@@ -41,6 +61,7 @@ export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; t
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<LlmLimit | null>(null);
 
   // Each team's roster, kept per team so the bot picker only ever offers a bot of the chosen team.
   const teamSlugs = teams.map((t) => t.slug).join(',');
@@ -130,7 +151,7 @@ export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; t
         {note ? <Notice>{note}</Notice> : null}
 
         {limits.length === 0 ? (
-          <p className="faint" data-testid="llm-no-limits">No limit is set. Calls are unlimited except by what the providers charge.</p>
+          <p className="faint llm-help" data-testid="llm-no-limits">No limit is set. Calls are unlimited except by what the providers charge.</p>
         ) : (
           <div className="table-wrap">
             <table className="table" data-testid="llm-limits">
@@ -141,6 +162,7 @@ export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; t
                   <th scope="col">Window</th>
                   <th scope="col">Budget</th>
                   <th scope="col">Rate</th>
+                  <th scope="col">Updated</th>
                   <th scope="col"><span className="faint">Actions</span></th>
                 </tr>
               </thead>
@@ -150,11 +172,13 @@ export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; t
                     <td data-label="Scope"><span className="kind h">{SCOPE_NOUN[row.scope]}</span></td>
                     <td data-label="Applies to">{target(row)}</td>
                     <td data-label="Window" className="d-cell">{row.scope === 'session' ? <span className="faint">the whole session</span> : row.window}</td>
-                    <td data-label="Budget" className="d-cell">{row.limitUsd === null ? <span className="faint">none</span> : usd(row.limitUsd)}</td>
+                    <td data-label="Budget" className="lm-budget"><BudgetCell row={row} /></td>
                     <td data-label="Rate" className="d-cell">{row.requestsPerMinute === null ? <span className="faint">none</span> : `${row.requestsPerMinute} a minute`}</td>
+                    <td data-label="Updated" className="d-cell">{formatStamp(row.updatedAt)}</td>
                     <td data-label="Actions" className="d-cell">
-                      <button type="button" className="btn" onClick={() => void remove(row)}>Remove</button>
-                      <span className="faint"> · <Time iso={row.updatedAt} /></span>
+                      <div className="bm-actions">
+                        <button type="button" className="btn sm danger-quiet" onClick={() => setRemoving(row)} aria-label={`Remove the ${SCOPE_NOUN[row.scope]} limit for ${target(row)}`}>Remove</button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -209,11 +233,29 @@ export function LimitsSection({ limits, teams, reload }: { limits: LlmLimit[]; t
               {scope === 'session' ? <div className="fld-hint">A session budget covers the session from its first call.</div> : null}
             </div>
 
-            <Field label="Budget (USD)" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="50" hint="Leave empty for a rate limit only." />
-            <Field label="Calls a minute" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="60" hint="Leave empty for a budget only." />
+            <Field className="lm-narrow" label="Budget (USD)" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 50" hint="Leave empty for a rate limit only." />
+            <Field className="lm-narrow" label="Calls a minute" inputMode="numeric" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 60" hint="Leave empty for a budget only." />
           </div>
           <button type="submit" className="btn primary" disabled={busy}>Set limit</button>
         </form>
+
+        {removing ? (
+          <ConfirmDialog
+            title="Remove this limit?"
+            confirmLabel="Remove limit"
+            danger
+            testId="llm-limit-confirm"
+            onCancel={() => setRemoving(null)}
+            onConfirm={async () => {
+              await remove(removing);
+              setRemoving(null);
+            }}
+          >
+            <p>
+              The {SCOPE_NOUN[removing.scope]} limit for {target(removing)} will be removed. Calls at this scope are then no longer held back by it.
+            </p>
+          </ConfirmDialog>
+        ) : null}
       </div>
     </section>
   );

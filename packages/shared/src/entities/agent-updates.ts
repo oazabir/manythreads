@@ -82,6 +82,8 @@ export type AgentVersions = z.infer<typeof AgentVersions>;
 export const AgentUpdater = z.object({
   /** An updater key exists. */
   keySet: z.boolean(),
+  /** When the current key was made (a new key replaces the old one); null while no key exists. */
+  keyCreatedAt: IsoDateTime.nullable(),
   /** The updater asked for work in the last half hour. */
   connected: z.boolean(),
   lastSeenAt: IsoDateTime.nullable(),

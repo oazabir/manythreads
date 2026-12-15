@@ -92,7 +92,7 @@ function AddForm({ kind, teamSlug, onBack, onClose, onDone }: AddProps & { kind:
       return;
     }
     // The connection exists from here on. The credential and the switch are separate calls (the credential is sealed in its own step), so a failure now closes this
-    // dialog and the page says what is still to do; "Change" finishes it.
+    // dialog and the page says what is still to do; "Add credential" finishes it.
     let current = made;
     let problem: string | null = null;
     try {
@@ -165,7 +165,7 @@ function AddForm({ kind, teamSlug, onBack, onClose, onDone }: AddProps & { kind:
             type="password"
             autoComplete="new-password"
             value={credential}
-            hint={`${cred.hint} You can also add it later with Change.`}
+            hint={`${cred.hint} You can also add it later with Add credential.`}
             data-testid="connection-credential"
             onChange={(e) => setCredential(e.target.value)}
           />
@@ -235,7 +235,7 @@ export function ChangeConnectionDialog({ connection, onClose, onDone }: { connec
 
   return (
     <Dialog
-      title={`Change ${connection.name}`}
+      title={`Edit ${connection.name}`}
       onClose={onClose}
       wide
       testId="connection-change-form"

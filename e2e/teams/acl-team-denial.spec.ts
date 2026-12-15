@@ -39,7 +39,7 @@ test.describe('Priya, a member of two teams', () => {
     await page.goto('/settings/team/engineering/roster');
     await expect(page.getByRole('heading', { name: 'Engineering' })).toBeVisible();
     // a member sees the roster but none of the lead actions
-    await expect(page.getByRole('button', { name: 'Invite' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add people' })).toHaveCount(0);
     await expect(page.getByLabel(/^Tag for /)).toHaveCount(0);
 
     await page.goto('/settings/team/customer-support/roster');
@@ -70,8 +70,11 @@ test.describe('Omar, the workspace owner', () => {
     await expect(page.locator('[data-landmark="teams-list"]')).toContainText('Customer support');
     await page.goto('/settings/workspace/members');
     await expect(page.getByRole('cell', { name: 'lena@kahf.example' })).toBeVisible();
-    await expect(page.getByRole('row', { name: /lena@kahf.example.*guest/ })).toBeVisible();
+    const lenaRow = page.getByRole('row', { name: /lena@kahf.example/ });
+    await expect(lenaRow).toBeVisible();
+    // the role is a select in the row (P56-01); the guest role is its value
+    await expect(lenaRow.getByRole('combobox')).toHaveValue('guest');
     await page.goto('/settings/team/customer-support/roster');
-    await expect(page.getByRole('button', { name: 'Invite' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add people' })).toBeVisible();
   });
 });

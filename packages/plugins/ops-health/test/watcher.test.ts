@@ -98,7 +98,7 @@ describe('sendAlertMail', () => {
     withStored(h, true);
     await sendAlertMail(h.ctx, payload, jobWith(['a@example.com', 'b@example.com']));
     expect(h.mails.map((m) => m['to'])).toEqual(['a@example.com', 'b@example.com']);
-    expect(h.mails[0]).toMatchObject({ template: 'ops_alert', workspaceName: 'Kahf Software', state: 'breached', title: 'Outbox lag: 95 s', url: 'https://mt.example/settings/workspace/health' });
+    expect(h.mails[0]).toMatchObject({ template: 'ops_alert', workspaceName: 'Kahf Software', state: 'breached', title: 'Delay before events are delivered: 95 s', url: 'https://mt.example/settings/workspace/health' });
   });
 
   it('writes the words itself: a forged title or detail in the payload never reaches a mail', async () => {

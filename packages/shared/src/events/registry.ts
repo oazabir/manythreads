@@ -222,6 +222,7 @@ import { WorkspaceTeamArchivedEvent } from './workspace.team.archived.ts';
 import { WorkspaceTeamUnarchivedEvent } from './workspace.team.unarchived.ts';
 import { WorkspaceInvitationCreatedEvent } from './workspace.invitation.created.ts';
 import { WorkspaceInvitationAcceptedEvent } from './workspace.invitation.accepted.ts';
+import { WorkspaceInvitationRevokedEvent } from './workspace.invitation.revoked.ts';
 import { TeamTemplateAppliedEvent } from './team.template.applied.ts';
 import { TeamMemberAddedEvent } from './team.member.added.ts';
 import { TeamMemberRemovedEvent } from './team.member.removed.ts';
@@ -371,6 +372,7 @@ export const eventRegistry = {
   'workspace.team.unarchived': { 1: WorkspaceTeamUnarchivedEvent },
   'workspace.invitation.created': { 1: WorkspaceInvitationCreatedEvent },
   'workspace.invitation.accepted': { 1: WorkspaceInvitationAcceptedEvent },
+  'workspace.invitation.revoked': { 1: WorkspaceInvitationRevokedEvent },
   'team.template.applied': { 1: TeamTemplateAppliedEvent },
   'team.member.added': { 1: TeamMemberAddedEvent },
   'team.member.removed': { 1: TeamMemberRemovedEvent },

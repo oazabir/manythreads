@@ -7,6 +7,7 @@ import {
   ListMessagesResponse,
   Message,
   NavChannelDirectory,
+  TeamChannelOverview,
   type ListMessagesResponse as ListMessagesResponseType,
 } from '@manythreads/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -40,6 +41,23 @@ const grant = (channelId: string, personId: string, permission: 'read' | 'post')
       [lena.workspaceId, channelId, personId, permission],
     );
   });
+
+describe('the team settings channel list (teamChannelOverviewRoute, P56-01)', () => {
+  it('lists the real channels with their member counts, archived ones last; only a lead or admin gets canManage', async () => {
+    const asLead = TeamChannelOverview.parse(ok(await w.call(omar, 'GET', '/api/teams/engineering/channel-overview')));
+    expect(asLead.canManage).toBe(true);
+    expect(asLead.channels.map((c) => c.name)).toEqual(expect.arrayContaining(['general', 'dev', 'releases']));
+    expect(asLead.channels.every((c) => c.archivedAt === null)).toBe(true);
+    const asMember = TeamChannelOverview.parse(ok(await w.call(nadia, 'GET', '/api/teams/engineering/channel-overview')));
+    expect(asMember.canManage).toBe(false);
+    expect(asMember.channels.map((c) => c.name)).toEqual(asLead.channels.map((c) => c.name));
+  });
+
+  it('answers 401 without a session and 403 for a person who cannot see the team', async () => {
+    expect((await w.call(null, 'GET', '/api/teams/engineering/channel-overview')).status).toBe(401);
+    expect((await w.call(sameera, 'GET', '/api/teams/engineering/channel-overview')).status).toBe(403);
+  });
+});
 
 describe('the sidebar directory (navChannelDirectoryRoute)', () => {
   it('serves the template channels in the shape the shell expects, in template order, in one group', async () => {

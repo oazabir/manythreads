@@ -1,4 +1,4 @@
-import { statfs } from 'node:fs/promises';
+import { stat, statfs } from 'node:fs/promises';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import type { PluginTx } from '@manythreads/sdk';
 import type { OpsHealthSnapshot, OpsVolume } from '@manythreads/shared';
@@ -179,7 +179,9 @@ export async function collectVolumes(specs: readonly VolumeSpec[], onError?: (na
       const free = s.bavail * s.bsize;
       const usable = total - (s.bfree - s.bavail) * s.bsize;
       const usedPercent = usable > 0 ? Math.min(100, Math.max(0, ((usable - free) / usable) * 100)) : 0;
-      out.push({ name: spec.name, totalBytes: total, freeBytes: free, usedPercent: round(usedPercent) });
+      // the disk's id: two folders on one disk (the usual small install) are then one disk to the page, not two problems
+      const device = await stat(spec.path).then((d) => String(d.dev), () => null);
+      out.push({ name: spec.name, totalBytes: total, freeBytes: free, usedPercent: round(usedPercent), ...(device ? { device } : {}) });
     } catch (err) {
       onError?.(spec.name, err);
     }

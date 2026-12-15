@@ -3,14 +3,17 @@ import {
   aliasesOf,
   analyticsEnabled,
   botRowsOf,
+  brainsOf,
   cleanDims,
   dailyOf,
+  idleBotsOf,
   derivedId,
   eventMonths,
   labelSql,
   monthsBetween,
   oldestKeptMonth,
   qualityOf,
+  qualityRowsOf,
   signInsOf,
   teamRowsOf,
   totalsOf,
@@ -118,6 +121,25 @@ describe('the numbers', () => {
     expect(qualityOf([])).toMatchObject({ answers: 0, citationsPerAnswer: null, droppedShare: null });
   });
 
+  it('counts Brain quality over the workspace Brain, which has no team of its own, and not only over a retired team Brain', async () => {
+    const WORKSPACE_BRAIN = '0198a000-0000-7000-8000-0000000000b9';
+    const asked: { sql: string; params: unknown[] }[] = [];
+    const tx = {
+      query: async (sql: string, params: unknown[]) => {
+        asked.push({ sql, params });
+        return { rows: [{ id: WORKSPACE_BRAIN, slug: 'brain' }, { id: B2, slug: 'brain' }] };
+      },
+    } as never;
+    const brains = await brainsOf(tx, 'ws-1', T1);
+    expect(asked[0]!.sql).toContain(`scope = 'workspace' OR team_id = $2`);
+    expect(asked[0]!.params).toEqual(['ws-1', T1]);
+    const answered = [row('answer.scoped', { bot_id: WORKSPACE_BRAIN, n: 15, total: 15 }), row('answer.scoped', { bot_id: B1, n: 4, total: 4 })];
+    // the retired team Brain (B2) has nothing; the workspace Brain has the 15 answers the Bots table shows
+    expect(qualityOf(qualityRowsOf(answered, brains)).answers).toBe(15);
+    // a team with no Brain at all gets every answer
+    expect(qualityOf(qualityRowsOf(answered, [])).answers).toBe(19);
+  });
+
   it('adds spend up per model alias, the dearest first, and hides it without money', () => {
     expect(aliasesOf(rows, true)).toEqual([
       { alias: 'smart', spendUsd: 1.5, calls: 2 },
@@ -143,5 +165,12 @@ describe('the numbers', () => {
     const teams = teamRowsOf(rows, names, true);
     // the no-team sign-in rows are not a team that worked
     expect(teams.map((t) => t.teamId)).toEqual([T1]);
+  });
+});
+
+describe('idle bots', () => {
+  it('lists the live team bots that have no row in the range', async () => {
+    const tx = { query: async () => ({ rows: [{ id: B1, slug: 'brain', name: 'Brain' }, { id: B2, slug: 'scribe', name: 'Scribe' }] }) } as never;
+    expect(await idleBotsOf(tx, T1, [row('run.count')])).toEqual([{ slug: 'scribe', name: 'Scribe' }]);
   });
 });

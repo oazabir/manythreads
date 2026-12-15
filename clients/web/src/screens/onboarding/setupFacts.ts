@@ -85,6 +85,8 @@ export function readSetupFacts(view: SetupViewResponse): SetupFacts {
   if (!parts.has('workspace')) return { state, ...NOTHING };
 
   const { workspace } = need('workspace', GetWorkspaceResponse);
+  const providerList = need('providers', ListLlmProvidersResponse).providers;
+  const providers = new Map(providerList.map((p) => [p.id as string, p.name]));
   const teams = need('teams', ListTeamsResponse).teams.map((t) => ({ id: t.id as string, slug: t.slug, name: t.name, template: t.template }));
   const read = teams.slice(0, SETUP_MAX_TEAMS).map((t) => t.slug);
   const launchRoot = state.launch?.messageId ?? null;
@@ -107,8 +109,8 @@ export function readSetupFacts(view: SetupViewResponse): SetupFacts {
     connectedServers: need('servers', ListBotServersResponse).items.filter((x) => x.status === 'connected').length,
     templates: need('templates', ListTemplatesResponse).templates.length,
     signInProviders: need('oidc', ListOidcProvidersResponse).providers.filter((p) => p.enabled).length,
-    llmProviders: need('providers', ListLlmProvidersResponse).providers.length,
-    aliases: need('aliases', ListLlmAliasesResponse).aliases.map((a) => ({ alias: a.alias as string, model: a.model as string })),
+    llmProviders: providerList.length,
+    aliases: need('aliases', ListLlmAliasesResponse).aliases.map((a) => ({ alias: a.alias as string, model: a.model as string, provider: providers.get(a.providerId ?? '') ?? null })),
     tests: need('tests', ListLlmAliasTestsResponse).tests,
     teams,
     teamBots: Object.fromEntries(read.map((slug) => [slug, need(`bots:${slug}`, ListBotsResponse).bots.map((b) => ({ slug: b.slug, status: b.status }))])),

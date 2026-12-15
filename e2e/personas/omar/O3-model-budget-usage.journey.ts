@@ -15,7 +15,7 @@ export default defineJourney({
     {
       id: 'llm-settings',
       expect: TID.llmAliases,
-      next: { testid: 'llm-add-provider', label: 'Add a provider' },
+      next: { testid: 'llm-add-provider-open', label: 'Add a provider' },
       run: async ({ pages }) => {
         await pages.llm.open();
       },
@@ -25,6 +25,9 @@ export default defineJourney({
       expect: TID.llmProviders,
       next: { testid: TID.llmAliases, label: 'Aliases' },
       run: async ({ page }) => {
+        // the form is folded away while there are providers; the button opens it (P56-01)
+        const opener = page.getByTestId('llm-add-provider-open');
+        if ((await opener.getAttribute('aria-expanded')) !== 'true') await opener.click();
         const form = page.getByTestId('llm-add-provider');
         await form.getByLabel('Name').fill('Journey OpenAI');
         await form.getByLabel('API key').fill(KEY);

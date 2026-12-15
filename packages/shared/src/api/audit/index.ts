@@ -29,6 +29,8 @@ const auditFilter = {
   /** One thing's id: ids and codes only (letters, digits and `_ . : -`), which is all a row's target id can hold; a NUL or other control character is refused. */
   targetId: z.string().regex(/^[A-Za-z0-9_.:-]{1,80}$/).optional(),
   outcome: AuditOutcome.optional(),
+  /** Words to look for in the person's name, the thing it was done to, the reason and the action's plain words ("sign", "alias"). Letters, digits and spaces only matter; wildcards are taken literally. */
+  q: z.string().trim().min(1).max(80).optional(),
   from: AuditBound.optional(),
   to: AuditBound.optional(),
 };

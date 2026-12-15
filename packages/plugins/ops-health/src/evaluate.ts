@@ -55,11 +55,11 @@ const VOLUME_LABEL: Record<string, string> = { blobs: 'Attachment store', repos:
 export const volumeLabel = (name: string): string => VOLUME_LABEL[name] ?? `Volume ${name}`;
 
 const CHECK_LABEL: Record<string, string> = {
-  outbox_lag: 'Outbox lag',
+  outbox_lag: 'Delay before events are delivered',
   job_age: 'Oldest waiting job',
-  run_slots: 'Bot run slots full',
+  run_slots: 'Time all bot run slots were busy',
   approval_age: 'Oldest pending approval',
-  budget_burn: 'Fullest model budget',
+  budget_burn: 'Highest model budget used',
   db_connections: 'Database connections in use',
   replica_lag: 'Database copy behind the main one',
 };
@@ -72,11 +72,11 @@ export function checkLabel(name: string): string | null {
 
 function specsOf(s: OpsHealthSnapshot, t: Thresholds): CheckSpec[] {
   const specs: CheckSpec[] = [
-    { name: 'outbox_lag', label: 'Outbox lag', unit: 'seconds', threshold: t.outboxLagSeconds, margin: 0, value: s.outbox ? s.outbox.oldestAgeSeconds : null },
+    { name: 'outbox_lag', label: 'Delay before events are delivered', unit: 'seconds', threshold: t.outboxLagSeconds, margin: 0, value: s.outbox ? s.outbox.oldestAgeSeconds : null },
     { name: 'job_age', label: 'Oldest waiting job', unit: 'seconds', threshold: t.jobAgeSeconds, margin: 0, value: s.jobs ? s.jobs.oldestReadyAgeSeconds : null },
     {
       name: 'run_slots',
-      label: 'Bot run slots full',
+      label: 'Time all bot run slots were busy',
       unit: 'seconds',
       threshold: t.runSlotsSeconds,
       margin: 0,
@@ -84,7 +84,7 @@ function specsOf(s: OpsHealthSnapshot, t: Thresholds): CheckSpec[] {
       condition: s.runs ? s.runs.slotsUsed >= s.runs.slotsLimit && s.runs.queued > 0 : null,
     },
     { name: 'approval_age', label: 'Oldest pending approval', unit: 'seconds', threshold: t.approvalAgeSeconds, margin: 0, value: s.approvals ? s.approvals.oldestPendingAgeSeconds : null },
-    { name: 'budget_burn', label: 'Fullest model budget', unit: 'percent', threshold: t.budgetPercent, margin: 0, value: s.budgets ? s.budgets.maxBurnPercent : null },
+    { name: 'budget_burn', label: 'Highest model budget used', unit: 'percent', threshold: t.budgetPercent, margin: 0, value: s.budgets ? s.budgets.maxBurnPercent : null },
     {
       name: 'db_connections',
       label: 'Database connections in use',

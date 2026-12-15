@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createAppPool, createSecretService, createSystemPool, withActor, withSystem, CapabilityBroker, CapabilityRegistry, RunEndedError, createDbGrantSource, createRunService, type Tx } from '@manythreads/kernel';
 import type { BotRunHandle, PluginTx, ToolSource } from '@manythreads/sdk';
-import { McpRunMintResponse, ListConnectionsResponse } from '@manythreads/shared';
+import { McpRunMintResponse, ListConnectionsResponse, ListConnectionUseResponse } from '@manythreads/shared';
 import { describeToolSourceIntersection, type CallOutcome } from '@manythreads/test-utils/tool-source-intersection';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -402,6 +402,31 @@ describe('what a person can see of a connection', () => {
     expect(logs).not.toContain(SECRET);
     const events = await sys(async (tx) => (await tx.query<{ n: number }>(`SELECT count(*)::int AS n FROM app.events WHERE payload::text LIKE '%' || $1 || '%'`, [SECRET])).rows[0]!.n);
     expect(events).toBe(0);
+  });
+
+  it('the use of a connection (P56-01): the bots that name it, who set it up, when its credential was stored; never the credential', async () => {
+    const probe = await makeBot(ENG, 'use-probe', [{ connection: 'support-mail', tools: ['email.read'], needsApproval: [] }]);
+    try {
+      const res = await w.call<ListConnectionUseResponse>(nadia, 'GET', '/api/teams/engineering/connections/use');
+      expect(res.status).toBe(200);
+      const use = ListConnectionUseResponse.parse(res.body).uses.find((u) => u.connectionId === connection);
+      expect(use?.bots.map((b) => b.slug)).toContain('use-probe');
+      expect(use?.bots.find((b) => b.slug === 'use-probe')?.tools).toEqual(['email.read']);
+      expect(use?.credentialStoredAt).not.toBeNull();
+      expect(use?.ownerName).toEqual(expect.any(String));
+      expect(JSON.stringify(res.body)).not.toContain(SECRET);
+      for (const who of [sameera, lena]) {
+        const other = await w.call<{ uses?: unknown[] }>(who, 'GET', '/api/teams/engineering/connections/use');
+        expect(other.status === 200 ? other.body.uses : [], who.name).toEqual([]);
+      }
+      expect((await w.call(null, 'GET', '/api/teams/engineering/connections/use')).status).toBe(401);
+    } finally {
+      await sys(async (tx) => {
+        await tx.query('DELETE FROM app.team_members WHERE actor_id = $1', [probe.actorId]);
+        await tx.query('DELETE FROM app.actors WHERE id = $1', [probe.actorId]);
+        await tx.query('DELETE FROM app.bots WHERE id = $1', [probe.botId]);
+      });
+    }
   });
 
   it('someone who is not on the team, a guest and another team’s lead get nothing of it', async () => {

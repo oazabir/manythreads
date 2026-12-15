@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { IMPORT_SOURCES, type ImportReport, type ImportRun, type ImportSource } from '@manythreads/shared';
 import { isApiError } from '../../api/client';
 import { cancelImport, deleteImport, dryRunImport, fetchImports, fetchTeams, startImport, uploadImportArchive } from '../../api/endpoints';
 import { useQuery } from '../../app/useQuery';
 import { QueryView } from '../../components/states';
 import { Alert, Notice } from '../../components/ui';
-import { SOURCE_ACCEPT, SOURCE_HELP, SOURCE_NAMES, STATUS_WORDS, actionsFor, channelOutcomeWords, formatSize, isActive, messageCountWords, progressFraction, progressWords, skippedLine, tooBigWarning } from './format';
+import { DEFAULT_LIMIT_BYTES, IMPORT_STEPS, SOURCE_ACCEPT, STATUS_TONE, SOURCE_HELP, SOURCE_NAMES, SOURCE_TYPES, STATUS_WORDS, actionsFor, channelOutcomeWords, formatSize, isActive, messageCountWords, progressFraction, progressWords, skippedLine, stepNow, tooBigWarning, uploadProblem } from './format';
+import { StatusBadge } from '../../components/StatusBadge';
+import { formatStamp } from '../../components/when';
 import { PageHeader } from '../../components/PageHeader';
 
 const failure = (e: unknown): string => (isApiError(e) ? e.message : 'Something went wrong. Try again.');
@@ -18,6 +20,7 @@ export function ImportScreen() {
   const runs = useQuery('imports', fetchImports);
   const teams = useQuery('import-teams', () => fetchTeams());
   const active = runs.status === 'ok' && runs.data.items.some((r) => isActive(r.status));
+  const now = stepNow(runs.status === 'ok' ? runs.data.items : []);
   const reloadRef = useRef(runs.reload);
   reloadRef.current = runs.reload;
   useEffect(() => {
@@ -30,22 +33,32 @@ export function ImportScreen() {
     <div className="imp-page" data-landmark="import">
       <PageHeader title="Import" />
       <p className="lede" data-landmark="lede">
-        Bring the history of Slack or Mattermost here: channels, messages, threads and reactions, each with the time it was written. People are matched by
-        email address. Someone who has no account here yet keeps their messages under their name with "(imported)", and takes them over the day they
-        sign in with the same email address. Nothing is written until you have read a dry run and pressed Start.
+        Bring the history of Slack or Mattermost here. People are matched by email. Nothing is written until you have read a dry run and pressed Start.
       </p>
+
+      <ol className="imp-steps" aria-label="The three steps of an import" data-testid="import-steps">
+        {IMPORT_STEPS.map((st, i) => (
+          <li key={st.id} className={`imp-step${st.id === now ? ' now' : ''}`} aria-current={st.id === now ? 'step' : undefined} data-step={st.id}>
+            <span className="imp-step-n" aria-hidden="true">{i + 1}</span>
+            <span className="imp-step-t"><b>{st.title}</b><span>{st.text}</span></span>
+          </li>
+        ))}
+      </ol>
 
       <Uploader teams={teams.status === 'ok' ? teams.data.teams.map((t) => ({ slug: t.slug, name: t.name })) : []} onUploaded={runs.reload} />
 
-      <QueryView q={runs}>
-        {({ items }) =>
-          items.length === 0 ? (
-            <p className="fld-hint" data-testid="import-empty">No import yet.</p>
-          ) : (
-            items.map((run) => <RunCard key={run.id} run={run} onChange={runs.reload} />)
-          )
-        }
-      </QueryView>
+      <section className="box imp-past" aria-labelledby="imp-past" data-landmark="import-past">
+        <h2 className="box-h" id="imp-past">Past imports</h2>
+        <QueryView q={runs}>
+          {({ items }) =>
+            items.length === 0 ? (
+              <p className="fld-hint" data-testid="import-empty">No import yet. Each upload and its report is listed here.</p>
+            ) : (
+              items.map((run) => <RunCard key={run.id} run={run} onChange={runs.reload} />)
+            )
+          }
+        </QueryView>
+      </section>
     </div>
   );
 }
@@ -56,12 +69,25 @@ function Uploader({ teams, onUploaded }: { teams: { slug: string; name: string }
   const [file, setFile] = useState<File | null>(null);
   const [fraction, setFraction] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const chosen = team || teams[0]?.slug || '';
   const warning = file ? tooBigWarning(file.size) : null;
+  const pick = (f: File | null): void => {
+    setFile(f);
+    setProblem(null);
+  };
+  const drop = (e: DragEvent<HTMLLabelElement>): void => {
+    e.preventDefault();
+    setOver(false);
+    if (fraction === null) pick(e.dataTransfer.files[0] ?? null);
+  };
 
   const submit = (): void => {
-    if (!file || !chosen) return;
+    const why = uploadProblem(source, file, chosen);
+    setProblem(why);
+    if (why || !file) return;
     setError(null);
     setFraction(0);
     const controller = new AbortController();
@@ -69,7 +95,7 @@ function Uploader({ teams, onUploaded }: { teams: { slug: string; name: string }
     uploadImportArchive({ source, team: chosen, file }, setFraction, controller.signal).then(
       () => {
         setFraction(null);
-        setFile(null);
+        pick(null);
         onUploaded();
       },
       (e: unknown) => {
@@ -91,7 +117,7 @@ function Uploader({ teams, onUploaded }: { teams: { slug: string; name: string }
       >
         <div className="fld">
           <label htmlFor="imp-source">Where from</label>
-          <select id="imp-source" data-testid="import-source" value={source} disabled={fraction !== null} onChange={(e) => { setSource(e.target.value as ImportSource); setFile(null); }}>
+          <select id="imp-source" data-testid="import-source" value={source} disabled={fraction !== null} onChange={(e) => { setSource(e.target.value as ImportSource); pick(null); }}>
             {IMPORT_SOURCES.map((s) => <option key={s} value={s}>{SOURCE_NAMES[s]}</option>)}
           </select>
           <div className="fld-hint">{SOURCE_HELP[source]}</div>
@@ -104,9 +130,29 @@ function Uploader({ teams, onUploaded }: { teams: { slug: string; name: string }
           <div className="fld-hint">The channels are made in this team. A private channel gets only the people the export lists for it who are also on this team.</div>
         </div>
         <div className="fld">
-          <label htmlFor="imp-file">Export file</label>
-          <input id="imp-file" data-testid="import-file" type="file" accept={SOURCE_ACCEPT[source]} disabled={fraction !== null} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          {file ? <div className="fld-hint" data-vt-mask>{file.name}, {formatSize(file.size)}</div> : null}
+          <span className="fld-label" id="imp-file-label">Export file</span>
+          <label
+            htmlFor="imp-file"
+            className={`imp-drop${over ? ' over' : ''}${file ? ' has' : ''}`}
+            data-testid="import-drop"
+            onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+            onDragLeave={() => setOver(false)}
+            onDrop={drop}
+          >
+            <input id="imp-file" className="imp-file-input" aria-describedby="imp-limits" data-testid="import-file" type="file" accept={SOURCE_ACCEPT[source]} disabled={fraction !== null} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+            {file ? (
+              <span className="imp-drop-t" data-vt-mask>
+                <b>{file.name}</b>
+                <span>{formatSize(file.size)}. Choose another file to replace it.</span>
+              </span>
+            ) : (
+              <span className="imp-drop-t">
+                <b>Drop the {SOURCE_NAMES[source]} export here, or choose a file</b>
+                <span>{SOURCE_TYPES[source][0]!.toUpperCase()}{SOURCE_TYPES[source].slice(1)}.</span>
+              </span>
+            )}
+          </label>
+          <div className="fld-hint" id="imp-limits">Up to {formatSize(DEFAULT_LIMIT_BYTES)} unless the person who runs your server set another limit. Uploading may take a while on a big file: keep this page open until it says it is done.</div>
           {warning ? <div className="fld-hint">{warning}</div> : null}
         </div>
         {error ? <Alert>{error}</Alert> : null}
@@ -116,10 +162,11 @@ function Uploader({ teams, onUploaded }: { teams: { slug: string; name: string }
           </div>
         ) : null}
         <div className="imp-actions">
-          <button type="submit" className="btn primary" data-testid="import-upload" disabled={!file || !chosen || fraction !== null}>
+          <button type="submit" className="btn primary" data-testid="import-upload" disabled={fraction !== null} aria-describedby={problem ? 'imp-problem' : undefined}>
             {fraction !== null ? `Uploading ${Math.round(fraction * 100)} %` : 'Upload'}
           </button>
           {fraction !== null ? <button type="button" className="btn" onClick={() => abort.current?.abort()}>Stop uploading</button> : null}
+          {problem ? <span id="imp-problem" className="imp-problem" role="alert" data-testid="import-problem">{problem}</span> : null}
         </div>
       </form>
     </section>
@@ -148,12 +195,12 @@ function RunCard({ run, onChange }: { run: ImportRun; onChange: () => void }) {
   const fraction = progressFraction(run);
 
   return (
-    <section className="box imp-run" aria-labelledby={`imp-${run.id}`} data-testid={`import-run-${run.id}`} data-status={run.status} data-landmark="import-run">
-      <h2 className="box-h" id={`imp-${run.id}`}>
-        {SOURCE_NAMES[run.source]} export <span className="imp-status" data-status={run.status}>{STATUS_WORDS[run.status]}</span>
-      </h2>
+    <section className="imp-run" aria-labelledby={`imp-${run.id}`} data-testid={`import-run-${run.id}`} data-status={run.status} data-landmark="import-run">
+      <h3 className="imp-run-h" id={`imp-${run.id}`}>
+        {SOURCE_NAMES[run.source]} export <span className="imp-status" data-status={run.status}><StatusBadge tone={STATUS_TONE[run.status]}>{STATUS_WORDS[run.status]}</StatusBadge></span>
+      </h3>
       <div className="imp-meta d" data-vt-mask>
-        {run.fileName}, {formatSize(run.size)}, into {run.teamSlug || 'a team'}, uploaded {new Date(run.createdAt).toLocaleString()}
+        {run.fileName}, {formatSize(run.size)}, into {run.teamSlug || 'a team'}, uploaded {formatStamp(run.createdAt)}
       </div>
       {isActive(run.status) ? (
         <div className="imp-working">
@@ -174,7 +221,7 @@ function RunCard({ run, onChange }: { run: ImportRun; onChange: () => void }) {
         ) : null}
         {can.start && confirming ? (
           <>
-            <span className="imp-confirm">This writes channels and messages into the workspace. Start now?</span>
+            <span className="imp-confirm">This writes channels and messages into the workspace and cannot be undone. Start now?</span>
             <button type="button" className="btn primary" data-testid="import-start-confirm" disabled={busy} onClick={() => void act(() => startImport(run.id))}>Yes, start</button>
             <button type="button" className="btn" disabled={busy} onClick={() => setConfirming(false)}>Not yet</button>
           </>

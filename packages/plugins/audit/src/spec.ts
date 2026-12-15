@@ -273,6 +273,12 @@ export const MAPPERS: Readonly<Record<string, Mapper>> = {
     target: of('invitation', uuid(e['invitationId'])),
     reason: `As ${words(e['role']) ?? 'a member'}`,
   }),
+  'workspace.invitation.revoked': (e) => ({
+    action: 'invitation.revoked',
+    teamId: team(e['teamId']),
+    target: of('invitation', uuid(e['invitationId'])),
+    reason: e['reason'] === 'resent' ? 'Replaced by a new invitation' : null,
+  }),
   'workspace.invitation.accepted': (e) => ({
     action: 'invitation.accepted',
     who: person(e['personId']),

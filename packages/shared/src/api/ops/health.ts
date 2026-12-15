@@ -14,6 +14,8 @@ export const OpsVolume = z.object({
   totalBytes: z.number().nonnegative(),
   freeBytes: z.number().nonnegative(),
   usedPercent: z.number().min(0).max(100),
+  /** The id of the disk the folder sits on (two folders on one disk share it, so a page can count that disk once). Absent from an older server or a disk that cannot say. */
+  device: z.string().min(1).max(40).optional(),
 });
 export type OpsVolume = z.infer<typeof OpsVolume>;
 

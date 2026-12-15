@@ -66,6 +66,7 @@ export const ABUSE_ROUTES: readonly AbuseRoute[] = [
   // Tokens and secrets a person mints for a bot, a runner, a webhook or an embedded app.
   r('POST', '/api/teams/:slug/invitations', 30, 'person'),
   r('POST', '/api/invitations', 30, 'person'),
+  r('POST', '/api/workspace/invitations/:id/resend', 30, 'person'),
   r('POST', '/api/teams/:slug/bots/:botSlug/pairing-tokens', 10, 'person'),
   r('POST', '/api/teams/:slug/bots/:botSlug/pairing-tokens/rotate', 10, 'person'),
   r('DELETE', '/api/teams/:slug/bots/:botSlug/pairing-tokens', 30, 'person'),

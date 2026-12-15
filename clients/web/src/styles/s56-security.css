@@ -1,0 +1,424 @@
+/* Settings review fixes (P56-01), area: security. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined.
+   Pages: Data protection (`gr-`) and Domain & HTTPS (`https-`). Rules sit after the older rules they refine (guardrails.css, https.css are imported first). */
+
+/* ---------- Data protection ---------- */
+
+/* the grid's gap spaces the cards, so a card has no margin of its own here */
+.gr-page {
+  min-width: 0;
+}
+
+.gr-page .block {
+  margin-bottom: 0;
+}
+
+.gr-explain {
+  margin: 0 0 10px;
+  color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.gr-lead,
+.gr-save-model {
+  margin: 0 0 12px;
+}
+
+.gr-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px 18px;
+  margin: 0 0 10px;
+}
+
+.gr-legend > div {
+  min-width: 0;
+}
+
+.gr-legend dt {
+  color: var(--ink);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.gr-legend dd {
+  margin: 0;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+/* the detector table: the descriptions are the point, so they are readable (muted, not faint) */
+.gr-table {
+  margin-top: 4px;
+}
+
+.gr-table .gr-group-row th {
+  padding: 8px 15px;
+  background: var(--shell);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+.gr-group-title {
+  margin-right: 10px;
+  font-weight: 600;
+}
+
+.gr-group-note {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.gr-table td.gr-desc {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.gr-table td:last-child {
+  width: 300px;
+}
+
+.gr-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.gr-eff {
+  margin-top: 5px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.gr-saved {
+  min-width: 3.4em;
+  font-size: var(--fs-caption);
+}
+
+.gr-onoff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-caption);
+}
+
+.gr-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.gr-why {
+  font-size: var(--fs-caption);
+}
+
+/* one width for every form on the page: Add a pattern and Try it */
+.gr-form {
+  max-width: 640px;
+}
+
+.gr-new {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.gr-ptest-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.gr-ptest-answer {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: var(--fs-small);
+}
+
+/* lighter placeholders, so an example does not look like a saved value */
+.gr-page .fld input::placeholder,
+.gr-page .fld textarea::placeholder {
+  color: var(--faint);
+  opacity: 0.7;
+}
+
+/* a team's limit: name, state and switch together, the fields behind a fold when there are many teams */
+.gr-team-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.gr-team-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.gr-team-more summary {
+  margin-bottom: 8px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.gr-callout-p {
+  margin: 0 0 6px;
+}
+
+.gr-callout-p:last-child {
+  margin-bottom: 0;
+}
+
+/* phone: the detector table becomes a stack, one detector to a card; nothing scrolls sideways */
+@media (width <= 640px) {
+  .gr-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .gr-table,
+  .gr-table tbody,
+  .gr-table tr,
+  .gr-table th,
+  .gr-table td {
+    display: block;
+  }
+
+  .gr-table td,
+  .gr-table td:last-child {
+    width: auto;
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  .gr-det {
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .gr-table .gr-group-row th {
+    display: block;
+  }
+
+  .gr-group-title {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  /* the detector's name is the row's heading, so its cell has no label; the other two put their label on a line of its own with a small gap */
+  .gr-table td::before {
+    content: none;
+  }
+
+  .gr-det td.gr-desc::before,
+  .gr-det td:last-child::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    color: var(--mute);
+    font-size: var(--fs-caption);
+  }
+
+  .gr-det td.gr-desc {
+    margin-top: 4px;
+  }
+
+  .gr-det td:last-child {
+    margin-top: 8px;
+  }
+
+  /* the group heading runs edge to edge, in line with the rows under it (the shared stacked-table rule pads every row) */
+  .gr-table .gr-group-row {
+    padding: 0;
+  }
+
+  .gr-ptest-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* the sample's button is as big as Add pattern, not stretched to the row */
+  .gr-ptest-row .btn {
+    justify-self: start;
+  }
+}
+
+/* ---------- Domain & HTTPS ---------- */
+
+/* the cards sit 12px apart (they touched before) and may shrink below their content: nothing here sets the page's width */
+.https-page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.https-page > * {
+  min-width: 0;
+}
+
+.https-page .callout {
+  margin-bottom: 0;
+}
+
+.https-page .box {
+  overflow-wrap: anywhere;
+}
+
+.https-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.https-fact {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+  font-size: var(--fs-small);
+}
+
+.https-fact dt {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  padding-top: 2px;
+}
+
+.https-fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* a value that wraps rather than widening the card (an app address has no spaces to break at) */
+.https-value {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--shell);
+  font-size: var(--fs-caption);
+  overflow-wrap: break-word;
+}
+
+/* a placeholder such as <team> stays in one piece; the line breaks after a slash or a dot instead */
+.https-ph {
+  white-space: nowrap;
+}
+
+.https-copy {
+  flex: none;
+}
+
+/* "Checks" is a word: it never breaks in the middle, so the time and the button wrap under it instead */
+.https-page .box-h {
+  flex-wrap: wrap;
+  overflow-wrap: normal;
+}
+
+.https-run {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+
+.https-st {
+  padding-top: 1px;
+}
+
+.https-what {
+  min-width: 0;
+}
+
+.https-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.https-opt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.https-opt[data-recommended] {
+  margin: 0 -8px;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--ok-wash);
+}
+
+.https-opt-sum {
+  margin-top: 2px;
+}
+
+/* a command: scrolls inside its own box, copy button beside it (below it on a phone) */
+.https-cmdbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+}
+
+.https-cmdbox .https-cmd {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mute) var(--rule);
+
+  /* an edge that fades where more text is hidden, so a clipped command reads as scrollable (the plain cover colours slide away at each end) */
+  background:
+    linear-gradient(to right, var(--shell), var(--shell)) left center / 24px 100% no-repeat local,
+    linear-gradient(to left, var(--shell), var(--shell)) right center / 24px 100% no-repeat local,
+    linear-gradient(to right, var(--rule), transparent) left center / 16px 100% no-repeat scroll,
+    linear-gradient(to left, var(--rule), transparent) right center / 16px 100% no-repeat scroll;
+  background-color: var(--shell);
+}
+
+@media (width <= 640px) {
+  .https-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .https-fact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .https-cmdbox {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .https-page .box-h .push {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .https-cmdbox .https-copy {
+    align-self: flex-start;
+  }
+}

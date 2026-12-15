@@ -1,0 +1,240 @@
+/* Settings, shared pieces (P56-01): one status badge, one callout, one danger zone, one select, one readable disabled button, numbers on the right.
+   Classes: `st-`, `callout`, `danger-zone`, `confirm-`, `sel`, `num`, `dz-`. Scoped under `.settings-main` where it changes a bare element, so no other screen moves. */
+
+/* ---- status badge: a dot and a word ---- */
+.st-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.st-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.st-badge.ok {
+  border-color: var(--ok-border);
+  background: var(--ok-wash);
+  color: var(--ok-ink);
+}
+
+.st-badge.warn {
+  border-color: var(--warn-border);
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+.st-badge.bad {
+  border-color: var(--alert-border);
+  background: var(--alert-wash);
+  color: var(--alert-ink);
+}
+
+.st-badge.info {
+  border-color: var(--rule);
+  background: var(--shell);
+  color: var(--ink);
+}
+
+.st-badge.off .st-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+
+/* ---- callout ---- */
+.callout {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--shell);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.callout-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ico, var(--mute));
+  color: var(--surface);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+.callout.warn {
+  --ico: var(--warn-ink);
+
+  border-color: var(--warn-border);
+  background: var(--warn-wash);
+}
+
+.callout.bad {
+  --ico: var(--alert-ink);
+
+  border-color: var(--alert-border);
+  background: var(--alert-wash);
+}
+
+.callout-title {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.callout-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- danger zone ---- */
+.danger-zone {
+  margin: 28px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--alert-border);
+  border-radius: var(--radius-md);
+}
+
+.danger-title {
+  margin: 0 0 8px;
+  color: var(--alert-ink);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.dz-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.dz-row + .dz-row {
+  border-top: 1px solid var(--rule);
+}
+
+.dz-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.dz-text b {
+  display: block;
+  color: var(--ink);
+}
+
+/* a quiet destructive button that turns red only on hover or focus, for a row that must not shout */
+.btn.danger-quiet {
+  color: var(--alert-ink);
+}
+
+.btn.danger-quiet:focus-visible,
+.btn.danger-quiet:hover:not(:disabled) {
+  border-color: var(--alert);
+  background: var(--alert-wash);
+}
+
+/* ---- confirm dialog ---- */
+.confirm-body {
+  display: grid;
+  gap: 8px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.confirm-body p {
+  margin: 0;
+}
+
+.confirm-type {
+  margin-top: 12px;
+}
+
+/* ---- disabled buttons stay readable: a pale outline with the real label, not a dark block ---- */
+.settings-main .btn:disabled,
+.settings-main .btn.primary:disabled {
+  border-color: var(--rule);
+  background: var(--shell);
+  color: var(--mute);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.settings-main .btn.danger:disabled {
+  border-color: var(--alert-border);
+  background: var(--alert-wash);
+  color: var(--alert-ink);
+  opacity: 0.7;
+}
+
+/* ---- one select: the height and edge of an input ---- */
+.settings-main select {
+  min-height: 36px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--control-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-body);
+}
+
+.settings-main select:disabled {
+  color: var(--mute);
+  cursor: not-allowed;
+}
+
+/* ---- numbers sit on the right and line up ---- */
+.settings-main th.num,
+.settings-main td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- a code block that scrolls inside itself instead of widening the page ---- */
+.settings-main pre,
+.settings-main .scroll-code {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* a value that must wrap (an address, a long id) rather than push the page sideways */
+.wrap-any {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- the settings menu says whose settings a group holds ---- */
+.tgrp-eyebrow {
+  margin: 14px 10px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  color: var(--mute);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

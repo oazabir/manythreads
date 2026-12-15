@@ -45,17 +45,22 @@ test('Omar creates Engineering from the template, invites Nadia and Rafi, and ta
   await expect(people.locator('[data-person]')).toHaveCount(3);
   await expect(people.locator(`[data-person="${personaEmail('omar')}"]`).getByLabel(/Team role for/)).toHaveValue('lead');
 
-  // the stored template definition shows the channels as text
+  // the roster keeps one line that points at the template; the whole definition is on the Template page only
+  await expect(page.locator('[data-landmark="template-definition"]')).toHaveCount(0);
+  await expect(page.getByTestId('roster-template-link')).toContainText('Created from the Engineering template');
+  await page.getByRole('link', { name: 'View template' }).click();
   const definition = page.locator('[data-landmark="template-definition"]');
   for (const channel of ['#general', '#dev', '#releases', '#incidents', '#alerts', '#standup']) {
     await expect(definition).toContainText(channel);
   }
   await expect(definition).toContainText('Brain');
+  await page.goto('/settings/team/platform/roster');
 
   // tag Rafi
   const rafi = people.locator(`[data-person="${personaEmail('rafi')}"]`);
-  await rafi.getByLabel(/^Tag for /).fill('role:release-manager');
   await rafi.getByRole('button', { name: /^Add tag to / }).click();
+  await rafi.getByLabel(/^Tag for /).fill('role:release-manager');
+  await rafi.getByRole('button', { name: /^Save tag for / }).click();
   await expect(rafi.locator('.tagx', { hasText: 'release-manager' })).toHaveCount(1);
   await expect(people.locator(`[data-person="${personaEmail('nadia')}"] .tagx`)).toHaveCount(0);
 

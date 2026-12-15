@@ -41,7 +41,7 @@ test('with no single sign-on provider the admin cannot turn the member password 
   await box.getByRole('switch', { name: 'Members can sign in with a password' }).click();
   await expect(box.getByRole('alert')).toContainText('single sign-on');
   await expect(box.getByRole('switch', { name: 'Members can sign in with a password' })).toHaveAttribute('aria-checked', 'true');
-  await expect(box).toContainText('on');
+  await expect(box.locator('.ppl-state')).toHaveText('On');
 });
 
 test('the admin adds single sign-on and turns the member password form off; it sticks after a reload', async ({ page, playwright }) => {
@@ -56,10 +56,10 @@ test('the admin adds single sign-on and turns the member password form off; it s
 
   const box = await adminOnSignInSettings(page, playwright);
   await box.getByRole('switch', { name: 'Members can sign in with a password' }).click();
-  await expect(box).toContainText('off for members');
+  await expect(box.locator('.ppl-state')).toHaveText('Off');
   await expect(box.getByRole('alert')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('[data-landmark="provider-password"]')).toContainText('off for members');
+  await expect(page.locator('[data-landmark="provider-password"] .ppl-state')).toHaveText('Off');
   await expect(page.getByRole('switch', { name: 'Members can sign in with a password' })).toHaveAttribute('aria-checked', 'false');
 });
 

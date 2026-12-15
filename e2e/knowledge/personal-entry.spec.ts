@@ -51,16 +51,16 @@ test('the settings nav lists Bots and Personal for a member and not for a guest'
   const nadia = await openOn(browser, playwright, stack, 'nadia', '/account/profile');
   try {
     const nav = nadia.page.getByRole('navigation', { name: 'Settings' });
-    await expect(nav.getByRole('link', { name: 'Bots and Personal', exact: true })).toBeVisible();
-    await nav.getByRole('link', { name: 'Bots and Personal', exact: true }).click();
+    await expect(nav.getByRole('link', { name: 'Personal space access', exact: true })).toBeVisible();
+    await nav.getByRole('link', { name: 'Personal space access', exact: true }).click();
     await expect(nadia.page).toHaveURL(/\/account\/bots$/);
-    await expect(nav.getByRole('link', { name: 'Bots and Personal', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: 'Personal space access', exact: true })).toHaveAttribute('aria-current', 'page');
   } finally {
     await nadia.context.close();
   }
   const lena = await openOn(browser, playwright, stack, 'lena', '/account/profile');
   try {
-    await expect(lena.page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Bots and Personal' })).toHaveCount(0);
+    await expect(lena.page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Personal space access' })).toHaveCount(0);
   } finally {
     await lena.context.close();
   }

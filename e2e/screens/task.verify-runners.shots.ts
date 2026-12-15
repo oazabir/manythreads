@@ -24,7 +24,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
     await page.goto('/sign-in');
     await page.getByLabel('Email').fill(process.env['OMAR_EMAIL'] ?? '');
     await page.getByLabel('Password', { exact: true }).fill(process.env['OMAR_PASSWORD'] ?? '');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 20_000 });
     await page.goto('/settings/workspace/runners');
     await page.waitForTimeout(3500);
@@ -71,7 +71,7 @@ for (const [name, path] of [['board', '/t/engineering/boards'], ['threads', '/t/
     await page.goto('/sign-in');
     await page.getByLabel('Email').fill(process.env['OMAR_EMAIL'] ?? '');
     await page.getByLabel('Password', { exact: true }).fill(process.env['OMAR_PASSWORD'] ?? '');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 20_000 });
     await page.goto(path);
     await page.waitForTimeout(3500);

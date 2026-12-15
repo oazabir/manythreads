@@ -27,7 +27,7 @@ test('the account row opens Profile in the settings layout', async ({ browser, p
     const nav = page.getByRole('navigation', { name: 'Settings' });
     // (the team's own settings group has a Connections link too: the account group is the one read here)
     const account = nav.getByLabel('Account', { exact: true });
-    for (const label of ['Profile', 'Notifications', 'Connections', 'Security', 'Bots and Personal', 'Routines', 'Action items']) await expect(account.getByRole('link', { name: label, exact: true })).toBeVisible();
+    for (const label of ['Profile', 'Notifications', 'My connections', 'Security', 'Personal space access', 'Routines', 'Action items']) await expect(account.getByRole('link', { name: label, exact: true })).toBeVisible();
     // the page you are on is the one marked current (a screen reader hears "current page")
     await expect(nav.getByRole('link', { name: 'Profile', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: 'Security', exact: true })).not.toHaveAttribute('aria-current', 'page');
@@ -90,7 +90,7 @@ test('a guest sees only the Account pages in the settings layout', async ({ brow
     const groups = await page.locator('#settings-section optgroup').evaluateAll((os) => os.map((o) => (o as HTMLOptGroupElement).label));
     expect(groups).toEqual(['Account']);
     const options = await page.locator('#settings-section option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).label));
-    expect(options).toEqual(['Profile', 'Appearance', 'Notifications', 'Connections', 'Chat apps', 'Security']);
+    expect(options).toEqual(['Profile', 'Appearance', 'Notifications', 'My connections', 'My chat apps', 'Security']);
     expect(options).not.toContain('Routines');
     expect(options).not.toContain('Action items');
     if (!isMobile) {

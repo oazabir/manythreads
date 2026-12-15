@@ -38,7 +38,7 @@ test.describe('router navigation', () => {
       await expect(page).toHaveURL(/\/sign-in\?return=%2Faccount%2Fsecurity$/);
       await page.getByLabel('Email').fill(personaEmail('nadia'));
       await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page).toHaveURL(/\/account\/security$/);
       // the sign-in step replaced its history entry, so the page is still there after a reload and Back does not land on the sign-in form
       await page.reload();

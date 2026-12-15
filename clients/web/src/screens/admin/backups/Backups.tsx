@@ -4,11 +4,35 @@ import { fetchBackups, runBackup, saveBackups, testBackupS3 } from '../../../api
 import { isApiError } from '../../../api/client';
 import { useQuery } from '../../../app/useQuery';
 import { PageHeader } from '../../../components/PageHeader';
+import { Callout, StatusBadge } from '../../../components/StatusBadge';
 import { QueryView } from '../../../components/states';
 import '../../../styles/admin-backups.css';
-import { DESTINATION_TEXT, MINUTES, WEEKDAYS, bucketError, clockText, daysText, jobText, nextText, resultText, runLine, scheduleError, whenText } from './words';
+import { SaveRow, useFlash } from '../SaveRow';
+import {
+  DESTINATION_TEXT,
+  WEEKDAYS,
+  bucketError,
+  clockText,
+  daysText,
+  jobText,
+  keptRunIds,
+  nb,
+  kindText,
+  nextText,
+  resultText,
+  resultTone,
+  restoreCommands,
+  scheduleError,
+  sizeText,
+  summaryStatus,
+  summaryText,
+  timeOptions,
+  whenAgo,
+  whenText,
+  whereText,
+} from './words';
 
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
+const PAGE = 10;
 
 /**
  * Settings → Workspace → Backups (P45-01): when the install is backed up, how many backups are kept, and where they go: the cluster's backup volume or an S3-compatible bucket.
@@ -72,7 +96,7 @@ function BackupForm({ initial }: { initial: BackupsState }) {
   const [state, setState] = useState(initial);
   const [form, setForm] = useState(() => formOf(initial));
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useFlash();
   const [failure, setFailure] = useState<string | null>(null);
   const [test, setTest] = useState<{ ok: boolean; message: string } | 'running' | null>(null);
 
@@ -81,6 +105,10 @@ function BackupForm({ initial }: { initial: BackupsState }) {
   const bucketProblem = bucketError({ ...form, secretSet: state.settings.s3.secretSet });
   const invalid = scheduleProblem !== null || (form.destination === 's3' && bucketProblem !== null);
   const open = state.runs.some((r) => r.state !== 'done');
+  const [shown, setShown] = useState(PAGE);
+  const kept = keptRunIds(state.runs, state.settings.retention);
+  const status = summaryStatus(state.runs);
+  const savedWhere = whereText(state.settings.destination);
 
   // While a backup waits or runs, look again every few seconds.
   useEffect(() => {
@@ -148,52 +176,67 @@ function BackupForm({ initial }: { initial: BackupsState }) {
 
   return (
     <>
+      {state.settings.destination === 'pvc' ? (
+        <Callout tone="warn" title="Not off-machine: you lose these backups if this machine is lost." testId="backup-offmachine-warning">
+          Backups are going only to a volume of this cluster, on the same machine as your data. They protect you from a mistake, not from losing the machine. Choose S3-compatible storage under “Where backups go” to keep a copy somewhere else.
+        </Callout>
+      ) : null}
+
       <section className="box" aria-labelledby="bu-job-title" data-testid="backup-job">
-        <h2 className="box-h" id="bu-job-title">Backup job</h2>
+        <h2 className="box-h" id="bu-job-title">Status <StatusBadge tone={status.tone} testId="backup-status">{status.label}</StatusBadge></h2>
         <div className="bu-body">
+          <p className="bu-note bu-summary" data-testid="backup-summary" data-vt-mask>{summaryText(state.runs)}</p>
           <p className="bu-note" data-testid="backup-job-status" data-vt-mask>{jobText(state.job)}</p>
           <p className="bu-note">The job runs in the cluster. Every five minutes it asks this page whether a backup is due, takes it, and reports back.</p>
+          <div className="bu-actions">
+            <button type="button" className="btn" data-testid="backup-now" disabled={open || dirty} onClick={() => void backUpNow()}>{open ? 'Waiting…' : 'Back up now'}</button>
+            <span className="bu-note" data-testid="backup-now-note">
+              {dirty ? 'You have unsaved changes. Save them first: Back up now uses the saved settings.' : `Uses the saved settings: destination ${savedWhere}.`}
+            </span>
+          </div>
+          {failure ? <p className="bu-error" role="alert">{failure}</p> : null}
         </div>
       </section>
 
-      <form onSubmit={save} noValidate>
-        <section className="box" aria-labelledby="bu-when-title" data-testid="backup-schedule">
-          <h2 className="box-h" id="bu-when-title">Schedule</h2>
-          <div className="bu-body">
+      <form className="box" onSubmit={save} noValidate aria-labelledby="bu-settings-title" data-testid="backup-settings">
+        <h2 className="box-h" id="bu-settings-title">Schedule and destination</h2>
+        <div className="bu-body">
+          <div data-testid="backup-schedule">
             <label className="check" htmlFor="bu-on">
               <input id="bu-on" type="checkbox" data-testid="backup-enabled" checked={form.enabled} onChange={(e) => edit({ enabled: e.target.checked })} /> Back up on a schedule
             </label>
-            <fieldset className="bu-days" disabled={!form.enabled}>
-              <legend>Days</legend>
-              {WEEKDAYS.map((name, d) => (
-                <label key={name} className="check bu-day" htmlFor={`bu-d${d}`}>
-                  <input
-                    id={`bu-d${d}`}
-                    type="checkbox"
-                    data-testid={`backup-day-${d}`}
-                    checked={form.weekdays.includes(d)}
-                    onChange={(e) => edit({ weekdays: e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((x) => x !== d) })}
-                  />{' '}
-                  {name.slice(0, 3)}
-                </label>
-              ))}
-            </fieldset>
+            {form.enabled ? (
+              <fieldset className="bu-days">
+                <legend>Days</legend>
+                {WEEKDAYS.map((name, d) => (
+                  <label key={name} className="check bu-day" htmlFor={`bu-d${d}`}>
+                    <input
+                      id={`bu-d${d}`}
+                      type="checkbox"
+                      data-testid={`backup-day-${d}`}
+                      checked={form.weekdays.includes(d)}
+                      onChange={(e) => edit({ weekdays: e.target.checked ? [...form.weekdays, d] : form.weekdays.filter((x) => x !== d) })}
+                    />{' '}
+                    {name.slice(0, 3)}
+                  </label>
+                ))}
+              </fieldset>
+            ) : <p className="bu-note">Scheduled backups are off. Turn them on to choose days and a time.</p>}
             <div className="bu-when">
-              <div className="fld">
-                <label htmlFor="bu-hour">Hour (UTC)</label>
-                <select id="bu-hour" data-testid="backup-hour" value={form.hour} disabled={!form.enabled} onChange={(e) => edit({ hour: Number(e.target.value) })}>
-                  {HOURS.map((h) => <option key={h} value={h}>{String(h).padStart(2, '0')}</option>)}
-                </select>
-              </div>
-              <div className="fld">
-                <label htmlFor="bu-minute">Minute</label>
-                <select id="bu-minute" data-testid="backup-minute" value={form.minute} disabled={!form.enabled} onChange={(e) => edit({ minute: Number(e.target.value) })}>
-                  {(MINUTES.includes(form.minute as 0) ? MINUTES : [...MINUTES, form.minute]).map((m) => <option key={m} value={m}>{String(m).padStart(2, '0')}</option>)}
-                </select>
-              </div>
+              {form.enabled ? (
+                <div className="fld">
+                  <label htmlFor="bu-time">Time (UTC)</label>
+                  <select id="bu-time" data-testid="backup-time" value={clockText(form.hour, form.minute)} onChange={(e) => { const [h, m] = e.target.value.split(':'); edit({ hour: Number(h), minute: Number(m) }); }}>
+                    {timeOptions(form).map((o) => <option key={o.value} value={o.value}>{o.value}</option>)}
+                  </select>
+                </div>
+              ) : null}
               <div className="fld">
                 <label htmlFor="bu-keep">Backups kept</label>
-                <input id="bu-keep" type="number" inputMode="numeric" min={1} max={60} data-testid="backup-retention" value={form.retention} onChange={(e) => edit({ retention: e.target.value })} />
+                <div className="fld-row ops-unit">
+                  <input id="bu-keep" type="number" inputMode="numeric" min={1} max={60} data-testid="backup-retention" value={form.retention} onChange={(e) => edit({ retention: e.target.value })} />
+                  <span className="fld-suffix">backups</span>
+                </div>
               </div>
             </div>
             <p className="bu-note">Each backup holds the whole database, so it takes room. When there are more than this, the oldest are removed after a good backup.</p>
@@ -202,11 +245,9 @@ function BackupForm({ initial }: { initial: BackupsState }) {
               {dirty ? 'Save to see when the next backup is.' : nextText(state.settings, state.job.connected)}
             </p>
           </div>
-        </section>
 
-        <section className="box" aria-labelledby="bu-where-title" data-testid="backup-destination">
-          <h2 className="box-h" id="bu-where-title">Where backups go</h2>
-          <div className="bu-body">
+          <div data-testid="backup-destination">
+            <h3 className="bu-sub" id="bu-where-title">Where backups go</h3>
             <fieldset className="bu-choices">
               <legend className="bu-sr">Destination</legend>
               {BACKUP_DESTINATIONS.map((d) => (
@@ -271,13 +312,7 @@ function BackupForm({ initial }: { initial: BackupsState }) {
               ) : null}
             </div>
           </div>
-        </section>
-
-        {failure ? <p className="bu-error" role="alert">{failure}</p> : null}
-        <div className="bu-actions">
-          <button type="submit" className="btn primary" data-testid="backup-save" disabled={!dirty || invalid || busy}>{busy ? 'Saving…' : 'Save'}</button>
-          <button type="button" className="btn" data-testid="backup-now" disabled={open || dirty} onClick={() => void backUpNow()}>{open ? 'Waiting…' : 'Back up now'}</button>
-          <span className="bu-note" role="status">{saved && !dirty ? 'Saved.' : ''}</span>
+          <SaveRow changed={dirty} invalid={invalid} busy={busy} saved={saved} saveTestId="backup-save" className="bu-actions" />
         </div>
       </form>
 
@@ -287,18 +322,51 @@ function BackupForm({ initial }: { initial: BackupsState }) {
           {state.runs.length === 0 ? (
             <p className="bu-note">No backup has run yet.</p>
           ) : (
-            <table className="bu-table" data-vt-mask>
-              <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">Details</th></tr></thead>
-              <tbody>
-                {state.runs.map((r) => (
-                  <tr key={r.id} data-testid="backup-run">
-                    <td>{whenText(r)}{r.trigger === 'manual' ? ' (asked for)' : ''}</td>
-                    <td>{resultText(r)}</td>
-                    <td>{[r.setName ?? '', runLine(r)].filter((x) => x !== '').join(' · ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              <p className="bu-note">There is no download button: a backup stays on the cluster volume or in your bucket, and the restore tool reads it from there. Open “How to restore” on a row for the commands.</p>
+              <table className="ops-table ops-stack bu-table" data-vt-mask>
+                <thead>
+                  <tr><th scope="col">When</th><th scope="col">Kind</th><th scope="col">Where</th><th scope="col" className="num">Size</th><th scope="col">Result</th><th scope="col">Still kept</th><th scope="col">Restore</th></tr>
+                </thead>
+                <tbody>
+                  {state.runs.slice(0, shown).map((r) => {
+                    const good = r.state === 'done' && r.result === 'ok' && r.setName !== null;
+                    const exists = kept.has(r.id);
+                    return (
+                      <tr key={r.id} data-testid="backup-run">
+                        <th scope="row" data-label="When"><span className="ops-val">{whenText(r)} <span className="bu-note">({whenAgo(r)})</span></span></th>
+                        <td data-label="Kind">{kindText(r)}</td>
+                        <td data-label="Where">{whereText(r.destination)}</td>
+                        <td className="num" data-label="Size"><span className="ops-val">{nb(sizeText(r.bytes))}</span></td>
+                        <td data-label="Result">
+                          <span className="ops-val">
+                            <StatusBadge tone={resultTone(r)}>{resultText(r)}</StatusBadge>
+                            {r.result === 'failed' && r.message ? <span className="bu-why">{r.message}</span> : null}
+                          </span>
+                        </td>
+                        <td data-label="Still kept">{good ? <StatusBadge tone={exists ? 'ok' : 'off'}>{exists ? 'Kept' : 'Removed'}</StatusBadge> : ''}</td>
+                        <td data-label="Restore">
+                          {good && exists ? (
+                            <details className="bu-restore" data-testid="backup-restore">
+                              <summary>How to restore</summary>
+                              <p className="bu-note">Run these from a machine that can reach the cluster with kubectl. Try a new namespace first. Backup name: <code>{r.setName}</code>.</p>
+                              <pre className="bu-cmd"><code>{restoreCommands(r).join('\n')}</code></pre>
+                              <p className="bu-note">Every step, and what is not in a backup, is in <code>docs/deploy/backup.md</code> under “Restore, step by step”.</p>
+                            </details>
+                          ) : good ? <span className="bu-note">Removed to keep only the newest {state.settings.retention}</span> : ''}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {state.runs.length > shown ? (
+                <div className="bu-actions">
+                  <button type="button" className="btn" data-testid="backup-history-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, state.runs.length - shown)} more</button>
+                  <span className="bu-note">Showing {shown} of {state.runs.length}.</span>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
       </section>

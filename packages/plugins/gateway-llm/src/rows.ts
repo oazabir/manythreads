@@ -76,7 +76,7 @@ export type LlmLimitRow = {
 export const LIMIT_COLUMNS =
   'id, workspace_id, scope, team_id, bot_id, budget_window, limit_usd, requests_per_minute, updated_at';
 
-export const toLlmLimit = (r: LlmLimitRow): LlmLimit =>
+export const toLlmLimit = (r: LlmLimitRow, spentUsd?: number | null): LlmLimit =>
   LlmLimit.parse({
     id: r.id,
     workspaceId: r.workspace_id,
@@ -87,5 +87,6 @@ export const toLlmLimit = (r: LlmLimitRow): LlmLimit =>
     // numeric arrives as a string from the driver (it would lose precision as a float), the entity wants a number.
     limitUsd: r.limit_usd === null ? null : Number(r.limit_usd),
     requestsPerMinute: r.requests_per_minute,
+    ...(spentUsd === undefined ? {} : { spentUsd }),
     updatedAt: r.updated_at.toISOString(),
   });

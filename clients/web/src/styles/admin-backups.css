@@ -102,32 +102,34 @@
   margin: 10px 0;
 }
 
-.bu-table {
-  width: 100%;
-  max-width: 100%;
-  margin-bottom: 12px;
-  border-collapse: collapse;
+.bu-sub {
+  margin: 16px 0 8px;
+  font-size: var(--fs-body);
+}
+
+.bu-summary {
+  color: var(--ink);
+  font-size: var(--fs-body);
+}
+
+.bu-why {
+  display: block;
+  margin-top: 4px;
+  color: var(--mute);
+}
+
+.bu-restore summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.bu-cmd {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--shell);
+  font-family: var(--mono);
   font-size: var(--fs-small);
-}
-
-.bu-table th,
-.bu-table td {
-  padding: 4px 8px;
-  border-bottom: 1px solid var(--hairline);
-  text-align: left;
-  vertical-align: top;
-}
-
-.bu-table thead th {
-  color: var(--faint);
-  font-weight: 600;
-}
-
-.bu-table td:last-child {
-  overflow-wrap: anywhere;
-}
-
-.bu-table th:nth-child(2),
-.bu-table td:nth-child(2) {
-  white-space: nowrap;
+  white-space: pre;
 }

@@ -9,7 +9,7 @@
 /* A check: its status word, then the title and detail (the shared .mrow keeps only 34px for the first column). */
 .https-row {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 150px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
   padding: 11px 15px;
@@ -18,26 +18,6 @@
 
 .https-row:last-child {
   border-bottom: 0;
-}
-
-.https-st {
-  font-size: var(--fs-tiny);
-}
-
-.https-st.ok {
-  color: var(--ok-ink);
-}
-
-.https-st.warn {
-  color: var(--warn-ink);
-}
-
-.https-st.fail {
-  color: var(--alert-ink);
-}
-
-.https-st.skipped {
-  color: var(--faint);
 }
 
 .https-opt {
@@ -50,7 +30,7 @@
   padding: 8px 10px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
-  background: var(--ok-wash);
+  background: var(--shell);
   color: var(--ink);
   font-size: var(--fs-caption);
   overflow-x: auto;

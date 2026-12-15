@@ -3,6 +3,7 @@ import { startFakeK8s, type FakeK8s } from '@manythreads/test-utils';
 import { expect, test } from '@playwright/test';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { apiOn, noSidewaysScroll, openFileSignin, openOn, PHONE } from '../support/stack-browser.ts';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * Workspace → Runners → Codex sign-in (PLAN P19-13) end to end, with no real cluster and no real login. A local double of the Kubernetes API (`startFakeK8s`) lets the
@@ -81,6 +82,7 @@ test('with pods on, the Codex card can be picked and a new runner waits for a si
     const row = page.locator('[data-testid="runner-row"][data-runner="codex-a"]');
     await expect(row).toBeVisible();
     await expect(row.getByTestId('runner-state')).toHaveText(/Waiting for sign-in/);
+    await openManage(row);
     await expect(row.getByTestId('runner-agent-signin-open')).toBeVisible();
     runnerAId = (await stack.sql<{ id: string }>("SELECT id FROM app.bot_runners WHERE name = 'codex-a'"))[0]!.id;
   } finally {

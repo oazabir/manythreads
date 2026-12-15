@@ -64,11 +64,11 @@ test('search, row menu change role, invite people', async ({ browser, playwright
     await dialog.getByLabel('Role').selectOption('admin');
     await dialog.getByRole('button', { name: 'Save role' }).click();
     await expect(dialog).toBeHidden();
-    await expect(rowOf(page, 'rafi@kahf.example')).toContainText('admin');
+    await expect(rowOf(page, 'rafi@kahf.example').getByRole('combobox', { name: 'Role for Rafi' })).toHaveValue('admin');
     await expect(page.getByTestId('member-note')).toContainText('Rafi is now an admin.');
     // it was saved on the server, not only drawn: a reload still shows it
     await page.reload();
-    await expect(rowOf(page, 'rafi@kahf.example')).toContainText('admin');
+    await expect(rowOf(page, 'rafi@kahf.example').getByRole('combobox', { name: 'Role for Rafi' })).toHaveValue('admin');
 
     // and back: the spec leaves the person as it found them (the stack is its own and is dropped, but a later test in this file reads the list)
     await rafiMenu.click();
@@ -79,7 +79,28 @@ test('search, row menu change role, invite people', async ({ browser, playwright
     await back.getByRole('button', { name: 'Save role' }).click();
     await expect(back).toBeHidden();
     await expect(page.getByTestId('member-note').last()).toContainText('Rafi is now a member.');
-    await expect(rowOf(page, 'rafi@kahf.example')).toContainText('member');
+    await expect(rowOf(page, 'rafi@kahf.example').getByRole('combobox', { name: 'Role for Rafi' })).toHaveValue('member');
+
+    // the role is also changed in the row itself: a higher role at once, a lower one after a question
+    const rafiRole = rowOf(page, 'rafi@kahf.example').getByRole('combobox', { name: 'Role for Rafi' });
+    await rafiRole.selectOption('admin');
+    await expect(page.getByTestId('member-note').last()).toContainText('Rafi is now an admin.');
+    await rafiRole.selectOption('member');
+    const ask = page.getByRole('dialog', { name: 'Make Rafi a Member?' });
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Make Member' }).click();
+    await expect(page.getByTestId('member-note').last()).toContainText('Rafi is now a member.');
+    await expect(rafiRole).toHaveValue('member');
+
+    // your own row is marked and has no role menu; the filters narrow the list and the address keeps them
+    await expect(rowOf(page, 'omar@kahf.example')).toContainText('(you)');
+    await expect(rowOf(page, 'omar@kahf.example').getByRole('combobox')).toHaveCount(0);
+    await page.getByTestId('members-filter-role').selectOption('guest');
+    await expect(rows).toHaveCount(1);
+    await expect(rowOf(page, 'lena@kahf.example')).toBeVisible();
+    await expect(page).toHaveURL(/role=guest/);
+    await page.getByTestId('members-filter-role').selectOption('all');
+    await expect(rows).toHaveCount(7);
 
     // Send a password reset
     await rafiMenu.click();
@@ -100,6 +121,17 @@ test('search, row menu change role, invite people', async ({ browser, playwright
     await expect(page.getByRole('dialog', { name: 'Invitation ready' })).toContainText('new.person@kahf.example');
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // the open invitation is listed apart from the people, and can be sent again or revoked (after a question)
+    const invite_row = page.getByTestId('invite-row').filter({ hasText: 'new.person@kahf.example' });
+    await expect(invite_row).toBeVisible();
+    await expect(rows).toHaveCount(7);
+    await invite_row.getByTestId('invite-resend').click();
+    await expect(page.getByRole('dialog', { name: 'Invitation sent again' }).getByTestId('resend-link')).toContainText('/invite/');
+    await page.getByRole('button', { name: 'Done' }).click();
+    await invite_row.getByTestId('invite-revoke').click();
+    await page.getByRole('dialog', { name: /Revoke the invitation/ }).getByRole('button', { name: 'Revoke invitation' }).click();
+    await expect(page.getByTestId('invite-row')).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -125,7 +157,7 @@ test('on a phone the rows stack, the menu opens and nothing scrolls sideways', a
     await page.keyboard.press('Escape');
     // the settings select keeps the groups as optgroups
     const groups = await page.locator('#settings-section optgroup').evaluateAll((os) => os.map((o) => (o as HTMLOptGroupElement).label));
-    expect(groups).toEqual(expect.arrayContaining(['Account', 'People', 'Bots and models', 'Security', 'Operations', 'Teams']));
+    expect(groups).toEqual(expect.arrayContaining(['Account', 'Workspace', 'Bots and models', 'Security', 'Operations', 'Teams']));
   } finally {
     await context.close();
   }

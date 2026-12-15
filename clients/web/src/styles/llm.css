@@ -135,3 +135,272 @@
   font: inherit;
   font-size: var(--fs-caption);
 }
+
+/* ---- P56-01: the page's parts, headings, forms, aliases, budgets, guard and spend ---- */
+.llm-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+}
+
+/* the in-card heading is a quiet label, smaller than the bar of the card it sits in */
+.block-body .sh {
+  margin: 18px 0 8px;
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.stack-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.stack-form .sh {
+  margin-top: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 4px 16px;
+  align-items: start;
+}
+
+/* a number is a short field, not the width of the card */
+.fld.lm-narrow {
+  max-width: 200px;
+}
+
+.stack-form .check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: var(--fs-small);
+}
+
+/* table cells of the buttons: they sit side by side and wrap, the "Saved" note after them */
+.bm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.bm-saved {
+  min-width: 3.5em;
+  font-size: var(--fs-caption);
+}
+
+/* ---- aliases: the model id is shown whole ---- */
+.al-model-cell {
+  min-width: 220px;
+}
+
+.al-model-cell > * {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.al-model-cell > * + * {
+  margin-top: 6px;
+}
+
+.al-model {
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+}
+
+.al-provider {
+  font-size: var(--fs-caption);
+}
+
+/* the aliases table fits its card at a laptop width: tighter cells, a badge that may wrap, buttons that wrap under each other */
+.al-table th,
+.al-table td {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.al-table .st-badge {
+  white-space: normal;
+}
+
+.al-table .fb-cell {
+  min-width: 150px;
+}
+
+.al-table .bm-actions {
+  min-width: 120px;
+}
+
+.al-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+/* a failure or a stale result gets a full-width line under its row, red on the left */
+.al-detail-row td {
+  padding-top: 0;
+}
+
+.al-detail {
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule);
+  background: var(--shell);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.al-detail.bad {
+  border-left-color: var(--alert);
+  background: var(--alert-wash);
+  color: var(--alert-ink);
+}
+
+.al-detail.warn {
+  border-left-color: var(--warn);
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+.al-has-detail td {
+  border-bottom: 0;
+}
+
+/* ---- budgets: spend against the limit ---- */
+.lm-budget {
+  min-width: 220px;
+}
+
+.lm-use {
+  display: grid;
+  gap: 4px;
+}
+
+.lm-use-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+}
+
+.lm-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--ok);
+}
+
+.lm-bar.warn > span {
+  background: var(--warn);
+}
+
+.lm-bar.bad > span {
+  background: var(--alert);
+}
+
+.lm-use-warn {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+}
+
+.lm-use[data-tone="warn"] .lm-use-warn {
+  color: var(--warn-ink);
+}
+
+.lm-use[data-tone="bad"] .lm-use-warn {
+  color: var(--alert-ink);
+}
+
+/* ---- guard: the list is dimmed while it does nothing; the save button sits in the card ---- */
+.gd-gloss {
+  margin: 0 0 8px;
+}
+
+.gd-allow.idle textarea {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.gd-perf {
+  margin-top: 20px;
+}
+
+.gd-save {
+  margin-top: 16px;
+}
+
+/* ---- spend: the day boxes are as wide as a date, the button lines up with them ---- */
+.inline-form .fld.sp-day {
+  flex: 0 1 180px;
+}
+
+@media (width <= 760px) {
+  .al-model-cell,
+  .al-table .fb-cell,
+  .al-table .bm-actions,
+  .lm-budget {
+    min-width: 0;
+  }
+
+  .settings-main select,
+  .settings-main .bm-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* help text under a control reads at the small size, never larger than the labels it explains */
+.llm-help {
+  font-size: var(--fs-small);
+}
+
+/* phone: a table row is a stack of label and value, and no value may run past the card */
+@media (width <= 600px) {
+  .al-table td,
+  .settings-main .table td {
+    grid-template-columns: 76px minmax(0, 1fr);
+  }
+
+  .al-table td[data-empty] {
+    display: none;
+  }
+
+  .settings-main .table td > .bm-actions {
+    min-width: 0;
+  }
+
+  .settings-main .bm-actions .btn {
+    flex: 0 0 auto;
+  }
+}
+
+/* spend chart: the line that says which day is read sits under the date axis, not between the bars and the axis */
+[data-testid='usage-chart-llm-spend-chart'] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-testid='usage-chart-llm-spend-chart'] .usage-read {
+  order: 1;
+}
+
+[data-testid='usage-chart-llm-spend-chart'] .usage-legend {
+  order: 2;
+}
+
+[data-testid='usage-chart-llm-spend-chart'] .usage-cutnote {
+  order: 3;
+}

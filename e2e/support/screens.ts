@@ -41,7 +41,7 @@ for (const [vp, suffix] of [[DESKTOP, 'desktop'], [MOBILE, 'mobile']] as const) 
   await shot(ctx, '/sign-in', `signin-${suffix}`, async (page) => {
     await page.getByLabel('Email').fill(personaEmail('nadia'));
     await page.getByLabel('Password', { exact: true }).fill('wrong-password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('alert').waitFor();
   });
   await ctx.close();
@@ -70,7 +70,7 @@ await shot(omar, '/teams', 'teams-create-desktop', async (page) => {
 });
 await shot(omar, '/settings/team/platform/roster', 'roster-desktop', async (page) => {
   await page.getByRole('heading', { name: 'Platform' }).waitFor();
-  await page.locator('[data-landmark="template-definition"]').waitFor();
+  await page.locator('[data-landmark="people"]').waitFor();
 });
 await shot(omar, '/settings/workspace/members', 'members-desktop', async (page) => void (await page.getByRole('table').waitFor()));
 await shot(omar, '/settings/workspace/sign-in', 'settings-signin-desktop', async (page) => void (await page.getByText('Username and password').first().waitFor()));

@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import { createLockout, guardRedemption, type PluginContext, type PluginTx } from '@manythreads/sdk';
 import {
   AcceptInvitationRequest,
@@ -7,6 +8,8 @@ import {
   CreateInvitationResponse,
   CreateTeamInvitationResponse,
   GetInvitationResponse,
+  ListPendingInvitationsResponse,
+  RevokeInvitationResponse,
   InviteTeamMemberRequest,
   ListTeamInvitationsResponse,
   TOKEN_FAILURE_LOCK,
@@ -16,7 +19,10 @@ import {
   createInvitationRoute,
   createTeamInvitationRoute,
   getInvitationRoute,
+  listPendingInvitationsRoute,
   listTeamInvitationsRoute,
+  resendInvitationRoute,
+  revokeInvitationRoute,
 } from '@manythreads/shared';
 import { conflict, forbidden, gone, HttpError as TeamsHttpError, json, notFound, route, SlugParam, TokenParam } from './http.ts';
 import { rosterRows } from './routes-roster.ts';
@@ -36,6 +42,19 @@ const newToken = (): { token: string; hash: Buffer } => {
   return { token, hash: hashToken(token) };
 };
 const hashToken = (token: string): Buffer => createHash('sha256').update(token).digest();
+
+const InvitationParam = z.object({ id: z.uuid() });
+
+interface PendingRow extends Record<string, unknown> {
+  id: string;
+  email: string;
+  role: string;
+  team_slug: string | null;
+  team_name: string | null;
+  invited_by_name: string | null;
+  created_at: Date;
+  expires_at: Date;
+}
 
 interface InsertInvitation {
   teamId: string | null;
@@ -169,6 +188,80 @@ export function registerInvitationRoutes(ctx: PluginContext, { emit }: Deps): vo
         teamRole: null,
       });
       await sendInviteMail(ctx, tx, { email: row.email, token, teamName: null });
+      return json(CreateInvitationResponse.parse({ invitation: toInvitation(row), token }), 201);
+    }),
+  });
+
+  // Open invitations for the Members page (admins). Read-only; the link is never part of the answer.
+  ctx.http.route({
+    ...listPendingInvitationsRoute,
+    readOnly: true,
+    schema: { response: ListPendingInvitationsResponse },
+    handler: route(async (_req, tx) => {
+      if (!(await isWorkspaceAdmin(tx))) throw notFound('Not found');
+      const res = await tx.query<PendingRow>(
+        `SELECT i.id, i.email, i.role, t.slug AS team_slug, t.name AS team_name, p.display_name AS invited_by_name, i.created_at, i.expires_at
+           FROM app.invitations i
+           LEFT JOIN app.teams t ON t.id = i.team_id
+           LEFT JOIN app.people p ON p.id = i.invited_by
+          WHERE i.accepted_at IS NULL AND i.expires_at > now()
+          ORDER BY i.created_at DESC, i.id`,
+      );
+      return json(
+        ListPendingInvitationsResponse.parse({
+          invitations: res.rows.map((r) => ({
+            id: r.id,
+            email: r.email,
+            role: r.role,
+            teamSlug: r.team_slug,
+            teamName: r.team_name,
+            invitedByName: r.invited_by_name,
+            createdAt: r.created_at.toISOString(),
+            expiresAt: r.expires_at.toISOString(),
+          })),
+        }),
+      );
+    }),
+  });
+
+  ctx.http.route({
+    ...revokeInvitationRoute,
+    schema: { response: RevokeInvitationResponse },
+    handler: route(async (req, tx) => {
+      if (!(await isWorkspaceAdmin(tx))) throw notFound('Not found');
+      const { id } = InvitationParam.parse(req.params);
+      const res = await tx.query<InvitationRow>(
+        `DELETE FROM app.invitations WHERE id = $1 AND accepted_at IS NULL RETURNING ${INVITATION_COLUMNS}`,
+        [id],
+      );
+      const row = res.rows[0];
+      if (!row) throw notFound('This invitation is no longer open');
+      await emit(tx, { type: 'workspace.invitation.revoked', teamId: row.team_id, invitationId: row.id, email: row.email, role: toInvitation(row).role, reason: 'revoked' });
+      return json(RevokeInvitationResponse.parse({ revoked: true }));
+    }),
+  });
+
+  ctx.http.route({
+    ...resendInvitationRoute,
+    rateLimit: abuseLimit(resendInvitationRoute.method, resendInvitationRoute.path),
+    schema: { response: CreateInvitationResponse },
+    handler: route(async (req, tx) => {
+      if (!(await isWorkspaceAdmin(tx))) throw notFound('Not found');
+      const { id } = InvitationParam.parse(req.params);
+      const old = await tx.query<InvitationRow>(
+        `DELETE FROM app.invitations WHERE id = $1 AND accepted_at IS NULL RETURNING ${INVITATION_COLUMNS}`,
+        [id],
+      );
+      const prev = old.rows[0];
+      if (!prev) throw notFound('This invitation is no longer open');
+      const before = toInvitation(prev);
+      const grant = typeof prev.grant_spec === 'object' && prev.grant_spec !== null ? (prev.grant_spec as Record<string, unknown>) : {};
+      const { row, token } = await insertInvitation(tx, { teamId: prev.team_id, email: prev.email, role: before.role as InsertInvitation['role'], grant });
+      await emit(tx, { type: 'workspace.invitation.revoked', teamId: prev.team_id, invitationId: prev.id, email: prev.email, role: before.role, reason: 'resent' });
+      const teamRole = typeof grant['teamRole'] === 'string' ? grant['teamRole'] : null;
+      await emit(tx, { type: 'workspace.invitation.created', teamId: row.team_id, invitationId: row.id, email: row.email, role: before.role, teamRole: teamRole as 'lead' | 'member' | null });
+      const team = row.team_id ? (await tx.query<{ name: string }>('SELECT name FROM app.teams WHERE id = $1', [row.team_id])).rows[0] : undefined;
+      await sendInviteMail(ctx, tx, { email: row.email, token, teamName: team?.name ?? null });
       return json(CreateInvitationResponse.parse({ invitation: toInvitation(row), token }), 201);
     }),
   });

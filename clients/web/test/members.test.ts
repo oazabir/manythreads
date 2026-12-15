@@ -20,13 +20,14 @@ describe('lastActiveText', () => {
     expect(lastActiveText(ago(4 * DAY), NOW)).toBe('4 days ago');
     expect(lastActiveText('2026-09-03T08:00:00.000Z', NOW)).toBe('3 Sep 2026');
   });
-  it('changes word exactly at the edges: 5 minutes, 1 day, 2 days and a week', () => {
+  it('changes word exactly at the edges: 5 minutes, 1 day, 2 days and 30 days', () => {
     expect(lastActiveText(ago(5 * MIN - 1), NOW)).toBe('Active now');
     expect(lastActiveText(ago(5 * MIN), NOW)).toBe('5 minutes ago');
     expect(lastActiveText(ago(HOUR), NOW)).toBe('1 hour ago');
     expect(lastActiveText(ago(24 * HOUR), NOW)).toBe('Yesterday');
     expect(lastActiveText(ago(2 * DAY), NOW)).toBe('2 days ago');
-    expect(lastActiveText(ago(7 * DAY), NOW)).toBe('30 Oct 2026');
+    expect(lastActiveText(ago(7 * DAY), NOW)).toBe('7 days ago');
+    expect(lastActiveText(ago(30 * DAY), NOW)).toBe('7 Oct 2026');
   });
   it('does not throw on a time it cannot read', () => {
     expect(lastActiveText('not a time', NOW)).toBe('Unknown');

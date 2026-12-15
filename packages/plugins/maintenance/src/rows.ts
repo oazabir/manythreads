@@ -1,4 +1,5 @@
 import {
+  JOB_HISTORY_DAYS,
   MAINTENANCE_DAYS,
   MAINTENANCE_SCHEDULE_DEFAULT,
   MAINTENANCE_TASKS,
@@ -74,7 +75,8 @@ export const dueInputOf = (row: SettingsRow | undefined, now: Date): DueInput =>
   };
 };
 
-export function toSettings(row: SettingsRow | undefined, now: Date, deploymentOn: boolean): MaintenanceSettings {
+/** `jobsKeepDays` is the workspace's one "days to keep" for jobs (Settings → Job history); the weekly jobs task uses that number and has none of its own. */
+export function toSettings(row: SettingsRow | undefined, now: Date, deploymentOn: boolean, jobsKeepDays: number = JOB_HISTORY_DAYS.default): MaintenanceSettings {
   const chosen = chosenOf(row);
   const due = dueInputOf(row, now);
   return MaintenanceSettings.parse({
@@ -84,7 +86,7 @@ export function toSettings(row: SettingsRow | undefined, now: Date, deploymentOn
     tasks: MAINTENANCE_TASKS.map((id) => ({
       id,
       enabled: !chosen.disabled.has(id),
-      days: id === 'outbox' ? chosen.outboxDays : id === 'jobs' ? chosen.jobsDays : null,
+      days: id === 'outbox' ? chosen.outboxDays : id === 'jobs' ? jobsKeepDays : null,
     })),
     deploymentOn,
     nextRunAt: chosen.enabled && deploymentOn ? nextSlot(now, due).toISOString() : null,

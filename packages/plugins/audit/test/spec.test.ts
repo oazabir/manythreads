@@ -27,6 +27,7 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
   'workspace.member.role_changed': { personId: id(10), previousRole: 'member', role: 'admin', changedBy: id(13) },
   'workspace.invitation.created': { teamId: id(20), invitationId: id(14), email: `invitee-${C}@example.com`, role: 'member', teamRole: 'member' },
   'workspace.invitation.accepted': { teamId: null, invitationId: id(14), personId: id(10), role: 'member', teamRole: null, createdPerson: true },
+  'workspace.invitation.revoked': { teamId: null, invitationId: id(14), email: `invitee-${C}@example.com`, role: 'member', reason: 'revoked' },
   'workspace.team.created': { teamId: id(20), slug: 'eng', name: 'Engineering', template: 'engineering' },
   'workspace.team.renamed': { teamId: id(20), previousName: 'Eng', name: 'Engineering' },
   'workspace.team.archived': { teamId: id(20) },

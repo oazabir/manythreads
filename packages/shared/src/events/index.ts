@@ -16,6 +16,7 @@ export * from './workspace.team.archived.ts';
 export * from './workspace.team.unarchived.ts';
 export * from './workspace.invitation.created.ts';
 export * from './workspace.invitation.accepted.ts';
+export * from './workspace.invitation.revoked.ts';
 export * from './team.template.applied.ts';
 export * from './team.member.added.ts';
 export * from './team.member.removed.ts';

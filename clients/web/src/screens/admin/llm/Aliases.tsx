@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { LLM_ALIASES, LLM_TESTABLE_ALIASES, type LlmAlias, type LlmAliasName, type LlmAliasTest, type LlmProvider } from '@manythreads/shared';
 import { isApiError } from '../../../api/client';
 import { deleteLlmAlias, fetchLlmAliasTests, setLlmAlias } from '../../../api/endpoints';
 import { useQuery } from '../../../app/useQuery';
 import { announceOnboardingChange } from '../../onboarding/useOnboarding';
-import { AliasTestButton, AliasTestStatus } from '../../../components/AliasTest';
+import { AliasTestButton } from '../../../components/AliasTest';
+import { StatusBadge } from '../../../components/StatusBadge';
 import { Alert, Notice } from '../../../components/ui';
+import { CloseIcon } from '../../../shell/icons';
+import { aliasState } from './aliasState';
 
 /*
  * Workspace → LLM → Aliases (SPEC §10.1, PLAN P5-06/P5-08). An alias is the only model vocabulary a bot knows: a BOT.md
@@ -21,6 +24,16 @@ import { Alert, Notice } from '../../../components/ui';
  */
 
 const MAX_FALLBACKS = 3;
+
+/** The one state mark of an alias row: Unbound, Bound, Answers, Failing or Changed since the last test, each a dot and a word (P56-01). */
+function AliasStateBadge({ bound, test, testable }: { bound: boolean; test: LlmAliasTest | undefined; testable: boolean }) {
+  const st = aliasState(bound, testable, test);
+  return (
+    <span data-test-state={st.testState}>
+      <StatusBadge tone={st.tone} testId="alias-state">{st.label}</StatusBadge>
+    </span>
+  );
+}
 
 /** Only the chat models have a text test; an embedding, image or speech alias answers in another shape. */
 const isTestable = (alias: LlmAliasName): boolean => (LLM_TESTABLE_ALIASES as readonly string[]).includes(alias);
@@ -87,61 +100,84 @@ function AliasRow({
     }
   }
 
+  function reset() {
+    setModel(bound?.model ?? '');
+    setProviderId(bound?.providerId ?? '');
+    setFallbacks(bound?.fallbacks ?? []);
+  }
+
   const dirty = model.trim() !== (bound?.model ?? '') || providerId !== (bound?.providerId ?? '') || fallbacks.join(',') !== (bound?.fallbacks ?? []).join(',');
 
+  const testable = isTestable(alias);
+  const st = bound ? aliasState(true, testable, test) : null;
+  const closeFb = (f: LlmAliasName) => toggleFallback(f, false);
+
   return (
-    <tr data-alias={alias}>
-      <td data-label="Alias"><span className="mono">{alias}</span></td>
-      <td data-label="Model">
-        <input
-          aria-label={`${alias} model`}
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          placeholder="anthropic/claude-sonnet-4"
-          maxLength={200}
-        />
-      </td>
-      <td data-label="Provider">
-        <select aria-label={`${alias} provider`} value={providerId} onChange={(e) => setProviderId(e.target.value)}>
-          <option value="">from the model name</option>
-          {enabled.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </td>
-      <td data-label="If it fails, try">
-        <div className="fb-cell" data-testid="alias-fallbacks">
-          {fallbacks.length === 0 ? (
-            <span className="fb-none">Nothing. The call fails.</span>
-          ) : (
-            <ol className="fb-chain" aria-label={`${alias} tries these aliases in this order`}>
-              {fallbacks.map((f, i) => (
-                <li key={f} className={`fb-chip ${boundNames.has(f) ? '' : 'unbound'}`} data-fallback={f} title={boundNames.has(f) ? undefined : `${f} is not bound yet, so it is skipped`}>
-                  <span className="fb-n">{i + 1}.</span>
-                  <span className="mono">{f}</span>
-                  <button type="button" className="fb-x" aria-label={`Stop ${alias} falling back to ${f}`} onClick={() => toggleFallback(f, false)}>×</button>
-                </li>
-              ))}
-            </ol>
-          )}
-          {fallbacks.length < MAX_FALLBACKS ? (
-            <select aria-label={`Add a fallback for ${alias}`} value="" onChange={(e) => e.target.value && toggleFallback(e.target.value as LlmAliasName, true)}>
-              <option value="">{fallbacks.length === 0 ? 'Add a fallback…' : 'Add another…'}</option>
-              {others.filter((o) => !fallbacks.includes(o)).map((o) => <option key={o} value={o}>{boundNames.has(o) ? o : `${o} (not bound)`}</option>)}
-            </select>
-          ) : (
-            <span className="fb-none">Three is the most.</span>
-          )}
-        </div>
-      </td>
-      <td data-label="State">
-        {bound ? <span className="kind h">bound</span> : <span className="kind ru">unbound</span>}
-        {bound && isTestable(alias) ? <AliasTestStatus test={test} /> : null}
-      </td>
-      <td data-label="Actions" className="d-cell">
-        <button type="button" className="btn primary" disabled={busy || model.trim() === '' || !dirty} onClick={() => void save()}>Save</button>
-        {bound ? <button type="button" className="btn" disabled={busy} onClick={() => void unbind()}>Unbind</button> : null}
-        {bound && isTestable(alias) && !dirty ? <AliasTestButton alias={alias} onResult={onTested} /> : null}
-      </td>
-    </tr>
+    <Fragment>
+      <tr data-alias={alias} className={st?.detail ? 'al-has-detail' : undefined}>
+        <td data-label="Alias"><span className="mono">{alias}</span></td>
+        <td data-label="Model" className="al-model-cell">
+          <input
+            className="al-model"
+            aria-label={`${alias} model`}
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder="e.g. anthropic/claude-sonnet-4"
+            maxLength={200}
+            title={model}
+            spellCheck={false}
+          />
+          <select className="al-provider" aria-label={`${alias} provider`} value={providerId} onChange={(e) => setProviderId(e.target.value)}>
+            <option value="">Provider: work it out from the model</option>
+            {enabled.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </td>
+        <td data-label="If it fails, try">
+          <div className="fb-cell" data-testid="alias-fallbacks">
+            {fallbacks.length === 0 ? (
+              <span className="fb-none">No fallback</span>
+            ) : (
+              <ol className="fb-chain" aria-label={`${alias} tries these aliases in this order`}>
+                {fallbacks.map((f, i) => (
+                  <li key={f} className={`fb-chip ${boundNames.has(f) ? '' : 'unbound'}`} data-fallback={f} title={boundNames.has(f) ? undefined : `${f} is not bound yet, so it is skipped`}>
+                    <span className="fb-n">{i + 1}.</span>
+                    <span className="mono">{f}</span>
+                    <button type="button" className="fb-x" aria-label={`Stop ${alias} falling back to ${f}`} onClick={() => closeFb(f)}><CloseIcon /></button>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {fallbacks.length < MAX_FALLBACKS ? (
+              <select aria-label={`Add a fallback for ${alias}`} value="" onChange={(e) => e.target.value && toggleFallback(e.target.value as LlmAliasName, true)}>
+                <option value="">{`Add a fallback (${fallbacks.length} of ${MAX_FALLBACKS})…`}</option>
+                {others.filter((o) => !fallbacks.includes(o)).map((o) => <option key={o} value={o}>{boundNames.has(o) ? o : `${o} (not bound)`}</option>)}
+              </select>
+            ) : (
+              <span className="fb-none">Three is the most.</span>
+            )}
+          </div>
+        </td>
+        <td data-label="State">
+          <AliasStateBadge bound={Boolean(bound)} test={test} testable={testable} />
+          {st?.note ? <span className="al-note">{st.note}</span> : null}
+        </td>
+        <td data-label="Actions" className="d-cell" data-empty={dirty || bound ? undefined : 'true'}>
+          <div className="bm-actions">
+            {dirty ? <button type="button" className="btn primary sm" disabled={busy || model.trim() === ''} onClick={() => void save()}>Save</button> : null}
+            {dirty ? <button type="button" className="btn sm" disabled={busy} onClick={reset}>Discard</button> : null}
+            {bound ? <button type="button" className="btn sm" disabled={busy} onClick={() => void unbind()}>Unbind</button> : null}
+            {bound && testable && !dirty ? <AliasTestButton alias={alias} onResult={onTested} /> : null}
+          </div>
+        </td>
+      </tr>
+      {st?.detail ? (
+        <tr className="al-detail-row" data-testid="alias-failure" data-for={alias}>
+          <td colSpan={5}>
+            <div className={`al-detail ${st.tone}`}>{st.detail}</div>
+          </td>
+        </tr>
+      ) : null}
+    </Fragment>
   );
 }
 
@@ -157,8 +193,8 @@ export function AliasesSection({ providers, aliases, reload }: { providers: LlmP
       <h2 className="bh" id="llm-aliases">Aliases</h2>
       <div className="block-body">
         <p className="lede">
-          What a bot asks for by name. An unbound alias fails a run that asks for it, which is why the row says so before
-          anyone finds out the hard way.
+          An alias is a stable name that bots use, like <span className="mono">smart</span>, mapped to a real model. The eight names are fixed; you choose the model behind each.
+          A run that asks for an unbound alias fails, so every row says whether it is bound and whether its last test worked.
         </p>
         <p className="fld-hint" data-testid="alias-fallback-help">
           <b>If it fails, try</b>: when the model behind an alias errors or is out of reach, the gateway tries the aliases listed here, in order, up to three. An alias that is not bound is skipped.
@@ -166,12 +202,11 @@ export function AliasesSection({ providers, aliases, reload }: { providers: LlmP
         {error ? <Alert>{error}</Alert> : null}
         {note ? <Notice>{note}</Notice> : null}
         <div className="table-wrap">
-          <table className="table" data-testid="llm-aliases">
+          <table className="table al-table" data-testid="llm-aliases">
             <thead>
               <tr>
                 <th scope="col">Alias</th>
-                <th scope="col">Model</th>
-                <th scope="col">Provider</th>
+                <th scope="col">Model and provider</th>
                 <th scope="col">If it fails, try</th>
                 <th scope="col">State</th>
                 <th scope="col"><span className="faint">Actions</span></th>

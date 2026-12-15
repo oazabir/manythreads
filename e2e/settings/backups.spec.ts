@@ -3,7 +3,7 @@ import { authState } from '../support/env.ts';
 import { noSidewaysScroll } from '../support/stack-browser.ts';
 
 /*
- * Settings → Backups (PLAN P45-01): an admin chooses the days, the time and how many backups are kept, and where they go: the cluster's backup volume or an S3-compatible
+ * Settings → Backups (PLAN P45-01, P56-01): an admin sees at once whether backups leave this machine and when the last good one was made, chooses the days, the one time and how many backups are kept, and where they go: the cluster's backup volume or an S3-compatible
  * bucket (address, bucket, folder, region, keys). The secret key is written and never shown again. "Test the connection" answers in a sentence. "Back up now" queues a run
  * that a backup job takes (there is none in this stack, so it waits). Every change is put back at the end. Runs on desktop and at 390 px.
  */
@@ -18,8 +18,7 @@ const open = async (page: Page) => {
 test('Backups: starts as the chart always ran it, change the time and the number kept, keep it across a reload, then put it back', async ({ page }) => {
   await open(page);
   await expect(page.getByTestId('backup-enabled')).toBeChecked();
-  await expect(page.getByTestId('backup-hour')).toHaveValue('2');
-  await expect(page.getByTestId('backup-minute')).toHaveValue('15');
+  await expect(page.getByTestId('backup-time')).toHaveValue('02:15');
   await expect(page.getByTestId('backup-retention')).toHaveValue('7');
   await expect(page.getByTestId('backup-destination-pvc')).toBeChecked();
   await expect(page.getByTestId('backup-next')).toContainText('02:15 UTC');
@@ -28,8 +27,7 @@ test('Backups: starts as the chart always ran it, change the time and the number
 
   await page.getByTestId('backup-day-0').uncheck();
   await page.getByTestId('backup-day-6').uncheck();
-  await page.getByTestId('backup-hour').selectOption('4');
-  await page.getByTestId('backup-minute').selectOption('30');
+  await page.getByTestId('backup-time').selectOption('04:30');
   await page.getByTestId('backup-retention').fill('14');
   await expect(page.getByTestId('backup-next')).toContainText('Save to see');
   await save.click();
@@ -38,8 +36,7 @@ test('Backups: starts as the chart always ran it, change the time and the number
   await expect(page.getByTestId('backup-next')).not.toContainText(/Sunday|Saturday/);
 
   await page.reload();
-  await expect(page.getByTestId('backup-hour')).toHaveValue('4');
-  await expect(page.getByTestId('backup-minute')).toHaveValue('30');
+  await expect(page.getByTestId('backup-time')).toHaveValue('04:30');
   await expect(page.getByTestId('backup-retention')).toHaveValue('14');
   await expect(page.getByTestId('backup-day-0')).not.toBeChecked();
   await expect(page.getByTestId('backup-day-1')).toBeChecked();
@@ -48,8 +45,7 @@ test('Backups: starts as the chart always ran it, change the time and the number
   // put it back
   await page.getByTestId('backup-day-0').check();
   await page.getByTestId('backup-day-6').check();
-  await page.getByTestId('backup-hour').selectOption('2');
-  await page.getByTestId('backup-minute').selectOption('15');
+  await page.getByTestId('backup-time').selectOption('02:15');
   await page.getByTestId('backup-retention').fill('7');
   await page.getByTestId('backup-save').click();
   await expect(page.getByTestId('backup-next')).toContainText('02:15 UTC');
@@ -120,16 +116,48 @@ test('Backups: choosing S3-compatible storage asks for the bucket and keys, test
   await expect(page.getByTestId('backup-s3')).toBeHidden();
 });
 
-test('Backups: "Back up now" queues a run that waits for the backup job, and says so in the history', async ({ page }) => {
+test('Backups: "Back up now" says it uses the saved settings, queues a run that waits for the backup job, and says so in the history', async ({ page }) => {
   await open(page);
   await expect(page.getByTestId('backup-job-status')).toBeVisible();
   await expect(page.getByTestId('backup-history')).toBeVisible();
+  await expect(page.getByTestId('backup-now-note')).toContainText('Uses the saved settings: destination');
   const now = page.getByTestId('backup-now');
   // one open run at a time: an earlier run from this suite may still be waiting for a job
   if (await now.isEnabled()) {
     await now.click();
     await expect(now).toHaveText('Waiting…');
     await expect(page.getByTestId('backup-run').first()).toContainText('Waiting for the backup job');
+  }
+  // a change that is not saved yet is not used, and the page says so
+  await page.getByTestId('backup-retention').fill('9');
+  await expect(now).toBeDisabled();
+  await expect(page.getByTestId('backup-now-note')).toContainText('unsaved changes');
+  await page.reload(); // nothing was saved
+  expect(await noSidewaysScroll(page)).toBe(true);
+});
+
+test('Backups: a backup that stays on the cluster volume is warned about, the last good backup is one line, and each good backup says how to restore it', async ({ page }) => {
+  await open(page);
+  const pvc = await page.getByTestId('backup-destination-pvc').isChecked();
+  const warning = page.getByTestId('backup-offmachine-warning');
+  if (pvc) {
+    await expect(warning).toContainText('Not off-machine');
+    await expect(warning).toContainText('you lose these backups if this machine is lost');
+  } else {
+    await expect(warning).toHaveCount(0);
+  }
+  await expect(page.getByTestId('backup-summary')).toContainText(/Last good backup: .* ago|No good backup yet/);
+  await expect(page.getByTestId('backup-status')).toBeVisible();
+  // the history is columns: when, kind, where, size, result, still kept, restore
+  const history = page.getByTestId('backup-history');
+  if ((await page.getByTestId('backup-run').count()) > 0) {
+    for (const heading of ['When', 'Kind', 'Where', 'Size', 'Result', 'Still kept', 'Restore']) await expect(history.getByRole('columnheader', { name: heading })).toBeVisible();
+    const restore = page.getByTestId('backup-restore').first();
+    if ((await restore.count()) > 0) {
+      await restore.locator('summary').click();
+      await expect(restore).toContainText('tools/backup/restore.sh --set');
+      await expect(restore).toContainText('--check-only');
+    }
   }
   expect(await noSidewaysScroll(page)).toBe(true);
 });

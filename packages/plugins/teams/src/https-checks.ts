@@ -1,3 +1,4 @@
+import { connect as tlsConnect, type PeerCertificate } from 'node:tls';
 import type { GetWorkspaceHttpsResponse, HttpsCheck, HttpsMode, HttpsOrigin } from '@manythreads/shared';
 
 /*
@@ -126,6 +127,68 @@ export async function checkWildcard(cfg: HttpsConfig, fetchFn: FetchLike, random
   return { id: 'wildcard', status: 'fail', detail: `A made-up app address under ${cfg.appsDomain} did not work. ${why[r.error]}${r.error === 'tls' ? hint : ''}` };
 }
 
+/** The certificate the public address presents, as the page shows it. */
+export type CertificateInfo = NonNullable<GetWorkspaceHttpsResponse['certificate']>;
+
+/** Opens one connection to `host:port` and returns the certificate it presents; null when there is none to read. A seam, so a test needs no network. */
+export type CertificateReader = (host: string, port: number) => Promise<CertificateInfo | null>;
+
+const clean = (value: string | string[] | undefined): string | null => {
+  const text = (Array.isArray(value) ? value[0] : value)?.replace(/\p{C}/gu, '').trim();
+  return text ? text.slice(0, 80) : null;
+};
+
+/** "Let's Encrypt (R11)": the organisation, then the issuing certificate's own name when it adds something. */
+export function issuerWords(issuer: { O?: string | string[]; CN?: string | string[] } | undefined): string {
+  const org = clean(issuer?.O);
+  const name = clean(issuer?.CN);
+  if (org && name && org.toLowerCase() !== name.toLowerCase()) return `${org} (${name})`;
+  return org ?? name ?? 'Unknown issuer';
+}
+
+/** Node writes certificate dates as "Dec  1 00:00:00 2026 GMT". */
+const isoOf = (text: string | undefined): string | null => {
+  const t = text ? Date.parse(text) : Number.NaN;
+  return Number.isNaN(t) ? null : new Date(t).toISOString();
+};
+
+export function certificateOf(cert: Pick<PeerCertificate, 'issuer' | 'valid_from' | 'valid_to'> | null | undefined, trusted: boolean): CertificateInfo | null {
+  if (!cert) return null;
+  const validFrom = isoOf(cert.valid_from);
+  const validTo = isoOf(cert.valid_to);
+  if (!validFrom || !validTo) return null;
+  return { issuer: issuerWords(cert.issuer), validFrom, validTo, trusted };
+}
+
+/**
+ * The real reader: a TLS handshake with the install's own public host (named by server configuration, like every other check), certificate read and
+ * connection closed. An untrusted certificate is still read (`trusted` says what this server thinks of it). Null on any failure or after the time limit.
+ */
+export const readCertificateOverTls: CertificateReader = (host, port) =>
+  new Promise((done) => {
+    let finished = false;
+    const finish = (value: CertificateInfo | null): void => {
+      if (finished) return;
+      finished = true;
+      socket.destroy();
+      done(value);
+    };
+    const socket = tlsConnect({ host, port, servername: host, rejectUnauthorized: false, timeout: CHECK_TIMEOUT_MS }, () => finish(certificateOf(socket.getPeerCertificate(), socket.authorized)));
+    socket.once('error', () => finish(null));
+    socket.once('timeout', () => finish(null));
+  });
+
+/** The certificate of the public address, or null when the address is not https:// or nothing could be read. */
+export async function checkCertificate(cfg: HttpsConfig, read: CertificateReader = readCertificateOverTls): Promise<CertificateInfo | null> {
+  if (!cfg.publicUrl.startsWith('https://')) return null;
+  try {
+    const url = new URL(cfg.publicUrl);
+    return await read(url.hostname, url.port === '' ? 443 : Number(url.port));
+  } catch {
+    return null;
+  }
+}
+
 const bareIp = (ip: string): string => (ip.startsWith('::ffff:') ? ip.slice(7) : ip).trim().toLowerCase();
 
 export function checkClientIp(ip: string, headers: Record<string, string | undefined>): { check: HttpsCheck; seenAs: GetWorkspaceHttpsResponse['seenAs'] } {
@@ -163,8 +226,10 @@ export async function runHttpsChecks(
   req: { ip: string; headers: Record<string, string | undefined> },
   fetchFn: FetchLike,
   randomHex: () => string,
+  readCertificate: CertificateReader = readCertificateOverTls,
+  now: () => Date = () => new Date(),
 ): Promise<GetWorkspaceHttpsResponse> {
-  const [publicUrl, wildcard] = await Promise.all([checkPublicUrl(cfg, fetchFn), checkWildcard(cfg, fetchFn, randomHex)]);
+  const [publicUrl, wildcard, certificate] = await Promise.all([checkPublicUrl(cfg, fetchFn), checkWildcard(cfg, fetchFn, randomHex), checkCertificate(cfg, readCertificate)]);
   const { check: clientIp, seenAs } = checkClientIp(req.ip, req.headers);
   return {
     mode: cfg.mode,
@@ -176,5 +241,7 @@ export async function runHttpsChecks(
     appsRouting: cfg.appsRouting,
     checks: [publicUrl, wildcard, clientIp, checkProxyMatch(cfg.mode, req.headers)],
     seenAs,
+    certificate,
+    checkedAt: now().toISOString(),
   };
 }

@@ -21,36 +21,16 @@
   white-space: nowrap;
 }
 
-.health-dot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-pill);
-  background: var(--dot-off);
-}
-
 .health-st.ok {
   color: var(--ok-ink);
-}
-
-.health-st.ok .health-dot {
-  background: var(--ok);
 }
 
 .health-st.warn {
   color: var(--warn-ink);
 }
 
-.health-st.warn .health-dot {
-  background: var(--warn);
-}
-
 .health-st.down {
   color: var(--alert-ink);
-}
-
-.health-st.down .health-dot {
-  background: var(--alert);
 }
 
 .health-st.off {

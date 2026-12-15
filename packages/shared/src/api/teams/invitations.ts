@@ -3,7 +3,7 @@ import { Invitation, InvitationRole } from '../../entities/auth.ts';
 import { TeamRole } from '../../entities/team.ts';
 import { WorkspaceRole } from '../../entities/workspace.ts';
 import { IsoDateTime } from '../../common/time.ts';
-import { PersonId, TeamId, WorkspaceId } from '../../ids.ts';
+import { InvitationId, PersonId, TeamId, WorkspaceId } from '../../ids.ts';
 import { GuestChannelGrant } from './common.ts';
 
 const InviteeEmail = z.string().trim().toLowerCase().pipe(z.email());
@@ -69,3 +69,30 @@ export const AcceptInvitationResponse = z.object({
 });
 export type AcceptInvitationResponse = z.infer<typeof AcceptInvitationResponse>;
 export const acceptInvitationRoute = { method: 'POST', path: '/api/invitations/:token/accept' } as const;
+
+/** One invitation nobody has accepted yet, as an admin sees it on Members. The link itself is never listed (only its hash is stored). */
+export const PendingInvitation = z.object({
+  id: InvitationId,
+  email: z.string(),
+  role: InvitationRole,
+  /** The team the invitation is for; null for a workspace-level or guest invitation. */
+  teamSlug: z.string().nullable(),
+  teamName: z.string().nullable(),
+  invitedByName: z.string().nullable(),
+  createdAt: IsoDateTime,
+  expiresAt: IsoDateTime,
+});
+export type PendingInvitation = z.infer<typeof PendingInvitation>;
+
+/** Workspace admins only (everyone else gets 404, like the other workspace settings). Open invitations that have not run out, newest first. */
+export const ListPendingInvitationsResponse = z.object({ invitations: z.array(PendingInvitation) });
+export type ListPendingInvitationsResponse = z.infer<typeof ListPendingInvitationsResponse>;
+export const listPendingInvitationsRoute = { method: 'GET', path: '/api/workspace/invitations' } as const;
+
+/** Revoking deletes the open invitation; its link stops working at once. */
+export const RevokeInvitationResponse = z.object({ revoked: z.literal(true) });
+export type RevokeInvitationResponse = z.infer<typeof RevokeInvitationResponse>;
+export const revokeInvitationRoute = { method: 'DELETE', path: '/api/workspace/invitations/:id' } as const;
+
+/** Sending again replaces the open invitation with a fresh one (new link, new expiry, same email, role and grants) and mails it. The old link stops working. */
+export const resendInvitationRoute = { method: 'POST', path: '/api/workspace/invitations/:id/resend' } as const;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IsoDateTime } from '../../common/time.ts';
 import type { ApiRoute } from '../client/route.ts';
 
 /** How the install serves HTTPS. Chosen when the cluster is deployed (Helm values); the server only reports it. */
@@ -41,6 +42,22 @@ export const GetWorkspaceHttpsResponse = z.object({
   checks: z.array(HttpsCheck),
   /** What the server derived for this very request. */
   seenAs: z.object({ clientIp: z.string(), viaCloudflare: z.boolean() }),
+  /**
+   * The certificate the public address presents (read by opening a connection to the install's own public host), or null when it could not be read
+   * (no https:// address, no answer). `trusted` is whether this server's own trust list accepts it. Absent from older servers.
+   */
+  certificate: z
+    .object({
+      /** Who issued it, in words ("Let's Encrypt (R11)"). */
+      issuer: z.string(),
+      validFrom: IsoDateTime,
+      validTo: IsoDateTime,
+      trusted: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  /** When the live checks above were last run (they are kept for a few seconds, so a quick second click shows the same time). Absent from older servers. */
+  checkedAt: IsoDateTime.optional(),
 });
 export type GetWorkspaceHttpsResponse = z.infer<typeof GetWorkspaceHttpsResponse>;
 export const getWorkspaceHttpsRoute = { method: 'GET', path: '/api/workspace/https' } as const satisfies ApiRoute;

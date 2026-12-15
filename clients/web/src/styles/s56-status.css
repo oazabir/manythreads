@@ -1,0 +1,550 @@
+/* Settings review fixes (P56-01), area: status. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined. */
+
+/* ======== Audit ======== */
+.audit-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--mute);
+}
+
+.audit-search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.audit-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: 0;
+  outline: 2px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.audit-filters-toggle {
+  display: none;
+}
+
+/* a chip that is on is filled and carries a check mark: the fill, the mark and aria-pressed all say it */
+.audit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.audit-chip[aria-pressed='true'] {
+  border-color: var(--human);
+  background: var(--human);
+  color: var(--on-you);
+}
+
+.audit-chip[aria-pressed='true']:hover {
+  background: var(--human);
+}
+
+.audit-chip-menu {
+  position: relative;
+}
+
+.audit-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  min-width: 190px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--elev-2);
+}
+
+.audit-menu-item {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.audit-menu-item:hover,
+.audit-menu-item:focus-visible {
+  background: var(--human-wash);
+}
+
+.audit-legend {
+  margin: 0;
+}
+
+/* the filter card keeps one label style: the chip rows' labels and the selects' labels read alike */
+.audit-chip-label,
+.audit-f {
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.audit-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-bottom: 12px;
+}
+
+.audit-custom .audit-f {
+  width: 170px;
+}
+
+.audit-readout {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.audit-filter-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.audit-chosen {
+  align-self: center;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.audit-detail td {
+  background: var(--table-head);
+  box-shadow: inset 3px 0 0 var(--human-border);
+}
+
+/* a long "Did what" wraps beside its chevron: the chevron stays on the first line */
+.audit-fold-btn,
+.audit-details-btn {
+  align-items: flex-start;
+}
+
+.audit-fold-btn .audit-fold-caret {
+  margin-top: 0.55em;
+}
+
+.audit-details-btn .audit-fold-caret {
+  margin-top: 0.45em;
+}
+
+/* "Clear filters" with nothing to clear looks switched off */
+.audit-filter-actions .btn:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--faint);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.audit-what-export {
+  margin: 0 0 12px;
+}
+
+/* the table on a wide screen: a wider "Did what" and "To what", a narrower Team. On a phone each row is a card and the cells are full width (see the phone rules below). */
+@media (width > 720px) {
+  .audit-table th:nth-child(3),
+  .audit-table td:nth-child(3),
+  .audit-table th:nth-child(4),
+  .audit-table td:nth-child(4) {
+    width: 24%;
+  }
+
+  .audit-table th:nth-child(5),
+  .audit-table td:nth-child(5) {
+    width: 9%;
+  }
+}
+
+.audit-when {
+  display: grid;
+  gap: 2px;
+}
+
+.audit-span {
+  display: block;
+  margin-top: 0;
+}
+
+.audit-out {
+  font-family: inherit;
+  font-size: var(--fs-small);
+}
+
+.audit-out .st-badge {
+  font-size: var(--fs-small);
+  padding: 3px 11px 3px 9px;
+}
+
+.audit-details-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--human);
+  font: inherit;
+  font-size: var(--fs-caption);
+  cursor: pointer;
+}
+
+.audit-details-btn:hover {
+  text-decoration: underline;
+}
+
+.audit-details-btn[aria-expanded='true'] .audit-fold-caret {
+  transform: rotate(45deg);
+}
+
+.audit-dl {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+
+.audit-dl-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px;
+  font-size: var(--fs-caption);
+}
+
+.audit-dl dt {
+  color: var(--mute);
+}
+
+.audit-dl dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.audit-count {
+  margin: 0;
+  padding: 10px 15px;
+  border-top: 1px solid var(--hairline);
+}
+
+@media (width <= 1100px) {
+  .audit-filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 720px) {
+  /* the filters sit behind one button until they are wanted, so the first screen shows events */
+  .audit-filters-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .audit-filter-body[data-open='false'] {
+    display: none;
+  }
+
+  .audit-filter-body[data-open='true'] {
+    margin-top: 12px;
+  }
+
+  .audit-filter-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audit-custom .audit-f {
+    width: 100%;
+  }
+
+  .audit-menu {
+    position: static;
+    margin-top: 6px;
+  }
+
+  .audit-chip-menu {
+    flex-basis: 100%;
+  }
+
+  .audit-chip-menu-btn {
+    min-height: 44px;
+  }
+
+  /* each event is a short card: the when/who/what lines, then the outcome; an empty Team line is left out */
+  .audit-table td[data-empty='true'] {
+    display: none;
+  }
+
+  /* the two halves of a time range stay together in the value column (they were one grid item each and the second fell into the label column) */
+  .audit-table td > .audit-when {
+    min-width: 0;
+  }
+
+  .audit-table td.audit-detail-cell,
+  .audit-detail td {
+    display: block;
+  }
+
+  .audit-dl-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+/* ======== System health ======== */
+.health-st {
+  gap: 7px;
+}
+
+.health-st.note {
+  color: var(--ink);
+}
+
+.health-refresh .faint {
+  white-space: nowrap;
+}
+
+.health-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400;
+}
+
+.health-row {
+  grid-template-columns: 130px minmax(0, 1fr);
+}
+
+.health-todo {
+  margin: 6px 0 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+}
+
+.health-todo a {
+  color: var(--human);
+  font-weight: 500;
+}
+
+.health-fine summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-top: 1px solid var(--hairline);
+  color: var(--mute);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.health-fine[open] summary {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.health-fine:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+
+.health-notes-h {
+  margin: 0;
+  padding: 10px 15px 4px;
+  border-top: 1px solid var(--hairline);
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.health-pct {
+  white-space: nowrap;
+}
+
+.health-summary {
+  white-space: nowrap;
+}
+
+/* the Numbers card: the name column is wide enough for a whole name on one line */
+.health-kvs .kv {
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+}
+
+.health-kvs .kv .k {
+  color: var(--mute);
+}
+
+.health-kv-warn {
+  color: var(--warn-ink);
+  font-weight: 500;
+}
+
+.health-kv-warn a {
+  color: var(--human);
+}
+
+/* Storage: one block per disk, with a bar and the limit drawn on it */
+.health-disk {
+  display: grid;
+  gap: 6px;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.health-disk:last-child {
+  border-bottom: 0;
+}
+
+.health-disk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--fs-small);
+}
+
+.health-bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--rule);
+  overflow: visible;
+}
+
+.health-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--ok);
+}
+
+.health-bar.over > span {
+  background: var(--warn);
+}
+
+.health-limit {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+
+@media (width <= 600px) {
+  /* the card's title row stacks: the title and verdict, then the time and Refresh underneath, so nothing wraps in a narrow column */
+  .box-h:has(.health-refresh) {
+    flex-wrap: wrap;
+  }
+
+  .box-h .health-refresh {
+    flex-basis: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+  }
+
+  .health-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .health-kvs .kv {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* ======== Setup (Finish setting up) ======== */
+.ob-progress {
+  padding: 10px 15px;
+}
+
+.ob-bar {
+  max-width: none;
+}
+
+/* headings that group the steps; the steps keep their own rows */
+.ob-group {
+  margin: 0;
+  padding: 12px 15px 6px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--table-head);
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ob-group:not(:first-child) {
+  border-top: 1px solid var(--rule);
+}
+
+/* a step that is done shows a check mark in its number's circle */
+.ob-step[data-status='done'] .ob-num {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--on-ok);
+}
+
+.ob-head .st-badge {
+  font-weight: 600;
+}
+
+/* every status mark in a step (the alias tests, the runner rows) is one size: dot, word, same padding */
+.ob-test .chip {
+  align-self: center;
+  padding: 2px 9px;
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.ob-link {
+  color: var(--human);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ob-provider {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.ob-step[data-next='true'] {
+  background: var(--human-wash);
+}
+
+@media (width <= 600px) {
+  .ob-progress {
+    padding: 10px 12px;
+  }
+
+  .ob-group {
+    padding: 12px 12px 6px;
+  }
+
+  /* a long title wraps inside its own box; the mark keeps its size and its place beside it */
+  .ob-head .st-badge {
+    flex: none;
+  }
+}

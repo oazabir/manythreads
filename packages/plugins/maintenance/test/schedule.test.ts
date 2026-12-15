@@ -59,7 +59,7 @@ describe('the settings mapper', () => {
     expect(s).toMatchObject({ enabled: true, weekday: 0, hour: 3, deploymentOn: true, running: false, lastRun: null, lastPreview: null, updatedAt: null });
     expect(s.tasks).toEqual([
       { id: 'outbox', enabled: true, days: 14 },
-      { id: 'jobs', enabled: true, days: 30 },
+      { id: 'jobs', enabled: true, days: 7 },
       { id: 'links', enabled: true, days: null },
       { id: 'statistics', enabled: true, days: null },
     ]);
@@ -71,8 +71,9 @@ describe('the settings mapper', () => {
   });
   it('drops a task name it does not know and ignores a result it cannot read', () => {
     const row = { enabled: true, weekday: 1, hour: 4, disabled_tasks: ['jobs', 'nonsense'], outbox_days: 20, jobs_days: 40, baseline_at: at('2026-11-01T00:00:00Z'), last_run: { nope: 1 }, last_preview: null, running_run_id: null, running_since: null, updated_at: null } as SettingsRow;
-    const s = toSettings(row, now, true);
-    expect(s.tasks.find((t) => t.id === 'jobs')).toEqual({ id: 'jobs', enabled: false, days: 40 });
+    const s = toSettings(row, now, true, 12);
+    // the days of the jobs task are the Job history page's number, not a column of this table
+    expect(s.tasks.find((t) => t.id === 'jobs')).toEqual({ id: 'jobs', enabled: false, days: 12 });
     expect(s.lastRun).toBeNull();
   });
   it('takes a run that stopped answering two hours ago as dead', () => {

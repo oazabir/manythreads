@@ -59,7 +59,7 @@ async function signIn(browser: Browser, who: Who): Promise<any> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(process.env[`${who}_EMAIL`] ?? '');
   await page.getByLabel('Password', { exact: true }).fill(process.env[`${who}_PASSWORD`] ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page, `sign in ${who}`).not.toHaveURL(/\/sign-in/, T);
   const st = await ctx.storageState();
   await ctx.close();

@@ -320,6 +320,7 @@ All three providers sign in through `src/oauth/` (store, providers, apps, refres
 | Route | Who | What |
 |---|---|---|
 | `GET /api/teams/:slug/connections` | members of the team | The team's connections, never a credential (`hasCredentials` says only that one is stored). |
+| `GET /api/teams/:slug/connections/use` | members of the team | What team settings shows beside each connection (`ListConnectionUseResponse`): the bots whose definition names it with their tools (from the `bots.connections` projection), who set it up, when its credential was stored and the newest day with a counted tool call. Read as the system role for the credential time, the usage day and the owner's name; counts, names and days only, never a credential. |
 | `GET /api/me/connections` | the signed-in person | Their own connections and nobody else's. |
 | `POST /api/teams/:slug/connections` | workspace admin | Adds one: `kind`, `name`, optional short name (`slug`, made from the name when left out, with `-2`, `-3` for a repeat), `environment`, `expiresAt`. It starts switched off with nothing stored. A short name already taken answers 409; an unknown kind 400; a kind that is not available yet (Kubernetes) 409 with its reason. |
 | `PATCH /api/connections/:id` | workspace admin (team), the owner (person) | Name, switch (`enabled`/`disabled`), environment, end date. Switching on with nothing stored answers 409 ("Put the credential in first"). The kind, short name and team never change. |

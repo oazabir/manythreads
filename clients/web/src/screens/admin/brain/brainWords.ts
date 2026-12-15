@@ -9,8 +9,11 @@ import type { BotRunner, BotSummary, LlmAlias, TeamSummary } from '@manythreads/
 
 export const BRAIN_SLUG = 'brain';
 
-/** The model name the shipped Brain runs on: its definition (`templates/_workspace/bots/brain/BOT.md`) names none, so the default alias answers. The page shows what it is bound to; it cannot read the stored definition. */
-export const BRAIN_MODEL_NAMES = ['smart'] as const;
+/**
+ * The model names the Brain asks for. Its definition (`templates/_workspace/bots/brain/BOT.md`) names none, so the default alias `smart` answers its questions, and the platform's small
+ * helper jobs (titles, summaries) use `fast`. The page shows what each is bound to; it cannot read the stored definition.
+ */
+export const BRAIN_MODEL_NAMES = ['smart', 'fast'] as const;
 
 /** The one Brain of the workspace in a team's roster: scope `workspace`, slug `brain`. Null when the roster has none (not set up yet). */
 export function findWorkspaceBrain(bots: readonly BotSummary[]): BotSummary | null {
@@ -26,11 +29,19 @@ export type BrainTone = 'ok' | 'warn' | 'alert';
 export type BrainState = { tone: BrainTone; label: string; sentence: string };
 
 /** What the row's status says, in words. `invalid` keeps the last good definition running, so the Brain still answers. */
-export function brainState(bot: Pick<BotSummary, 'status' | 'invalid'>): BrainState {
+export function brainState(bot: Pick<BotSummary, 'status' | 'invalid'>, unbound: readonly string[] = []): BrainState {
   if (bot.status === 'disabled') return { tone: 'warn', label: 'Off', sentence: 'The Brain is switched off, so nobody can ask it anything.' };
   if (bot.status === 'invalid') {
     const why = bot.invalid?.message ? ` The last attempt failed: ${bot.invalid.message}` : '';
     return { tone: 'alert', label: 'Needs a fix', sentence: `The newest definition could not be loaded, so the Brain keeps answering from the last one that worked.${why}` };
+  }
+  if (unbound.length > 0) {
+    const names = unbound.join(' and ');
+    return {
+      tone: 'warn',
+      label: 'On, but it cannot answer: no model is chosen',
+      sentence: `The Brain is switched on for every team, but ${names} ${unbound.length === 1 ? 'has' : 'have'} no model behind ${unbound.length === 1 ? 'it' : 'them'}, so a task that needs ${unbound.length === 1 ? 'it' : 'them'} fails. Choose a model on the LLM page.`,
+    };
   }
   return { tone: 'ok', label: 'On', sentence: 'The Brain is loaded and switched on for every team.' };
 }
@@ -58,6 +69,12 @@ export type ModelLine = { name: string; bound: string | null };
 /** The plain name of a model name the Brain asks for: `smart` is the careful one, `fast` the quick one. */
 export const modelTitle = (name: string): string => (name === 'smart' ? 'Careful answers' : name === 'fast' ? 'Quick jobs' : name);
 
+/** What each model name is used for, in one line. */
+export const modelUse = (name: string): string => (name === 'smart' ? 'Answers the questions people ask it.' : name === 'fast' ? 'Small helper jobs, such as titles and short summaries.' : '');
+
+/** The names the Brain asks for that have no model behind them yet. Empty when all are bound, or when the bindings could not be read (nothing is claimed then). */
+export const unboundModels = (lines: readonly ModelLine[] | null): string[] => (lines === null ? [] : lines.filter((l) => l.bound === null).map((l) => l.name));
+
 /** For each model name the Brain asks for, the model it is bound to now; null when the LLM page has no binding for it. */
 export function modelLines(aliases: readonly Pick<LlmAlias, 'alias' | 'model'>[] | null): ModelLine[] | null {
   if (aliases === null) return null;
@@ -79,10 +96,10 @@ export const CONSENT_DEFAULT =
 
 /** What became of the old team Brains. The roster leaves a switched-off Brain out and no route lists it, so the page can say what happened but not name them. */
 export const RETIRED_TEAM_BRAINS =
-  'Each team used to have a Brain of its own. When the workspace Brain was set up, those were switched off. Their chats, answers and memory stay readable, and they take no new questions. This page cannot list them: the server gives no list of switched-off bots.';
+  'Each team used to have a Brain of its own. When the workspace Brain was set up, those were switched off. Their chats, answers and memory stay readable in each team\u2019s history, and they take no new questions.';
 
 export const NOT_EDITABLE =
-  'This page only shows the Brain. What it does, which models it uses and where it runs cannot be changed from here yet. Models are chosen on the LLM page, and runners on the Runners page.';
+  'This page only shows the Brain. It has no switches: you choose its models on the LLM page and the runner it uses on the Runners page. What it may read is fixed by the platform.';
 
 export const NOT_SET_UP =
   'The workspace Brain is not set up yet. The server creates it by itself, within fifteen minutes of starting. If this stays empty, ask whoever runs the server to look at the bots log.';

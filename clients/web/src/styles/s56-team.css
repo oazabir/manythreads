@@ -1,0 +1,343 @@
+/* Settings review fixes (P56-01), area: team. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined. */
+
+/* ---- the title says these are the team's settings ---- */
+.tm-eyebrow {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tm-title {
+  display: block;
+}
+
+/* a block whose rows hold a menu: it must not clip the menu of its last row */
+.block.tm-block {
+  overflow: visible;
+}
+
+.tm-block > .bh:first-child {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+.tm-origin {
+  max-width: 700px;
+  margin: -12px 0 18px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.tm-help {
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* ---- people, bots, channels and template items: one row shape ---- */
+.tm-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 15px 0;
+}
+
+.tm-add {
+  padding: 4px 0 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tm-row {
+  display: grid;
+  grid-template-columns: 34px minmax(160px, 1.3fr) 150px minmax(180px, 2fr) 40px;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+}
+
+.tm-row:last-child {
+  border-bottom: 0;
+}
+
+.tm-row .d {
+  margin-top: 1px;
+  color: var(--faint);
+  font-size: var(--fs-caption);
+}
+
+.tm-who {
+  min-width: 0;
+}
+
+.tm-name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.tm-name a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.tm-role {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tm-saved {
+  min-width: 3.5em;
+  font-size: var(--fs-caption);
+}
+
+.tm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.tm-tags .tagx {
+  margin: 0;
+}
+
+.tm-menu {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tm-presence {
+  font-size: var(--fs-caption);
+  font-weight: 400;
+}
+
+.tm-search input {
+  flex: 1 1 220px;
+  max-width: 360px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--control-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.tm-row .tag-add input {
+  width: 130px;
+  padding: 3px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--fs-caption);
+}
+
+/* rows that carry no menu column */
+.tm-def,
+.tm-invite {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+}
+
+
+.tm-actions {
+  gap: 6px;
+}
+
+.tm-def-head {
+  padding: 8px 15px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--shell);
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ---- template state ---- */
+.tm-state p {
+  margin: 0 0 10px;
+}
+
+.tm-state .tm-origin {
+  margin: 0 0 12px;
+}
+
+.tm-todo {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  font-size: var(--fs-small);
+}
+
+.cn-lede {
+  max-width: 700px;
+}
+
+@media (width <= 640px) {
+  .tm-row,
+  .tm-chan {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .tm-row > :nth-child(n + 3) {
+    grid-column: 2 / -1;
+  }
+
+  .tm-def,
+  .tm-invite {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .tm-menu {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- round 2: one control height on a person's row, rename hint, phone rows, archived list, long names ---- */
+.tm-row .tm-role select,
+.tm-row .tm-plus,
+.tm-row .b-more-btn {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+}
+
+.tm-row .tm-role select {
+  padding-block: 0;
+}
+
+.tm-row .tm-plus,
+.tm-row .b-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  font-size: var(--fs-caption);
+}
+
+.tm-rename-act {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.tm-reason {
+  color: var(--mute);
+  font-size: var(--fs-small);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* a channel row (no picture column): name, who can see it, members, actions; the template's plain items likewise */
+.tm-chan {
+  grid-template-columns: minmax(0, 1.4fr) 110px minmax(150px, 1fr) auto;
+}
+
+.tm-def.tm-plain {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* a long name stays on one line and ends in an ellipsis; the full name is in the title */
+.tm-clip {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 10px 15px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.tm-more {
+  padding: 10px 15px;
+}
+
+@media (width <= 640px) {
+  .tm-chan,
+  .tm-def.tm-plain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tm-chan > :nth-child(n),
+  .tm-def.tm-plain > :nth-child(n) {
+    grid-column: auto;
+  }
+
+  /* a person or bot: line one is who they are and the menu; line two is the role and the tags */
+  .tm-row.tm-people {
+    grid-template-columns: 34px auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .tm-row.tm-people > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .tm-row.tm-people > .tm-who {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+
+  .tm-row.tm-people > .tm-menu {
+    grid-column: 4;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .tm-row.tm-people > .tm-role {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .tm-row.tm-people > .tm-tags {
+    grid-column: 3 / 5;
+    grid-row: 2;
+  }
+}
+
+.tm-invite {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.cn-what {
+  max-width: 700px;
+  margin: -12px 0 16px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.cn-what summary {
+  cursor: pointer;
+}
+
+.cn-what p {
+  margin: 6px 0 0;
+}
+
+@media (width <= 640px) {
+  .tm-invite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tm-invite > :nth-child(n) {
+    grid-column: auto;
+  }
+}

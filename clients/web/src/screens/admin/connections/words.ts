@@ -1,7 +1,10 @@
-import { connectorEntry } from '@manythreads/shared';
+import { CONNECTOR_CATALOG, connectorEntry, type ConnectionPersonRow, type ConnectorHealthRow } from '@manythreads/shared';
+import type { StatusTone } from '../../../components/StatusBadge';
+import { formatDay } from '../../../components/when';
 
 /*
  * The plain words of the admin page for connected apps (PLAN Bundle D, P16-11). Counts, states and service names only: nothing here ever holds an account address or a token.
+ * The workspace page is "Connected apps". A person's own sign-ins are on "My connections" (Account), a team's on its own "Connections" page (team settings).
  */
 
 const EXTRA: Readonly<Record<string, string>> = {
@@ -51,21 +54,20 @@ export function serviceName(id: string): string {
 export const servicesLine = (services: readonly string[]): string => (services.length === 0 ? 'No services listed' : services.map(serviceName).join(', '));
 
 export type PersonState = 'ok' | 'needs_reconnect' | 'disabled';
-export const stateLook = (state: PersonState): { tone: 'ok' | 'warn' | 'idle'; glyph: string; label: string } =>
-  state === 'ok' ? { tone: 'ok', glyph: '✓', label: 'Working' } : state === 'needs_reconnect' ? { tone: 'warn', glyph: '!', label: 'Has to sign in again' } : { tone: 'idle', glyph: '–', label: 'Switched off' };
+export const stateLook = (state: PersonState): { tone: StatusTone; label: string } =>
+  state === 'ok' ? { tone: 'ok', label: 'Working' } : state === 'needs_reconnect' ? { tone: 'warn', label: 'Has to sign in again' } : { tone: 'off', label: 'Switched off' };
 
-/** "Used on 12 Oct", or "Not used yet" for a sign-in no bot has called. The server counts by day, so no time of day is shown. */
+/** "Used on 12 Oct 2026", or "Not used yet" for a sign-in no bot has called. The server counts by day, so no time of day is shown. */
 export function lastUsedLine(iso: string | null): string {
   if (!iso) return 'Not used yet';
-  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return 'Not used yet';
-  return `Used on ${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
+  const day = formatDay(`${iso.slice(0, 10)}T00:00:00Z`);
+  return day === '' ? 'Not used yet' : `Used on ${day}`;
 }
 
 export type Area = 'connections' | 'webhooks' | 'knowledge' | 'bridges';
 /** What each group of rows is called, and what its numbers count. */
 export const AREAS: ReadonlyArray<{ area: Area; title: string; people: string; shared: string | null; calls: string; failures: string }> = [
-  { area: 'connections', title: 'Connected accounts', people: 'People connected', shared: 'Team connections', calls: 'Calls this week', failures: 'Failed' },
+  { area: 'connections', title: 'Apps people and teams connected', people: 'People connected', shared: 'Team connections', calls: 'Calls this week', failures: 'Failed' },
   { area: 'webhooks', title: 'Incoming webhooks', people: 'Endpoints', shared: null, calls: 'Deliveries this week', failures: 'Refused or failed' },
   { area: 'knowledge', title: 'Knowledge sources', people: 'Sources', shared: null, calls: 'Reads this week', failures: 'Failed' },
   { area: 'bridges', title: 'Chat apps', people: 'Accounts', shared: null, calls: 'Messages this week', failures: 'Failed' },
@@ -82,3 +84,39 @@ export function refusedLine(reasons: Readonly<Record<string, number>>): string |
 
 /** The lastUsedAt of a health row is a day at midnight UTC; show the day. */
 export const lastDayLine = (iso: string | null): string => (iso ? lastUsedLine(iso).replace('Used on ', '') : 'Never');
+
+/** What the admin can do about a problem, in numbers: sign-ins to redo and calls that failed this week, over every row of the connections area. */
+export function healthTotals(rows: readonly ConnectorHealthRow[]): { reconnect: number; failed: number; services: string[] } {
+  const hit = rows.filter((r) => r.area === 'connections' && (r.needsReconnect > 0 || r.failures7d > 0));
+  return {
+    reconnect: rows.filter((r) => r.area === 'connections').reduce((n, r) => n + r.needsReconnect, 0),
+    failed: rows.reduce((n, r) => n + r.failures7d, 0),
+    services: hit.map((r) => connectorName(r.connector)),
+  };
+}
+
+/** The address of the People tab, narrowed to one service and/or to the sign-ins that have to be redone. */
+export function peopleHref(connector?: string, state?: PersonState): string {
+  const q = new URLSearchParams({ tab: 'people' });
+  if (connector) q.set('q', connectorName(connector));
+  if (state) q.set('state', state);
+  return `/settings/workspace/connections?${q.toString()}`;
+}
+
+/** The People tab's filter: a word in the person's or the service's name, and optionally one state. */
+export function filterPeople(rows: readonly ConnectionPersonRow[], term: string, state: PersonState | null): ConnectionPersonRow[] {
+  const t = term.trim().toLowerCase();
+  return rows.filter((r) => (state === null || r.state === state) && (t === '' || r.personName.toLowerCase().includes(t) || connectorName(r.connector).toLowerCase().includes(t)));
+}
+
+/**
+ * The apps people could connect (the ones that work today) that no row mentions yet, by name. Servers (SSH, Kubernetes) are not apps, and chat apps are set up on the Chat apps page,
+ * so neither is listed.
+ */
+export function notConnectedYet(rows: readonly ConnectorHealthRow[]): string[] {
+  const used = new Set(rows.map((r) => r.connector));
+  return CONNECTOR_CATALOG.filter((e) => e.status === 'available' && !used.has(e.id) && e.kind !== 'ssh' && e.kind !== 'kubernetes' && e.categories[0] !== 'chat').map((e) => e.label);
+}
+
+/** The state filter of the People tab as it is written in the address; anything else means no filter. */
+export const stateFromParam = (v: string | null): PersonState | null => (v === 'needs_reconnect' || v === 'disabled' || v === 'ok' ? v : null);

@@ -1,51 +1,22 @@
 import { PageHeader } from '../../../components/PageHeader';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import type { BotRunner, GetPodNetworkResponse, OldConnection, PodNetworkRunner, RunnerPlacement } from '@manythreads/shared';
-import { hasPodNetworkChoice, hasSignInScopeChoice } from '@manythreads/shared';
 import { isApiError } from '../../../api/client';
 import { fetchLlmAliases, fetchTeams } from '../../../api/endpoints';
 import { useQuery } from '../../../app/useQuery';
 import { QueryView } from '../../../components/states';
-import { Alert, Toggle } from '../../../components/ui';
+import { Alert } from '../../../components/ui';
 import { fetchAgentAuthTeams, fetchBotRunners, fetchOldConnections, fetchPodNetwork, fetchRunnerNodes, setDefaultBotRunner, testBotRunner, updateBotRunner } from './api';
-import {
-  addedWords,
-  boundAliases,
-  cannotBeDefault,
-  cannotSwitchOff,
-  countBots,
-  defaultWords,
-  describeGateway,
-  describeOld,
-  describeTeams,
-  FULL_ACCESS_WORDS,
-  hasFullAccessChoice,
-  SHARED_SIGNIN_NOTE,
-  SERVER_SHARED_SIGNIN_WARNING,
-  sharesSignin,
-  warnsServerSignin,
-  hasNoTeams,
-  hasNodeChoice,
-  isChangingPlacement,
-  isSigninKind,
-  runnerKindWords,
-  placementLine,
-  stateLook,
-  switchWords,
-  teamOptions,
-  teamsSavedWords,
-  testWords,
-} from './commands';
+import { addedWords, boundAliases, defaultWords, describeOld, hasNodeChoice, isChangingPlacement, switchWords, teamOptions, teamsSavedWords, testWords } from './commands';
 import { AddRunnerDialog, AdoptDialog, DeleteDialog, EditRunnerDialog, FullAccessDialog, NodeDialog, TeamsDialog, TestDialog } from './dialogs';
 import { CredentialsDialog } from './CredentialsCard';
 import { NetworkDialog } from './NetworkDialog';
 import { PodNetworkSection } from './PodNetworkSection';
-import { networkLine } from './pod-network';
 import { AgentSignInDialog } from './AgentSignInDialog';
-import { hasAgentSignin, isPerTeam, isPodAgent, scopeLine, type TeamRef } from './agent-auth';
+import { hasAgentSignin, isPerTeam, isPodAgent, type TeamRef } from './agent-auth';
 import { SignInScopeDialog, TeamSignInsDialog } from './TeamSignIns';
-import { StarIcon } from '../../../shell/icons';
+import { RunnerRow } from './RunnerRow';
 
 /*
  * Workspace → Runners (PLAN P19-04, docs/plugins/bot-runners.md). A runner is a place where bots run; a workspace admin sets them up here once and a team lead
@@ -78,7 +49,7 @@ const NO_NETWORK = (r: BotRunner): PodNetworkRunner => ({ id: r.id, name: r.name
 
 const message = (e: unknown): string => (isApiError(e) ? e.message : e instanceof Error ? e.message : 'Something went wrong. Try again.');
 
-export function RunnersScreen() {
+export function RunnersScreen({ servers, reloadSignal = 0 }: { servers?: ReactNode; reloadSignal?: number }) {
   const q = useQuery('runners-page', async () => {
     const [runners, old, teams, aliases] = await Promise.all([
       fetchBotRunners(),
@@ -98,6 +69,14 @@ export function RunnersScreen() {
     const network: GetPodNetworkResponse | null = await fetchPodNetwork().catch(() => null);
     return { network, runners: runners.items, claudePodsAvailable: runners.claudePodsAvailable, placements, old: old.items, teams: teams.teams.map((t) => ({ id: t.id as string, name: t.name })), aliases: boundAliases(aliases.aliases) };
   });
+  // The servers part (above the list) changed the runners (an agent signed in, a server added): read the list again without rebuilding the page.
+  const seenSignal = useRef(reloadSignal);
+  const reloadList = q.reload;
+  useEffect(() => {
+    if (seenSignal.current === reloadSignal) return;
+    seenSignal.current = reloadSignal;
+    reloadList();
+  }, [reloadSignal, reloadList]);
   const heading = useRef<HTMLHeadingElement>(null);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -214,6 +193,8 @@ export function RunnersScreen() {
       {/* one polite status line for every change, so a screen reader hears what happened */}
       <div className="rn-status" role="status" aria-live="polite" data-testid="runner-status">{note ? <p className="notice ok">{note}</p> : null}</div>
 
+      {servers}
+
       <QueryView q={q}>
         {(data) => (
           <>
@@ -222,6 +203,20 @@ export function RunnersScreen() {
             ) : (
               <section className="block" aria-labelledby="runners-list">
                 <h2 className="bh" id="runners-list">Your runners <span className="cnt">{data.runners.length}</span></h2>
+                <p className="rn-note">Each row is a summary. Press Manage for its switch, Test, teams, sign-in, network and Delete.</p>
+                <details className="rn-gloss" data-testid="runner-glossary">
+                  <summary>What do these words mean?</summary>
+                  <dl>
+                    <dt>Pod</dt>
+                    <dd>A container this platform starts inside your cluster for one team, so the team&apos;s agent has a place of its own to work.</dd>
+                    <dt>Bridge</dt>
+                    <dd>A small program on one of your machines that starts an agent such as Claude Code or Codex for each run.</dd>
+                    <dt>Gateway</dt>
+                    <dd>An address a program answers on. A Hermes gateway is a Hermes you run yourself; an LLM gateway only answers questions through a model name.</dd>
+                    <dt>ACP</dt>
+                    <dd>The Agent Client Protocol: the way the bridge talks to an agent program.</dd>
+                  </dl>
+                </details>
                 <ul className="rn-list" data-testid="runner-list">
                   {data.runners.map((r) => (
                     <RunnerRow
@@ -444,143 +439,10 @@ function Empty({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-function StateBadge({ runner }: { runner: BotRunner }) {
-  const look = stateLook(runner.status);
-  return (
-    <span className={`rn-state ${look.tone}`} data-state={runner.status} data-testid="runner-state">
-      <span aria-hidden="true">{look.glyph}</span> {look.label}
-    </span>
-  );
-}
-
-function RunnerRow({
-  runner: r,
-  placement,
-  busy,
-  onTest,
-  onEdit,
-  onTeams,
-  onNode,
-  network,
-  onNetwork,
-  onFullAccess,
-  onSignin,
-  onScope,
-  onDelete,
-  onSwitch,
-  onDefault,
-}: {
-  runner: BotRunner;
-  placement: RunnerPlacement | null;
-  busy: boolean;
-  onTest: () => void;
-  onEdit: () => void;
-  onTeams: () => void;
-  onNode: () => void;
-  network: PodNetworkRunner | null;
-  onNetwork: () => void;
-  onFullAccess: () => void;
-  onSignin: () => void;
-  onScope: () => void;
-  onDelete: () => void;
-  onSwitch: (on: boolean) => void;
-  onDefault: () => void;
-}) {
-  const noDefault = r.isDefault ? null : cannotBeDefault(r);
-  const stuckOn = cannotSwitchOff(r);
-  const stuckId = `rn-stuck-${r.id}`;
-  const gateway = describeGateway(r);
-  const where = hasNodeChoice(r) ? placementLine(r.node, placement) : null;
-  return (
-    <li className="rn-row" data-runner={r.name} data-testid="runner-row" aria-busy={busy || undefined}>
-      <div className="rn-main">
-        <div className="rn-title">
-          <button
-            type="button"
-            className={`rn-star ${r.isDefault ? 'on' : ''}`}
-            aria-pressed={r.isDefault}
-            aria-label={r.isDefault ? `${r.label} is the default runner. Press to have no default.` : noDefault ? `${r.label} cannot be the default runner. ${noDefault}` : `Make ${r.label} the default runner`}
-            title={noDefault ?? (r.isDefault ? 'The default runner' : 'Make this the default runner')}
-            aria-disabled={noDefault ? true : undefined}
-            data-testid="runner-default"
-            onClick={() => {
-              if (!noDefault && !busy) onDefault();
-            }}
-          >
-            <StarIcon filled={r.isDefault} />
-          </button>
-          <strong className="rn-label">{r.label}</strong>
-          <span className="mono faint">{r.name}</span>
-          {r.isDefault ? <span className="rn-default-word">Default</span> : null}
-        </div>
-        <div className="rn-meta">
-          <span>{runnerKindWords(r)}</span>
-          <StateBadge runner={r} />
-          {r.fullAccess ? <span className="rn-warn" data-testid="runner-full-access-badge">{FULL_ACCESS_WORDS.badge}</span> : null}
-          <span data-testid="runner-teams" className={hasNoTeams(r) ? 'rn-warn' : undefined}>{hasNoTeams(r) ? 'No team can use it yet' : `Teams: ${describeTeams(r)}`}</span>
-          <span data-testid="runner-bots">{countBots(r.botCount)}</span>
-        </div>
-        {hasSignInScopeChoice(r) ? (
-          <div className="rn-detail" data-testid="runner-signin-scope" data-scope={r.signInScope}>
-            Sign-in: {scopeLine(r)}
-          </div>
-        ) : null}
-        {sharesSignin(r) && !warnsServerSignin(r) ? <div className="rn-detail faint" data-testid="runner-shared-signin-note">{SHARED_SIGNIN_NOTE}</div> : null}
-        {warnsServerSignin(r) ? <div className="rn-detail rn-warn" data-testid="runner-server-signin-warning">{SERVER_SHARED_SIGNIN_WARNING}</div> : null}
-        {gateway ? <div className="rn-detail mono">{gateway}</div> : null}
-        {r.kind === 'llm_gateway' ? <div className="rn-detail">Model name: <span className="mono">{r.modelAlias ?? 'none chosen'}</span></div> : null}
-        {network ? (
-          <div className="rn-detail" data-testid="runner-network" data-mode={network.effective}>
-            Network: {networkLine(network)}
-            {network.note ? <span className="rn-warn"> {network.note}</span> : null}
-          </div>
-        ) : null}
-        {where ? <div className={`rn-detail rn-place ${where.tone}`} data-testid="runner-place" data-state={placement?.state ?? 'unknown'}>{where.text}</div> : null}
-        {r.status !== 'off' && r.statusDetail && (r.status !== 'ready' || r.statusDetail !== network?.note) ? <div className="rn-detail">{r.statusDetail}</div> : null}
-        {stuckOn ? <div className="rn-detail faint" id={stuckId}>{stuckOn}</div> : null}
-      </div>
-      <div className="rn-actions">
-        <span className="rn-switch">
-          <Toggle label={`Use ${r.label}`} checked={r.enabled} busy={busy} locked={Boolean(stuckOn)} {...(stuckOn ? { describedBy: stuckId } : {})} onChange={onSwitch} />
-          <span aria-hidden="true">{r.enabled ? 'On' : 'Off'}</span>
-        </span>
-        <button type="button" className="btn sm" onClick={onTest} disabled={busy} data-testid="runner-test" aria-label={`Test ${r.label}`}>Test</button>
-        <button type="button" className="btn sm" onClick={onTeams} disabled={busy} data-testid="runner-teams-open" aria-label={`Teams for ${r.label}`}>Teams</button>
-        {isSigninKind(r.kind) || hasAgentSignin(r) || isPerTeam(r) ? (
-          <button
-            type="button"
-            className="btn sm"
-            onClick={onSignin}
-            disabled={busy}
-            data-testid={isPerTeam(r) ? 'runner-team-signins-open' : hasAgentSignin(r) ? 'runner-agent-signin-open' : 'runner-signin-open'}
-            aria-label={`Sign-in for ${r.label}`}
-          >
-            Sign-in
-          </button>
-        ) : null}
-        {hasSignInScopeChoice(r) ? (
-          <button type="button" className="btn sm" onClick={onScope} disabled={busy} data-testid="runner-signin-scope-open" aria-label={`Who signs ${r.label} in`}>Who signs in</button>
-        ) : null}
-        {hasFullAccessChoice(r) ? (
-          <button type="button" className="btn sm" onClick={onFullAccess} disabled={busy} data-testid="runner-full-access-open" aria-label={`Full access for ${r.label}`}>Full access</button>
-        ) : null}
-        {hasPodNetworkChoice(r) && network ? (
-          <button type="button" className="btn sm" onClick={onNetwork} disabled={busy} data-testid="runner-network-open" aria-label={`Network for ${r.label}`}>Network</button>
-        ) : null}
-        {hasNodeChoice(r) ? (
-          <button type="button" className="btn sm" onClick={onNode} disabled={busy} data-testid="runner-node-open" aria-label={`Machine for ${r.label}`}>Machine</button>
-        ) : null}
-        <button type="button" className="btn sm" onClick={onEdit} disabled={busy} data-testid="runner-edit-open" aria-label={`Change ${r.label}`}>Change</button>
-        <button type="button" className="btn sm" onClick={onDelete} disabled={busy} data-testid="runner-delete" aria-label={`Delete ${r.label}`}>Delete</button>
-      </div>
-    </li>
-  );
-}
-
 function OldSection({ items, onAdopt }: { items: OldConnection[]; onAdopt: (c: OldConnection) => void }) {
   return (
     <section className="block" aria-labelledby="runners-old" data-testid="runner-old">
-      <h2 className="bh" id="runners-old">Team-owned (old) <span className="cnt">{items.length}</span></h2>
+      <h2 className="bh" id="runners-old">Older team connections <span className="cnt">{items.length}</span></h2>
       <div className="block-body">
         <p className="lede">
           Before runners existed, a team lead could connect a Hermes to their own team. Those connections still work. Adopting one turns it into a runner you own, so

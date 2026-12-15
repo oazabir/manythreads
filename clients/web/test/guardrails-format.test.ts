@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { DlpDetectorSetting, DlpRuleSetting, SetTeamEgressRequest, TestDlpRequest, type TestDlpResponse } from '@manythreads/shared';
-import { DETECTOR_ACTION_HINTS, DETECTOR_ACTION_LABELS, RULE_ACTION_LABELS, hostsFromText, hostsToText, proxyFromText, teamEgressSummary, testOutcomeWords } from '../src/screens/guardrails/format';
+import { ACTION_LEGEND, DETECTOR_ACTION_LABELS, RULE_ACTION_LABELS, hostsFromText, hostsToText, proxyFromText, teamEgressSummary, testOutcomeWords } from '../src/screens/guardrails/format';
 
 describe('data protection words', () => {
   it('names every setting the server accepts, and nothing else', () => {
     expect(Object.keys(DETECTOR_ACTION_LABELS).sort()).toEqual([...DlpDetectorSetting.options].sort());
-    expect(Object.keys(DETECTOR_ACTION_HINTS).sort()).toEqual([...DlpDetectorSetting.options].sort());
+    // the legend explains each action once; 'preset' (follow the workspace default) is explained at the top of the page instead
+    expect(ACTION_LEGEND.map((l) => l.action).sort()).toEqual(DlpDetectorSetting.options.filter((o) => o !== 'preset').sort());
     expect(Object.keys(RULE_ACTION_LABELS).sort()).toEqual([...DlpRuleSetting.options].sort());
   });
 

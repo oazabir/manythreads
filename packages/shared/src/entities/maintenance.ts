@@ -8,7 +8,7 @@ import { IsoDateTime } from '../common/time.ts';
 /**
  * The weekly tasks, in the order they run.
  * - `outbox`: delivered outbox rows and the "already handled" marks of consumers, older than the days chosen.
- * - `jobs`: finished and failed background jobs older than the days chosen (the hourly job history cleanup already removes finished timer jobs sooner).
+ * - `jobs`: finished and failed background jobs older than the days chosen on the Job history page (the one "days to keep" for jobs; the hourly job history cleanup removes finished timer jobs under the same number).
  * - `links`: sign-in and password-reset links already used, or expired a week ago.
  * - `statistics`: refreshes the database's statistics for tables that changed a lot, and writes the table health report.
  */
@@ -33,7 +33,7 @@ export const MaintenanceHour = z.number().int().min(0).max(23);
 export const MaintenanceTaskSetting = z.object({
   id: MaintenanceTaskId,
   enabled: z.boolean(),
-  /** Days kept, for `outbox` and `jobs`; null for the tasks that have no such number. */
+  /** Days kept, for `outbox` and `jobs`; null for the tasks that have no such number. For `jobs` it is the number set on the Job history page, read-only here. */
   days: z.number().int().positive().nullable(),
 });
 export type MaintenanceTaskSetting = z.infer<typeof MaintenanceTaskSetting>;

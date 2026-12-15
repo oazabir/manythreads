@@ -57,7 +57,7 @@ async function signedIn(browser: Browser, width: 1440 | 390, scheme: 'light' | '
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, T);
   return { context, page };
 }

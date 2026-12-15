@@ -1,13 +1,15 @@
 import { useId, useState } from 'react';
 import { POD_NETWORK_HOSTS_MAX, type GetPodNetworkResponse, type PodNetworkMode, type PodNetworkSetting } from '@manythreads/shared';
 import { isApiError } from '../../../api/client';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Alert, Notice } from '../../../components/ui';
 import { savePodNetwork } from './api';
-import { addProblem, allowedCount, closedSummary, hostsFromText, isChanged, NETWORK_WORDS, toggleGroup, withHosts, withoutHost } from './pod-network';
+import { addProblem, allowedCount, closedSummary, closesNetwork, closeWarning, followers, hostsFromText, isChanged, NETWORK_WORDS, toggleGroup, withHosts, withoutHost } from './pod-network';
 
 /*
  * Workspace > Runners > Pod network (P47-10): whether the pods of Claude Code and Codex runners have open internet or only the sites listed here, which predefined groups of sites
- * are allowed (their hosts are shown), and the admin's own sites. Edits are held in a draft until the save bar's Save; Discard goes back to what is saved. A runner may follow
+ * are allowed (their hosts are shown), and the admin's own sites. Edits are held in a draft until the card's Save, which is always there (greyed, with "No changes", until something changes); Discard goes back to
+ * what is saved. Switching from open to closed asks first and says how many runners lose access. A runner may follow
  * this choice or have its own (the Network button on its row).
  */
 export function PodNetworkSection({ data, onSaved }: { data: GetPodNetworkResponse; onSaved: (next: GetPodNetworkResponse, text: string) => void }) {
@@ -16,6 +18,7 @@ export function PodNetworkSection({ data, onSaved }: { data: GetPodNetworkRespon
   const [problem, setProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const modeName = useId();
   const addId = useId();
   const dirty = isChanged(data.setting, draft);
@@ -31,6 +34,7 @@ export function PodNetworkSection({ data, onSaved }: { data: GetPodNetworkRespon
   };
 
   const save = async (): Promise<void> => {
+    setAsking(false);
     setBusy(true);
     setError(null);
     try {
@@ -83,9 +87,11 @@ export function PodNetworkSection({ data, onSaved }: { data: GetPodNetworkRespon
                     disabled={g.locked || busy}
                     onChange={(e) => setDraft({ ...draft, groups: toggleGroup(draft.groups, g.id, e.target.checked) })}
                     data-testid={`pod-network-group-${g.id}`}
-                  />{' '}
-                  <strong>{g.label}</strong>
-                  {g.locked ? <span className="rn-net-tag">{NETWORK_WORDS.locked}</span> : null}
+                  />
+                  <span className="rn-net-name">
+                    <strong>{g.label}</strong>
+                    {g.locked ? <span className="rn-net-tag">{NETWORK_WORDS.locked}</span> : null}
+                  </span>
                 </label>
                 <span className="fld-hint">{g.locked ? NETWORK_WORDS.lockedHint : g.hint}</span>
                 {g.hosts.length > 0 ? <span className="rn-net-hosts mono">{g.hosts.join('  ')}</span> : null}
@@ -139,14 +145,36 @@ export function PodNetworkSection({ data, onSaved }: { data: GetPodNetworkRespon
           {problem ? <p className="dlg-error" role="alert" data-testid="pod-network-problem">{problem}</p> : null}
         </fieldset>
 
-        {dirty ? (
-          <div className="rn-net-bar" role="region" aria-label="Unsaved changes" data-testid="pod-network-bar">
-            <span className="rn-net-state" aria-live="polite">{busy ? NETWORK_WORDS.saving : NETWORK_WORDS.unsaved}</span>
-            <span className="rn-net-act">
+        <div className="rn-net-bar" role="region" aria-label="Save the pod network" data-testid="pod-network-bar">
+          <span className="rn-net-state" aria-live="polite" data-testid="pod-network-state">{busy ? NETWORK_WORDS.saving : dirty ? NETWORK_WORDS.unsaved : NETWORK_WORDS.noChanges}</span>
+          <span className="rn-net-act">
+            {dirty ? (
               <button type="button" className="btn" disabled={busy} onClick={() => { setDraft(data.setting); setProblem(null); setError(null); }} data-testid="pod-network-discard">{NETWORK_WORDS.discard}</button>
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void save()} data-testid="pod-network-save">{busy ? NETWORK_WORDS.saving : NETWORK_WORDS.save}</button>
-            </span>
-          </div>
+            ) : null}
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy || !dirty}
+              onClick={() => (closesNetwork(data.setting, draft) ? setAsking(true) : void save())}
+              data-testid="pod-network-save"
+            >
+              {busy ? NETWORK_WORDS.saving : NETWORK_WORDS.save}
+            </button>
+          </span>
+        </div>
+
+        {asking ? (
+          <ConfirmDialog
+            title="Close the network for pods?"
+            confirmLabel="Close the network"
+            danger
+            testId="pod-network-confirm"
+            onCancel={() => setAsking(false)}
+            onConfirm={save}
+          >
+            <p data-testid="pod-network-confirm-text">{closeWarning(followers(data.runners), count)}</p>
+            <p>You can open it again here at any time.</p>
+          </ConfirmDialog>
         ) : null}
       </div>
     </section>

@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Browser, type BrowserContext, type Locator, type Page, type PlaywrightWorkerArgs } from '@playwright/test';
 import type { Stack } from '../fixtures/stack.ts';
 import { personaEmail, type PersonaKey } from './env.ts';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * Helpers of the specs that start a stack of their own (fixtures/stack.ts): a persona's API calls and browser context against that
@@ -128,6 +129,8 @@ export async function applyGuarded(
  * A runner that already has a file opens the file dialog directly.
  */
 export async function openFileSignin(row: Locator): Promise<void> {
+  // the row is a summary; its Sign-in button is in the panel the Manage button opens (P56-01)
+  await openManage(row);
   const direct = row.getByTestId('runner-signin-open');
   if ((await direct.count()) > 0) {
     await direct.click();

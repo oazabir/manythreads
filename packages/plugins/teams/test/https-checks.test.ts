@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkClientIp, checkProxyMatch, classifyFetchError, readHttpsConfig, runHttpsChecks, type HttpsConfig } from '../src/https-checks.ts';
+import { certificateOf, checkCertificate, checkClientIp, checkProxyMatch, classifyFetchError, issuerWords, readHttpsConfig, runHttpsChecks, type HttpsConfig } from '../src/https-checks.ts';
 
 const cfg = (over: Partial<HttpsConfig> = {}): HttpsConfig => ({
   mode: 'cloudflare', origin: 'strict', wildcard: true, acmeServer: null, publicUrl: 'https://mt.example.com', appsDomain: 'apps.example.com', appsRouting: 'host', ...over,
@@ -99,5 +99,40 @@ describe('client address and proxy match', () => {
     expect(checkProxyMatch('letsencrypt', { 'cf-ray': 'x' }).status).toBe('warn');
     expect(checkProxyMatch('cloudflare', { 'cf-ray': 'x' }).status).toBe('ok');
     expect(checkProxyMatch('none', {}).status).toBe('ok');
+  });
+});
+
+describe('the certificate of the public address', () => {
+  it('names the issuer in words and turns the dates into ISO times', () => {
+    expect(issuerWords({ O: "Let's Encrypt", CN: 'R11' })).toBe("Let's Encrypt (R11)");
+    expect(issuerWords({ CN: 'Example CA' })).toBe('Example CA');
+    expect(issuerWords({ O: 'Same', CN: 'same' })).toBe('Same');
+    expect(issuerWords(undefined)).toBe('Unknown issuer');
+    expect(issuerWords({ O: 'Bad\u0000Name' })).toBe('BadName');
+    expect(certificateOf({ issuer: { O: 'A' }, valid_from: 'Dec  1 00:00:00 2026 GMT', valid_to: 'Mar  1 00:00:00 2027 GMT' } as never, true)).toEqual({
+      issuer: 'A',
+      validFrom: '2026-12-01T00:00:00.000Z',
+      validTo: '2027-03-01T00:00:00.000Z',
+      trusted: true,
+    });
+    expect(certificateOf({ issuer: {}, valid_from: 'not a date', valid_to: 'x' } as never, true)).toBeNull();
+  });
+  it('reads it only for an https address, from the configured host, and answers null when nothing can be read', async () => {
+    const asked: [string, number][] = [];
+    const reader = async (host: string, port: number) => {
+      asked.push([host, port]);
+      return { issuer: 'A', validFrom: '2026-12-01T00:00:00.000Z', validTo: '2027-03-01T00:00:00.000Z', trusted: true };
+    };
+    expect(await checkCertificate(cfg({ publicUrl: 'http://mt.example.com' }), reader)).toBeNull();
+    expect(asked).toEqual([]);
+    expect((await checkCertificate(cfg({ publicUrl: 'https://mt.example.com:8443/x' }), reader))?.issuer).toBe('A');
+    expect(asked).toEqual([['mt.example.com', 8443]]);
+    expect(await checkCertificate(cfg(), async () => { throw new Error('down'); })).toBeNull();
+  });
+  it('is part of the answer, with the time the checks ran', async () => {
+    const cert = { issuer: 'A', validFrom: '2026-12-01T00:00:00.000Z', validTo: '2027-03-01T00:00:00.000Z', trusted: false };
+    const r = await runHttpsChecks(cfg(), req, healthyOnly, hex, async () => cert, () => new Date('2026-12-15T10:00:00Z'));
+    expect(r.certificate).toEqual(cert);
+    expect(r.checkedAt).toBe('2026-12-15T10:00:00.000Z');
   });
 });

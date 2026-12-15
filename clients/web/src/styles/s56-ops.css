@@ -1,0 +1,215 @@
+/* Settings review fixes (P56-01), area: ops. Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined. */
+
+/* ---- Job history ---- */
+.jh-covers {
+  max-width: 64ch;
+  margin: 0 0 10px;
+  padding-left: 18px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.jh-covers li {
+  margin-bottom: 4px;
+}
+
+.jh-covers b {
+  color: var(--ink);
+}
+
+.box > .jh-where {
+  max-width: 64ch;
+  margin: 4px 0 0;
+}
+
+/* ---- shared by the four Operations screens: the note beside a button, one table style ---- */
+.ops-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.ops-note {
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.ops-table {
+  width: 100%;
+  margin: 8px 0 12px;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+
+.ops-table th,
+.ops-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--hairline);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.ops-table thead th {
+  background: var(--shell);
+  color: var(--mute);
+  font-weight: 600;
+}
+
+.ops-table tbody th {
+  font-weight: 600;
+}
+
+.ops-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-stale {
+  color: var(--warn-ink);
+  font-weight: 400;
+}
+
+/* ---- a table that becomes a list of cards on a phone: each cell carries its column name in `data-label` ---- */
+@media (width <= 640px) {
+  .ops-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ops-stack,
+  .ops-stack tbody,
+  .ops-stack tr,
+  .ops-stack th,
+  .ops-stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .ops-stack tr {
+    margin-bottom: 10px;
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+  }
+
+  .ops-stack th,
+  .ops-stack td {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    justify-content: space-between;
+    padding: 5px 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+
+  .ops-stack [data-label]::before {
+    content: attr(data-label);
+    flex: 0 0 auto;
+    color: var(--mute);
+    font-weight: 400;
+  }
+}
+
+/* ---- a number with its unit right beside it (round 2): the unit sits next to the box, not at the far edge of the card ---- */
+.ops-unit,
+.jh-days .fld-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ops-unit .fld-suffix,
+.jh-days .fld-row .fld-suffix {
+  position: static;
+  transform: none;
+  color: var(--mute);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.fld .ops-unit input,
+.fld.jh-days .fld-row input {
+  width: 8rem;
+  min-width: 6rem;
+}
+
+.fld .ops-unit input:disabled {
+  border-style: dashed;
+  background: var(--shell);
+  color: var(--mute);
+  cursor: not-allowed;
+}
+
+/* a cell with several pieces keeps them together as one value */
+.ops-val {
+  min-width: 0;
+}
+
+.ops-sub {
+  display: none;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+/* ---- Backups history: columns that must not break in the middle of a word ---- */
+.bu-table th:first-child {
+  min-width: 11rem;
+}
+
+.bu-table td:nth-child(2),
+.bu-table td:nth-child(4) {
+  white-space: nowrap;
+}
+
+@media (width <= 640px) {
+  .ops-stack .ops-val {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .ops-stack .ops-sub {
+    display: block;
+    flex: 1 0 100%;
+    text-align: right;
+  }
+
+  .ops-stack .ops-task {
+    padding-top: 8px;
+    font-size: var(--fs-body);
+  }
+
+  /* Backups history on a phone: the date on top, one line of facts, then the restore link: three lines, not seven */
+  .ops-stack.bu-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+  }
+
+  .ops-stack.bu-table th,
+  .ops-stack.bu-table td {
+    display: block;
+    width: auto;
+    padding: 2px 0;
+  }
+
+  .ops-stack.bu-table [data-label]::before {
+    content: none;
+  }
+
+  .ops-stack.bu-table th:first-child {
+    flex: 1 0 100%;
+    min-width: 0;
+  }
+
+  .ops-stack.bu-table td:last-child {
+    flex: 1 0 100%;
+  }
+}

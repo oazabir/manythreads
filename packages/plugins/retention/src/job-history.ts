@@ -30,20 +30,34 @@ interface SettingsRow extends Record<string, unknown> {
   updated_at: Date | null;
 }
 
+interface SizeRow extends Record<string, unknown> {
+  bytes: string | number | null;
+  rows: string | number | null;
+}
+
 /** The one mapper of `app.job_history_settings`: a row, or none for a workspace that never changed anything and had no cleanup. */
-export function toJobHistorySettings(row: SettingsRow | undefined, cleanupOn: boolean): JobHistorySettings {
+export function toJobHistorySettings(row: SettingsRow | undefined, cleanupOn: boolean, size: SizeRow | undefined = undefined): JobHistorySettings {
   const last = JobHistoryCleanup.safeParse(row?.last_cleanup);
   return JobHistorySettings.parse({
     keepDays: row?.keep_days ?? JOB_HISTORY_DAYS.default,
     cleanupOn,
     lastCleanup: last.success ? last.data : null,
     updatedAt: row?.updated_at?.toISOString() ?? null,
+    jobsTable: size && size.bytes !== null && size.rows !== null ? { bytes: Number(size.bytes), rows: Math.max(0, Number(size.rows)) } : null,
   });
 }
 
 async function loadSettings(tx: PluginTx, workspaceId: string): Promise<JobHistorySettings> {
   const row = (await tx.query<SettingsRow>('SELECT keep_days, last_cleanup, updated_at FROM app.job_history_settings WHERE workspace_id = $1::uuid', [workspaceId])).rows[0];
-  return toJobHistorySettings(row, retentionMode() !== 'off');
+  // The database's own count, no scan. The row figure is worked out exactly as the Maintenance table health report works it out (the larger of the live-row
+  // counter and the planner's estimate, `maintenance/src/tasks.ts`), so the two pages never show different numbers for the same table; only the moment differs.
+  const size = (
+    await tx.query<SizeRow>(
+      `SELECT pg_total_relation_size(c.oid) AS bytes, greatest(s.n_live_tup, c.reltuples::bigint, 0) AS rows
+         FROM pg_class c JOIN pg_stat_user_tables s ON s.relid = c.oid WHERE c.oid = 'app.jobs'::regclass`,
+    )
+  ).rows[0];
+  return toJobHistorySettings(row, retentionMode() !== 'off', size);
 }
 
 async function requireWorkspaceAdmin(tx: PluginTx): Promise<void> {

@@ -21,6 +21,7 @@ import { useQuery } from '../../app/useQuery';
 import { AliasTestButton, AliasTestStatus } from '../../components/AliasTest';
 import { ThemePicker } from '../../components/ThemePicker';
 import { Alert } from '../../components/ui';
+import { Callout, StatusBadge } from '../../components/StatusBadge';
 import { sayToast } from '../../kernel/toast';
 import { applyAppearance } from '../../shell/appearance';
 import { saveMyAppearance } from '../account/appearanceApi';
@@ -29,7 +30,7 @@ import { createBotServer } from '../admin/runners/servers-api';
 import { installCommand, serverNameProblem, suggestServerName } from '../admin/runners/servers';
 import { fetchBotTest, startBotTest } from '../bots/api';
 import { DEFAULT_WORKSPACE_NAME, isWorkingRunner, provenRunner, type OnboardingStep, type OnboardingSummary, type RunnerFact } from './steps';
-import { announceOnboardingChange, type BoundAlias, type WizardFacts } from './useOnboarding';
+import { announceHttpsRecheck, announceOnboardingChange, type BoundAlias, type WizardFacts } from './useOnboarding';
 
 /* The panels of the setup wizard's steps that set something up (Phase 27). A button does the work on the server or only re-reads a fact; none of them ticks a step. */
 
@@ -176,6 +177,11 @@ export function HttpsStep({ step, secure, setAside }: { step: OnboardingStep; se
             : 'This page is served without HTTPS. It works for a private trial on your own network; people and bots outside it should use HTTPS.'}
         </dd>
       </dl>
+      {step.attention ? (
+        <Callout tone="warn" title="Needs attention" testId="ob-https-attention">
+          {step.attention}. The step is done when the checks on Domain & HTTPS pass.
+        </Callout>
+      ) : null}
       {step.done ? null : (
         <p className="ob-hint">
           To use your own domain (for example <span className="mono">manythreads.example.com</span>), point its DNS record at this machine, then run{' '}
@@ -184,7 +190,8 @@ export function HttpsStep({ step, secure, setAside }: { step: OnboardingStep; se
         </p>
       )}
       <div className="ob-actions">
-        <Link className="btn" to="/settings/workspace/https">Open Domain and HTTPS</Link>
+        <Link className="btn" to="/settings/workspace/https">Open Domain & HTTPS</Link>
+        <button type="button" className="btn" data-testid="ob-https-recheck" onClick={() => { announceHttpsRecheck(); announceOnboardingChange(); }}>Check again</button>
         {setAside}
       </div>
     </>
@@ -201,7 +208,8 @@ export function ModelSetup({ tests, aliases, hasProviders, compact = false }: { 
   const [base, setBase] = useState('');
   const [modelName, setModelName] = useState('');
   const [cap, setCap] = useState(String(DEFAULT_MONTHLY_CAP_USD));
-  const [open, setOpen] = useState(!hasProviders);
+  // the form starts open while a provider is missing or an alias has no model behind it (a provider that was recreated leaves its aliases unbound)
+  const [open, setOpen] = useState(!hasProviders || PRESET_ALIASES.some((n) => !aliases.some((a) => a.alias === n)));
   const act = useAction();
   const limits = useQuery('ob-limits', fetchLlmLimits);
   const capSet = limits.status === 'ok' && limits.data.limits.some((l) => l.scope === 'workspace' && l.window === 'month');
@@ -244,20 +252,27 @@ export function ModelSetup({ tests, aliases, hasProviders, compact = false }: { 
 
   return (
     <>
-      {bound.length > 0 ? (
-        <div className="ob-rows" data-testid="ob-models-rows">
-          {bound.map((a) => (
-            <div key={a.alias} className="ob-alias" data-alias={a.alias}>
-              <span className="mono">{a.alias}</span>
-              <span className="ob-test-d">{a.model}</span>
-              <span>
-                <AliasTestButton alias={a.alias} onResult={announceOnboardingChange} />
-              </span>
-              <AliasTestStatus test={byAlias.get(a.alias)} />
-            </div>
-          ))}
-        </div>
-      ) : null}
+      {compact ? (
+        bound.length > 0 ? (
+          <div className="ob-rows" data-testid="ob-models-rows">
+            {bound.map((a) => (
+              <AliasRow key={a.alias} alias={a} test={byAlias.get(a.alias)} />
+            ))}
+          </div>
+        ) : null
+      ) : (
+        <>
+          <p className="ob-hint" data-testid="ob-alias-note">
+            These three are alias names: the names bots use for a model you connect. Brain runs on <span className="mono">smart</span>.
+          </p>
+          <div className="ob-rows" data-testid="ob-models-rows">
+            {PRESET_ALIASES.map((name) => {
+              const a = bound.find((x) => x.alias === name);
+              return a ? <AliasRow key={name} alias={a} test={byAlias.get(name)} /> : <UnsetAliasRow key={name} name={name} />;
+            })}
+          </div>
+        </>
+      )}
       {open ? (
         <form className="ob-models" onSubmit={connect} data-testid="ob-models-form">
           <fieldset className="ob-presets">
@@ -320,10 +335,39 @@ export function ModelSetup({ tests, aliases, hasProviders, compact = false }: { 
       {act.error ? <Alert>{act.error}</Alert> : null}
       {compact ? null : (
         <div className="ob-actions">
-          <Link className="btn quiet" to="/settings/workspace/llm">Open model settings</Link>
+          <Link className="ob-link" to="/settings/workspace/llm" data-testid="ob-model-settings">Open model settings</Link>
         </div>
       )}
     </>
+  );
+}
+
+/** One alias that has a model behind it: its model and provider, a Test button and the last result. */
+function AliasRow({ alias: a, test }: { alias: BoundAlias; test: LlmAliasTest | undefined }) {
+  return (
+    <div className="ob-alias" data-alias={a.alias}>
+      <span className="mono">{a.alias}</span>
+      <span className="ob-test-d">{a.model}{a.provider ? <> · provider <span className="ob-provider">{a.provider}</span></> : ' · no provider chosen'}</span>
+      <span>
+        <AliasTestButton alias={a.alias} onResult={announceOnboardingChange} />
+      </span>
+      <AliasTestStatus test={test} />
+    </div>
+  );
+}
+
+/** An alias with no model behind it: there is nothing to test, and an old test result is not shown (it belongs to a model that is gone). */
+function UnsetAliasRow({ name }: { name: string }) {
+  return (
+    <div className="ob-alias" data-alias={name} data-state="unbound">
+      <span className="mono">{name}</span>
+      <span className="ob-test-d">No model is connected to this alias.</span>
+      <span />
+      <span className="ob-test" data-test-state="unbound">
+        <StatusBadge tone="off">Not set up</StatusBadge>
+        <span className="ob-test-d">Connect a provider below to set it up.</span>
+      </span>
+    </div>
   );
 }
 

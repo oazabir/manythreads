@@ -64,7 +64,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(process.env[`${WHO}_EMAIL`] ?? '');
   await page.getByLabel('Password', { exact: true }).fill(process.env[`${WHO}_PASSWORD`] ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, T);
   // the second person, by the API (never printed)
   other = await request.newContext({ baseURL: BASE });

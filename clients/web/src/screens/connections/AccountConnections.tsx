@@ -21,7 +21,7 @@ export function AccountConnections() {
 
   return (
     <>
-      <PageHeader title="Connections" />
+      <PageHeader title="My connections" description="The accounts you linked to manythreads, such as mail and calendar. Only you can see and remove these." />
       <p className="lede">
         These connections are yours alone. Nobody else can see them, and a bot uses them only when you are the one asking. Credentials are stored sealed and cannot be
         shown again.

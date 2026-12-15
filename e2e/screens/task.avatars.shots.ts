@@ -24,7 +24,7 @@ async function signIn(browser: Browser, key: 'RAFI' | 'OMAR', viewport = { width
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(u.email);
   await page.getByLabel('Password', { exact: true }).fill(u.password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, T);
   return { page, context };
 }

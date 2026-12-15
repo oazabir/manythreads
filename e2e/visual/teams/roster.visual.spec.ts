@@ -35,12 +35,12 @@ test('roster matches the Team roster plate (P-loose)', async ({ browser }, testI
   try {
     await page.goto('/settings/team/engineering/roster');
     await expect(page.getByRole('heading', { name: 'Engineering', level: 1 })).toBeVisible();
-    await expect(page.locator('[data-landmark="template-definition"]')).toBeVisible();
+    await expect(page.locator('[data-landmark="people"]')).toBeVisible();
     await comparePlate(page, browser, testInfo, {
       cls: 'P-loose',
       spec: PLATE,
       liveRegion: '[data-landmark="roster"]',
-      order: ['title', 'lede', 'people', 'template-definition'],
+      order: ['title', 'lede', 'people'],
     });
   } finally {
     await close();

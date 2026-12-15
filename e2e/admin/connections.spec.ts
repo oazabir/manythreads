@@ -32,7 +32,7 @@ test('an admin adds a mailbox: Kubernetes is shut with its reason, the credentia
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
     await expect(page.getByRole('heading', { level: 1, name: 'Connections' })).toBeVisible();
-    await expect(page.getByLabel('Engineering').getByRole('link', { name: 'Connections', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Engineering').getByRole('link', { name: 'Team connections', exact: true })).toBeVisible();
     await expect(page.getByTestId('connection-empty')).toContainText('No connection yet');
     await expect(page.getByTestId('connection-status')).toHaveAttribute('role', 'status');
 
@@ -54,7 +54,7 @@ test('an admin adds a mailbox: Kubernetes is shut with its reason, the credentia
     await expect(form).toBeHidden();
     await expect(page.getByTestId('connection-status')).toContainText('Support mailbox was added and is on.');
     const mailbox = row(page, 'support-mailbox');
-    await expect(mailbox.getByTestId('connection-state')).toHaveText(/On/);
+    await expect(mailbox.getByRole('switch', { name: 'Use Support mailbox' })).toHaveAttribute('aria-checked', 'true');
     await expect(mailbox.getByTestId('connection-credential-line')).toContainText('A credential is stored. It cannot be shown again.');
     // the value is nowhere on the page
     expect(await page.content()).not.toContain(PASSWORD);
@@ -84,7 +84,7 @@ test('an admin switches it off and on, changes the name and the end date, and re
     const mailbox = row(page, 'support-mailbox');
     await mailbox.getByRole('switch', { name: 'Use Support mailbox' }).click();
     await expect(page.getByTestId('connection-status')).toContainText('Support mailbox is off.');
-    await expect(mailbox.getByTestId('connection-state')).toHaveText(/Off/);
+    await expect(mailbox.getByRole('switch', { name: 'Use Support mailbox' })).toHaveAttribute('aria-checked', 'false');
     await mailbox.getByRole('switch', { name: 'Use Support mailbox' }).click();
     await expect(page.getByTestId('connection-status')).toContainText('Support mailbox is on.');
 
@@ -98,7 +98,7 @@ test('an admin switches it off and on, changes the name and the end date, and re
     await expect(row(page, 'support-mailbox')).toContainText('Stops working');
 
     await row(page, 'support-mailbox').getByTestId('connection-remove').click();
-    await page.getByTestId('connection-remove-confirm').click();
+    await page.getByTestId('confirm-yes').click();
     await expect(page.getByTestId('connection-status')).toContainText('Sales mailbox was removed.');
     await expect(page.getByTestId('connection-empty')).toBeVisible();
     const left = await stack.sql('SELECT 1 FROM app.connection_secrets');
@@ -136,9 +136,9 @@ test('a team member who is not an admin reads the page and is told, in plain wor
 test('the account page lists a person’s own connections and says the mail option waits for the mail transport', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'nadia', '/account/security');
   try {
-    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Connections', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'My connections', exact: true }).click();
     await expect(page).toHaveURL(/\/account\/connections$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Connections' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'My connections' })).toBeVisible();
     await expect(page.getByTestId('my-connections-empty')).toBeVisible();
     await expect(page.getByTestId('my-mail')).toContainText('mail transport');
     await expect(page.getByTestId('my-mail-optin')).toBeDisabled();

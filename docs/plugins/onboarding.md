@@ -13,7 +13,7 @@ The plugin keeps only what a person decided or did. Everything else on the check
 | 0 Your sign-in | always (you are signed in) | the session |
 | 1 Pick a look (optional) | the admin's own palette is not Classic, or they chose to keep Classic (a confirmation, recorded here) | the session's appearance, this plugin's mark |
 | 2 Your organization | the workspace name is no longer the install's default "My organization"; the step also sets the short name and the time zone | workspace settings |
-| 3 Address and HTTPS (optional) | the page is served over HTTPS; otherwise the step shows the address and `sudo manythreads set-domain <name>` | the browser's address |
+| 3 Domain & HTTPS (optional) | the page is served over HTTPS; otherwise the step shows the address and `sudo manythreads set-domain <name>` | the browser's address |
 | 4 Models | the `smart` alias (the one the shipped Brain asks for) answered a test call made after the alias and its provider were last saved. The step binds `smart`, `fast` and `code` from a preset (`LLM_PRESETS` in `packages/shared/src/api/llm/presets.ts`): a provider key, a coding plan (address plus key) or a local model, with a monthly spending limit | gateway-llm, `app.llm_alias_tests` |
 | 5 Sign-in methods (optional) | a single sign-on method is switched on, or an admin confirmed "passwords only" | identity-oidc, this plugin's mark |
 | 6 Teams | one team exists. Every template is shown and ticked; the admin unticks what they do not want | teams |

@@ -83,6 +83,7 @@ export const AUDIT_ACTIONS = {
   'member.reactivated': { category: 'people', label: 'Reactivated a member' },
   'invitation.created': { category: 'people', label: 'Invited someone' },
   'invitation.accepted': { category: 'people', label: 'Accepted an invitation' },
+  'invitation.revoked': { category: 'people', label: 'Withdrew an invitation' },
   'team.created': { category: 'people', label: 'Created a team' },
   'team.renamed': { category: 'people', label: 'Renamed a team' },
   'team.archived': { category: 'people', label: 'Archived a team' },

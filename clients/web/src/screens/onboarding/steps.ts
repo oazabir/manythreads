@@ -56,6 +56,11 @@ export interface OnboardingInput {
   runners: number | null;
   /** The page is open over HTTPS. */
   secure: boolean;
+  /**
+   * How many of the Domain & HTTPS page's own checks need attention (failed or warned), from the same live checks that page runs; null when they were not read
+   * (the sidebar card, or the read failed): the step then goes by `secure` alone.
+   */
+  httpsAttention?: number | null;
   state: OnboardingState;
   /** The palette the signed-in admin uses (`classic` until they pick another). */
   palette?: string;
@@ -73,10 +78,20 @@ export interface OnboardingInput {
   deliveryDone?: boolean | null;
 }
 
+/** The four headings the steps are listed under; the steps of one group sit together, in order. */
+export type StepGroup = 'workspace' | 'models' | 'teams' | 'proof';
+export const STEP_GROUPS: ReadonlyArray<{ id: StepGroup; title: string }> = [
+  { id: 'workspace', title: 'Your workspace' },
+  { id: 'models', title: 'Models and sign-in' },
+  { id: 'teams', title: 'Teams and bots' },
+  { id: 'proof', title: 'Prove it works' },
+];
+
 export interface OnboardingStep {
   id: StepId;
-  /** The step's number on screen (0 to 12). */
+  /** The step's number on screen (1 to 13). */
   n: number;
+  group: StepGroup;
   title: string;
   status: StepStatus;
   done: boolean;
@@ -85,6 +100,8 @@ export interface OnboardingStep {
   /** Where the page that does the work is; null when there is no page for it yet. */
   to: string | null;
   hint: string;
+  /** Set when the step is not done because what it checks is wrong (not merely not started): the sentence that says what. */
+  attention: string | null;
 }
 
 export interface OnboardingSummary {
@@ -97,6 +114,11 @@ export interface OnboardingSummary {
   dismissed: boolean;
   /** The first required step that is not done yet; null once every required step is done. */
   next: OnboardingStep | null;
+  /**
+   * The step marked "Next" on the page: the first one that is not done and is either required or needs attention (an optional step that merely was not
+   * started is never "Next"). The order is a suggestion; a step further down may already be done.
+   */
+  focus: OnboardingStep | null;
   /** The step after `id` that is still to do (required ones first), for the "Continue" button; null when none is left. */
   after: (id: StepId) => OnboardingStep | null;
   firstTeam: { id: string; slug: string; name: string } | null;
@@ -105,8 +127,26 @@ export interface OnboardingSummary {
 
 /** The alias the shipped Brain runs on: its definition names no model, so the default alias answers. A model on another alias does not make Brain able to answer. */
 const BRAIN_ALIASES: readonly string[] = ['smart'];
+/** The three aliases the wizard sets up and tests. */
+export const PRESET_ALIAS_NAMES: readonly string[] = ['smart', 'fast', 'code'];
 /** The name the installer gives a new organization; the step is done when the admin has chosen their own. */
 export const DEFAULT_WORKSPACE_NAME = 'My organization';
+
+const GROUP_OF: Record<StepId, StepGroup> = {
+  bootstrap: 'workspace',
+  theme: 'workspace',
+  organization: 'workspace',
+  infrastructure: 'workspace',
+  models: 'models',
+  signin: 'models',
+  teams: 'teams',
+  servers: 'teams',
+  runners: 'teams',
+  bots: 'teams',
+  code: 'proof',
+  launch: 'proof',
+  delivery: 'proof',
+};
 
 const markOf = (state: OnboardingState, step: string) => state.marks.find((m) => m.step === step);
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
@@ -136,6 +176,9 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
   const working = (runners ?? []).filter(isWorkingRunner);
   const defaultRunner = (runners ?? []).find((r) => r.isDefault && r.enabled) ?? null;
   const modelsOk = passing.some((a) => BRAIN_ALIASES.includes(a));
+  // HTTPS is done only when the page is served over it AND the Domain & HTTPS checks pass; a failing check is not "done", whatever the address bar says
+  const httpsAttention = input.secure ? (input.httpsAttention ?? 0) : 0;
+  const httpsDone = input.secure && httpsAttention === 0;
 
   const build = (
     id: StepId,
@@ -145,20 +188,33 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     optional: boolean,
     to: string | null,
     hint: string,
+    attention: string | null = null,
   ): OnboardingStep => {
     const skipped = !fact && optional && markOf(input.state, id) !== undefined;
     const status: StepStatus = fact ? 'done' : skipped ? 'skipped' : 'todo';
-    return { id, n, title, status, done: fact, optional, to, hint };
+    return { id, n, group: GROUP_OF[id], title, status, done: fact, optional, to, hint, attention: fact ? null : attention };
   };
 
   const modelsHint = (): string => {
+    const named = (list: readonly string[]): string => (list.length === 0 ? '' : list.map((a) => `"${a}"`).join(', ').replace(/, ([^,]*)$/, ' and $1'));
     const forBrain = passing.filter((a) => BRAIN_ALIASES.includes(a));
-    if (forBrain.length > 0) return `${forBrain.join(', ')} answered a test call.`;
-    if (passing.length > 0) return `${passing.join(', ')} answered, but Brain uses smart. Connect and test that one.`;
-    if (input.llmProviders === 0) return 'Pick a provider and paste its key. Bots cannot answer without a model.';
-    if (input.boundAliases.length === 0) return 'Connect the smart alias to a model, then test it.';
-    if (failing.length > 0) return `The last test of ${failing.join(', ')} failed. The cause is shown below.`;
-    if (stale.length > 0) return `${stale.join(', ')} changed since its last test. Test it again.`;
+    if (forBrain.length > 0) return `The ${named(forBrain)} model answered a test call. Brain runs on it.`;
+    // an alias is the short name a bot uses for a model you connect ("smart", "fast", "code"); say so the first time one is named
+    const aboutAlias = 'An alias is the name bots use for a model you connect.';
+    if (input.llmProviders === 0) return `Pick a provider and paste its key. Bots cannot answer without a model. ${aboutAlias}`;
+    // an alias with no model behind it is "not set up", whatever its last test said (the test belongs to a model that is gone)
+    const unbound = PRESET_ALIAS_NAMES.filter((a) => !input.boundAliases.includes(a));
+    if (unbound.length > 0) {
+      const them = unbound.length === 1 ? 'it' : 'them';
+      return `${named(unbound)} ${unbound.length === 1 ? 'is' : 'are'} not set up yet: no model is connected to ${them}. ${aboutAlias} Connect a provider below to set up ${them}, then test ${them}.`;
+    }
+    if (passing.length > 0) {
+      const why = failing.includes('smart') ? 'which failed its last test (the reason is shown below)' : 'which has not answered a test yet';
+      return `${named(passing)} ${passing.length === 1 ? 'answers' : 'answer'}, but Brain runs on the "smart" model, ${why}. ${aboutAlias} Test "smart".`;
+    }
+    if (failing.length > 0) return `The last test of ${named(failing)} failed. ${aboutAlias} The reason is shown below.`;
+    const changed = stale.filter((a) => input.boundAliases.includes(a));
+    if (changed.length > 0) return `${named(changed)} ${changed.length === 1 ? 'was' : 'were'} changed after ${changed.length === 1 ? 'its' : 'their'} last test. Test ${changed.length === 1 ? 'it' : 'them'} again.`;
     return 'Test an alias to prove a model answers. A saved key is not a working key.';
   };
 
@@ -190,10 +246,10 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
   const delivery = markOf(input.state, 'delivery');
 
   const steps: OnboardingStep[] = [
-    build('bootstrap', 0, 'Your sign-in', true, false, '/settings/workspace/general', `${input.workspaceName} exists and you are signed in as its admin.`),
+    build('bootstrap', 1, 'Your sign-in', true, false, '/settings/workspace/general', `${input.workspaceName} exists and you are signed in as its admin.`),
     build(
       'theme',
-      1,
+      2,
       'Pick a look',
       (input.palette ?? 'classic') !== 'classic' || markOf(input.state, 'theme') !== undefined,
       true,
@@ -202,7 +258,7 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     ),
     build(
       'organization',
-      2,
+      3,
       'Your organization',
       input.workspaceName.trim() !== '' && input.workspaceName.trim() !== DEFAULT_WORKSPACE_NAME,
       false,
@@ -213,19 +269,22 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     ),
     build(
       'infrastructure',
-      3,
-      'Address and HTTPS',
-      input.secure,
+      4,
+      'Domain & HTTPS',
+      httpsDone,
       true,
       '/settings/workspace/https',
-      input.secure
-        ? 'This site is served over HTTPS.'
-        : 'Optional. See how people reach this site and move it to your own domain when you have one. A private trial runs fine without it.',
+      httpsDone
+        ? 'This site is served over HTTPS and the checks on Domain & HTTPS pass.'
+        : httpsAttention > 0
+          ? `This site is served over HTTPS, but ${plural(httpsAttention, 'check')} on Domain & HTTPS ${httpsAttention === 1 ? 'needs' : 'need'} attention. Open that page to see which.`
+          : 'Optional. See how people reach this site and move it to your own domain when you have one. A private trial runs fine without it.',
+      httpsAttention > 0 ? `${plural(httpsAttention, 'check')} on Domain & HTTPS ${httpsAttention === 1 ? 'needs' : 'need'} attention` : null,
     ),
-    build('models', 4, 'Models', modelsOk, false, '/settings/workspace/llm', modelsHint()),
+    build('models', 5, 'Models', modelsOk, false, '/settings/workspace/llm', modelsHint()),
     build(
       'signin',
-      5,
+      6,
       'Sign-in methods',
       input.enabledSignInProviders > 0 || signinMark?.kind === 'acknowledged',
       true,
@@ -236,10 +295,10 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
           ? 'You confirmed that everyone signs in with a password.'
           : 'Optional. Add Google or Microsoft sign-in so people do not need passwords, or confirm that passwords are what you want.',
     ),
-    build('teams', 6, 'Teams', input.teams.length > 0, false, '/teams', teamsHint()),
+    build('teams', 7, 'Teams', input.teams.length > 0, false, '/teams', teamsHint()),
     build(
       'servers',
-      7,
+      8,
       'Servers',
       (input.connectedServers ?? 0) > 0 || (input.runners ?? 0) > 0,
       true,
@@ -248,11 +307,11 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
         ? `${plural(input.connectedServers ?? 0, 'server')} connected. A server is a machine of your own where bots can run agents such as Claude Code.`
         : 'Optional. Add a machine of your own so bots can run agents there. None is connected yet.',
     ),
-    build('runners', 8, 'Runners', proven !== null, false, '/settings/workspace/runners', runnersHint()),
-    build('bots', 9, 'Where bots run', brain && defaultRunner !== null, false, first ? `/t/${first.slug}/bots` : '/teams', botsHint()),
+    build('runners', 9, 'Runners', proven !== null, false, '/settings/workspace/runners', runnersHint()),
+    build('bots', 10, 'Where bots run', brain && defaultRunner !== null, false, first ? `/t/${first.slug}/bots` : '/teams', botsHint()),
     build(
       'code',
-      10,
+      11,
       'Code',
       (input.projects ?? 0) > 0,
       true,
@@ -265,7 +324,7 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     ),
     build(
       'launch',
-      11,
+      12,
       'Check that Brain answers',
       launchDone,
       false,
@@ -280,7 +339,7 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     ),
     build(
       'delivery',
-      12,
+      13,
       'A first delivery',
       input.deliveryDone === true,
       true,
@@ -303,6 +362,7 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
     finished: requiredLeft.length === 0,
     dismissed: input.state.dismissedAt !== null,
     next: requiredLeft[0] ?? null,
+    focus: todo.find((s) => !s.optional || s.attention !== null) ?? null,
     after: (id) => {
       const at = steps.findIndex((s) => s.id === id);
       return todo.find((s) => steps.indexOf(s) > at && !s.optional) ?? todo.find((s) => steps.indexOf(s) > at) ?? null;

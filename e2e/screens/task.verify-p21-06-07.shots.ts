@@ -75,7 +75,7 @@ test.beforeAll(async ({ browser }) => {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(process.env['OMAR_EMAIL'] ?? '');
   await page.getByLabel('Password', { exact: true }).fill(process.env['OMAR_PASSWORD'] ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, T);
   other = await request.newContext({ baseURL: BASE });
   const res = await other.post('/api/auth/password/sign-in', { data: { email: process.env['NADIA_EMAIL'] ?? '', password: process.env['NADIA_PASSWORD'] ?? '' } });

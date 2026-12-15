@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { startFakeHermesGateway, type FakeHermesGateway } from '../../tools/fake-hermes-gateway/src/server.ts';
 import { startStack, type Stack } from '../fixtures/stack.ts';
 import { PHONE, apiOn, noSidewaysScroll, openOn } from '../support/stack-browser.ts';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * Workspace → Runners (PLAN P19-04) end to end. A workspace admin adds a Hermes gateway runner (the stand-in gateway of tools/fake-hermes-gateway answers as a
@@ -66,7 +67,7 @@ test('the page starts empty with three steps; the chooser offers the kinds, keep
     // the status line is a live region from the start, so a change is announced
     await expect(page.getByTestId('runner-status')).toHaveAttribute('role', 'status');
     // the old connection of Engineering waits in its own section
-    await expect(page.getByTestId('runner-old')).toContainText('Team-owned (old)');
+    await expect(page.getByTestId('runner-old')).toContainText('Older team connections');
     await expect(page.getByTestId('runner-old-row')).toHaveCount(1);
     await expect(page.getByTestId('runner-old-row')).toContainText('Engineering');
 
@@ -142,6 +143,7 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     await expect(office.getByTestId('runner-state')).toContainText('Not set up');
     await expect(office.getByTestId('runner-teams')).toContainText('Engineering');
     await expect(office.getByTestId('runner-bots')).toHaveText('No bots');
+    await openManage(office);
     await expect(office).toContainText('A key is set');
     await expect(office).toContainText(gateway.url);
     // the key is in no part of the page, and not in anything the list returned
@@ -174,15 +176,18 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     const spare = row(page, 'spare-pods');
     await expect(spare.getByTestId('runner-teams')).toHaveText('No team can use it yet');
     // a pod has nothing to edit but its name: with the name unchanged the dialog offers Close, not Save
+    await openManage(spare);
     await spare.getByRole('button', { name: 'Change Spare pods' }).click();
     await expect(page.getByTestId('runner-edit-submit')).toHaveCount(0);
     await page.getByTestId('runner-edit-close').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openManage(spare);
     await spare.getByRole('button', { name: 'Delete Spare pods' }).click();
     await page.getByTestId('runner-delete-confirm').click();
     await expect(spare).toHaveCount(0);
 
     // Test: no profile named, and this gateway has no default profile
+    await openManage(office);
     await office.getByTestId('runner-test').click();
     const test1 = page.getByRole('dialog', { name: 'Test Office Hermes' });
     await expect(test1).toBeVisible();
@@ -199,6 +204,7 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     await expect(page.getByTestId('runner-status')).toContainText('Office Hermes answered');
 
     // a wrong key: the gateway refuses it; the sentence is the fixed one and the new key is not echoed anywhere
+    await openManage(office);
     await office.getByRole('button', { name: 'Change Office Hermes' }).click();
     const edit = page.getByRole('dialog', { name: 'Change Office Hermes' });
     await edit.getByLabel('New key').fill(OTHER_KEY);
@@ -206,6 +212,7 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByTestId('runner-status')).toContainText('Run Test again');
     await expect(office.getByTestId('runner-state')).toHaveAttribute('data-state', 'not_set_up');
+    await openManage(office);
     await office.getByTestId('runner-test').click();
     await page.getByLabel('Profile to ask for (optional)').fill('probe');
     await page.getByTestId('runner-test-run').click();
@@ -214,11 +221,13 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     expect(await page.content()).not.toContain(OTHER_KEY);
 
     // an address nothing answers on
+    await openManage(office);
     await office.getByRole('button', { name: 'Change Office Hermes' }).click();
     await page.getByLabel('New key').fill(KEY);
     await page.getByLabel('Address', { exact: true }).fill('http://127.0.0.1:9');
     await page.getByTestId('runner-edit-submit').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openManage(office);
     await office.getByTestId('runner-test').click();
     await page.getByLabel('Profile to ask for (optional)').fill('probe');
     await page.getByTestId('runner-test-run').click();
@@ -226,10 +235,12 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
     await page.getByRole('button', { name: 'Close' }).click();
 
     // back to the working address and key: ready again
+    await openManage(office);
     await office.getByRole('button', { name: 'Change Office Hermes' }).click();
     await page.getByLabel('Address', { exact: true }).fill(gateway.url);
     await page.getByTestId('runner-edit-submit').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await openManage(office);
     await office.getByTestId('runner-test').click();
     await page.getByLabel('Profile to ask for (optional)').fill('probe');
     await page.getByTestId('runner-test-run').click();
@@ -243,13 +254,14 @@ test('an admin adds a Hermes gateway, tests it (the three fixed sentences) and t
   expect(made).toMatchObject({ name: 'office-hermes', hasKey: true, allTeams: false });
 });
 
-test('the teams control (one team, several, every team), the default star and the on/off switch', async ({ browser, playwright }) => {
+test('the teams control (one team, several, every team), the default button and the on/off switch', async ({ browser, playwright }) => {
   const { page, context } = await openOn(browser, playwright, stack, 'omar', PATH);
   try {
     const office = row(page, 'office-hermes');
     await expect(office.getByTestId('runner-teams')).toContainText('Engineering');
 
     // several: tick a second team
+    await openManage(office);
     await office.getByRole('button', { name: 'Teams for Office Hermes' }).click();
     const teams = page.getByRole('dialog', { name: 'Teams that can use Office Hermes' });
     await expect(teams.getByTestId('runner-teams-one')).toBeChecked();
@@ -264,6 +276,7 @@ test('the teams control (one team, several, every team), the default star and th
     expect(several.teams.map((t) => t.slug).sort()).toEqual(['engineering', 'marketing']);
 
     // this team only, with no team chosen: refused before it is sent
+    await openManage(office);
     await office.getByRole('button', { name: 'Teams for Office Hermes' }).click();
     const again = page.getByRole('dialog', { name: 'Teams that can use Office Hermes' });
     await again.getByTestId('runner-teams-one').check();
@@ -277,7 +290,8 @@ test('the teams control (one team, several, every team), the default star and th
     await expect(office.getByTestId('runner-teams')).toHaveText('Teams: Every team');
     expect((await runnersByApi(playwright))[0]).toMatchObject({ allTeams: true });
 
-    // the default star
+    // the default button
+    await openManage(office);
     const star = office.getByTestId('runner-default');
     await expect(star).toHaveAttribute('aria-pressed', 'false');
     await star.click();
@@ -339,6 +353,7 @@ test('an old team connection is adopted; a runner a bot still runs on cannot be 
     await expect(page.getByRole('heading', { level: 1, name: 'Runners' })).toBeFocused();
 
     // delete: the dialog warns up front, and the server's refusal names the count and the team
+    await openManage(pod);
     await pod.getByRole('button', { name: 'Delete Team Hermes pod' }).click();
     const del = page.getByRole('dialog', { name: 'Delete Team Hermes pod?' });
     await expect(del.getByTestId('runner-delete-warning')).toContainText('1 bot still runs on Team Hermes pod.');
@@ -351,6 +366,7 @@ test('an old team connection is adopted; a runner a bot still runs on cannot be 
 
     // the bot moves away; the same delete now goes through
     await stack.sql(`UPDATE app.bots SET placement = '{}'::jsonb WHERE slug = 'coder'`);
+    await openManage(pod);
     await pod.getByRole('button', { name: 'Delete Team Hermes pod' }).click();
     await page.getByTestId('runner-delete-confirm').click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -413,6 +429,7 @@ test('at 390 px nothing scrolls sideways, on the list, in the chooser and in a f
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
+    await openManage(row(page, 'office-hermes'));
     await row(page, 'office-hermes').getByRole('button', { name: 'Teams for Office Hermes' }).click();
     expect(await noSidewaysScroll(page)).toBe(true);
     await page.keyboard.press('Escape');
@@ -449,6 +466,7 @@ test('a gateway for the bridge: the form asks what runs the bot, the row says it
     expect((await runnersByApi(playwright)).length).toBeGreaterThan(0);
 
     // Test asks the bridge's health: there is no profile to type
+    await openManage(bridge);
     await bridge.getByTestId('runner-test').click();
     const testDialog = page.getByRole('dialog', { name: 'Test Claude on the host' });
     await expect(testDialog).toBeVisible();
@@ -459,6 +477,7 @@ test('a gateway for the bridge: the form asks what runs the bot, the row says it
     await expect(bridge.getByTestId('runner-state')).toHaveAttribute('data-state', 'ready');
 
     // changing it back to Hermes is something to save, and it needs a new Test
+    await openManage(bridge);
     await bridge.getByRole('button', { name: 'Change Claude on the host' }).click();
     const edit = page.getByRole('dialog', { name: 'Change Claude on the host' });
     await expect(edit.getByLabel('What runs the bot')).toHaveValue('claude-code');

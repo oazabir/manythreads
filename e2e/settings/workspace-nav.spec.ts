@@ -3,7 +3,7 @@ import { startStack, type Stack } from '../fixtures/stack.ts';
 import { PHONE, openOn } from '../support/stack-browser.ts';
 
 /*
- * The settings navigation (PLAN P21-19, POLISH 6.2): grouped (People, Bots and models, Security, Operations), an icon on every item, and it stays
+ * The settings navigation (PLAN P21-19, POLISH 6.2): grouped (Workspace, Bots and models, Security, Operations), an icon on every item, and it stays
  * in view, scrolling inside itself when it is taller than the screen. A member sees only Account and Teams.
  */
 let stack: Stack;
@@ -15,10 +15,10 @@ test.afterAll(async () => {
 });
 
 const GROUPS: Record<string, string[]> = {
-  People: ['General', 'Members', 'Roles', 'Sign-in'],
+  Workspace: ['General', 'Members', 'Roles', 'Sign-in'],
   'Bots and models': ['LLM', 'Runners', 'Brain', 'Memory sharing', 'Connected apps', 'Chat apps'],
   Security: ['Data protection', 'Domain & HTTPS', 'Audit'],
-  Operations: ['Setup', 'System health', 'Jobs', 'Maintenance', 'Agent updates', 'Backups', 'Usage', 'Import'],
+  Operations: ['Setup', 'System health', 'Job history', 'Maintenance', 'Agent updates', 'Backups', 'Usage', 'Import'],
 };
 
 test('an admin sees four workspace groups in order, with an icon on each item', async ({ browser, playwright, isMobile }) => {
@@ -28,7 +28,7 @@ test('an admin sees four workspace groups in order, with an icon on each item', 
     const nav = page.getByRole('navigation', { name: 'Settings' });
     await expect(nav.locator('.tgrp').first()).toBeVisible();
     const headings = await nav.locator('.tgrp').allTextContents();
-    expect(headings.slice(0, 6)).toEqual(['Account', 'People', 'Bots and models', 'Security', 'Operations', 'Teams']);
+    expect(headings.slice(0, 6)).toEqual(['Account', 'Workspace', 'Bots and models', 'Security', 'Operations', 'Teams']);
     for (const [heading, items] of Object.entries(GROUPS)) {
       const group = nav.getByRole('group', { name: heading, exact: true });
       await expect(group.locator('.tab-label')).toHaveText(items);
@@ -88,7 +88,7 @@ test('a member sees the same two groups in the phone select', async ({ browser, 
     await expect(page.locator('#settings-section optgroup').first()).toBeAttached();
     const groups = await page.locator('#settings-section optgroup').evaluateAll((os) => os.map((o) => (o as HTMLOptGroupElement).label));
     expect(groups.slice(0, 2)).toEqual(['Account', 'Teams']);
-    expect(groups).not.toContain('People');
+    expect(groups).not.toContain('Workspace');
     const values = await page.locator('#settings-section option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
     expect(values).not.toContain('/settings/workspace/members');
   } finally {

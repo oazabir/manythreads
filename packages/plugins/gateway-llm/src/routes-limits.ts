@@ -17,7 +17,7 @@ import {
   setLlmSettingsRoute,
 } from '@manythreads/shared';
 import { invalid, json, notFound, requireWorkspaceAdmin, route } from './http.ts';
-import { loadSettings, spendSummary, windowStart } from './limits.ts';
+import { loadSettings, scopeSpend, spendSummary, windowStart } from './limits.ts';
 import {
   LIMIT_COLUMNS,
   toLlmLimit,
@@ -50,7 +50,24 @@ export function registerLimitRoutes(ctx: PluginContext): void {
     handler: route(async (_req, tx) => {
       await requireWorkspaceAdmin(tx);
       const res = await tx.query<LlmLimitRow>(`SELECT ${LIMIT_COLUMNS} FROM app.llm_limits ORDER BY scope, created_at`);
-      return json({ limits: res.rows.map(toLlmLimit) });
+      // What each budget has used in its current window, so the page can show "$0.15 of $25.00". A session budget counts one session, so it has no number here.
+      const now = ctx.runtime.now();
+      const limits = [];
+      for (const row of res.rows) {
+        const spent =
+          row.limit_usd === null || row.scope === 'session'
+            ? null
+            : await scopeSpend(
+                tx,
+                tx.actor.workspaceId,
+                row.scope as 'workspace' | 'team' | 'bot',
+                { teamId: row.team_id, botId: row.bot_id, sessionId: null },
+                row.budget_window as 'day' | 'month',
+                now,
+              );
+        limits.push(toLlmLimit(row, spent));
+      }
+      return json({ limits });
     }),
   });
 

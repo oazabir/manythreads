@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MEMORY_DIGEST_SEND_TOOL, MEMORY_SHARE_ACCEPT_TOOL, ShareDefinition, ShareIncoming, type ShareView } from '@manythreads/shared';
 import { setTransport, type TransportRequest } from '../src/api/client';
 import { createMockTransport } from '../src/api/mock';
-import { switchWords } from '../src/screens/admin/memory/words';
+import { shareOverview, switchWords, turnOffWords } from '../src/screens/admin/memory/words';
 import { fetchApprovals } from '../src/screens/approvals/api';
 import { IncomingCard } from '../src/screens/memory/IncomingCard';
 import { approvalRowLabel, acceptView, digestView, isShareApproval, selectWords, shareKind, shareOutcomeLine } from '../src/screens/approvals/shareApproval';
@@ -659,5 +659,49 @@ describe('a request is held up front when the person cannot answer it', () => {
     const theirs = (await fetchApprovals('marketing', 'pending')).items;
     expect(theirs[0]).toMatchObject({ canDecide: true, blockReason: null });
     expect(askedByMeIds(theirs).size).toBe(0);
+  });
+});
+
+describe('the workspace list of shares (P56-01)', () => {
+  const link = (over: Partial<Omit<ShareIncoming, 'id'>> & { id?: string } = {}): ShareIncoming =>
+    ({
+      id: '00000000-0000-7000-8000-00000000a001', shareId: '00000000-0000-7000-8000-00000000a002', fromTeamId: '00000000-0000-7000-8000-00000000a003', fromSlug: 'marketing', fromName: 'Marketing',
+      shareName: 'Launch notes', mode: 'digest', state: 'accepted', endedReason: null, approvalId: null, requestedAt: '2026-11-01T00:00:00.000Z', acceptedAt: '2026-11-02T00:00:00.000Z', lastDeliveredAt: null, deliveries: 0, ...over,
+    }) as ShareIncoming;
+  const eng = { slug: 'engineering', name: 'Engineering' };
+
+  it('lists open shares and waiting requests apart, and leaves ended ones out', () => {
+    const got = shareOverview([
+      {
+        team: eng,
+        incoming: [
+          link({ id: 'a' }),
+          link({ id: 'b', state: 'requested', acceptedAt: null, requestedAt: '2026-12-01T00:00:00.000Z' }),
+          link({ id: 'c', state: 'paused' }),
+          link({ id: 'd', state: 'revoked' }),
+        ],
+      },
+    ]);
+    expect(got.current.map((r) => [r.id, r.state])).toEqual([['a', 'accepted'], ['c', 'paused']]);
+    expect(got.pending.map((r) => r.id)).toEqual(['b']);
+    expect(got.pending[0]).toMatchObject({ from: 'Marketing', to: 'Engineering', toSlug: 'engineering', share: 'Launch notes', since: '2026-12-01T00:00:00.000Z' });
+    // an open share is dated from when it was accepted
+    expect(got.current[0]?.since).toBe('2026-11-02T00:00:00.000Z');
+  });
+
+  it('puts the oldest first and merges every team', () => {
+    const got = shareOverview([
+      { team: eng, incoming: [link({ id: 'late', acceptedAt: '2026-12-02T00:00:00.000Z' })] },
+      { team: { slug: 'support', name: 'Support' }, incoming: [link({ id: 'early', acceptedAt: '2026-10-01T00:00:00.000Z' })] },
+    ]);
+    expect(got.current.map((r) => r.id)).toEqual(['early', 'late']);
+    expect(shareOverview([])).toEqual({ current: [], pending: [] });
+  });
+
+  it('tells the admin what turning sharing off touches', () => {
+    expect(turnOffWords(2, 1)).toMatch(/2 shares are open and 1 request waits/);
+    expect(turnOffWords(1, 2)).toMatch(/1 share is open and 2 requests wait/);
+    expect(turnOffWords(0, 0)).toMatch(/No team shares with another team right now/);
+    expect(turnOffWords(0, 0)).toMatch(/nothing is deleted/);
   });
 });

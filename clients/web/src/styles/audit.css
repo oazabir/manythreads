@@ -45,16 +45,6 @@
   font-weight: 500;
 }
 
-.audit-more-who {
-  padding: 4px 9px;
-  border: 1px dashed var(--rule);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--mute);
-  font: inherit;
-  font-size: var(--fs-caption);
-}
-
 .audit-filter-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -257,24 +247,6 @@
   font-size: var(--fs-caption);
 }
 
-.audit-out {
-  font-family: var(--mono);
-  font-size: var(--fs-tiny);
-}
-
-.audit-out.ok {
-  color: var(--ok-ink);
-}
-
-.audit-out.denied,
-.audit-out.failed {
-  color: var(--alert-ink);
-}
-
-.audit-out.withheld {
-  color: var(--warn-ink);
-}
-
 .audit-badge {
   display: inline-block;
   white-space: nowrap;
@@ -331,7 +303,6 @@
   }
 
   .audit-chip,
-  .audit-more-who,
   .audit-fold-btn {
     min-height: 44px;
   }

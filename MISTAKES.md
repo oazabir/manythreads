@@ -1626,3 +1626,12 @@ The shared contract's comments promised the codes `persistent_needs_people` and 
 - `tools/devbox/check-secrets.sh --staged` exits 1 and prints nothing when the staged change only deletes files (its `grep` for added files finds none under `set -e -o pipefail`) → not a finding; commit the deletion together with a change that adds a line, and fix the script when next in it.
 - Right after a deploy that restarts the server, a bot on the devbox bridge can fail once with "server is not connected" → wait until Runners shows it connected before testing bots.
 - Loading one channel page more than 8 times in a minute from a script gives 429 on `/watch` (closed pages keep their lease until it expires) → an artifact of the measurement, not of the change being measured.
+
+## 2026-12-15 · P56-01: settings screens fixed by eight parallel workers
+- A worker's own CSS file next to another's gives `no-descending-specificity` and `no-duplicate-selectors` only when the files are linted together → run `node tools/lint-css/cli.mjs` over everything after merging workers, not per file.
+- A page-wide `overflow-wrap:anywhere` or a table width without a media query beats the phone rule in another file (Audit on a phone broke one letter per line; a heading broke mid-word) → give a width only inside `@media (width > 720px)`, and look at the phone picture of every page a CSS file touches.
+- A passkey button and a "Save a passkey?" dialog were added to sign-in after many specs were written, so `getByRole('button', { name: 'Sign in' })` matched two buttons and the dialog covered the page → use `exact: true`, and put the dialog off with "Not now".
+- `playwright --update-snapshots <files>` takes a mode argument, so the first file is read as the mode and nothing runs → write `--update-snapshots=changed`.
+- Passing `identity/` to Playwright also matches `visual/identity/` → name the spec files.
+- A dialog whose title depends on state (`Add…` then `Edit…` after the first save) cannot be found by its first title in a spec → find it by test id.
+- A "read-only" spec that needs bot runs depends on what the shared server has seen → answer the request in the browser with the rows it needs, as the chart specs do.

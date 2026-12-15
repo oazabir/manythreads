@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import type { LlmAliasTest, OnboardingState } from '@manythreads/shared';
+import { fetchWorkspaceHttps } from '../../api/endpoints';
 import { fetchSetupView } from '../../api/views';
 import { whenContentDrawn } from '../../app/firstContent';
 import { useSession } from '../../app/session';
 import { useQuery } from '../../app/useQuery';
+import { forgetHttpsAttention, readHttpsAttention } from './httpsFact';
 import { readSetupFacts } from './setupFacts';
 import { onboardingSteps, type OnboardingSummary, type RunnerFact } from './steps';
 
@@ -14,6 +16,12 @@ import { onboardingSteps, type OnboardingSummary, type RunnerFact } from './step
  */
 
 const CHANGED = 'mt:onboarding-changed';
+const HTTPS_CHANGED = 'mt:onboarding-https-changed';
+/** Reads the Domain & HTTPS checks again (they run live, so this is only for the button that asks for it). */
+export const announceHttpsRecheck = (): void => {
+  forgetHttpsAttention();
+  window.dispatchEvent(new Event(HTTPS_CHANGED));
+};
 export const announceOnboardingChange = (): void => {
   window.dispatchEvent(new Event(CHANGED));
 };
@@ -22,6 +30,8 @@ export const announceOnboardingChange = (): void => {
 export interface BoundAlias {
   alias: string;
   model: string;
+  /** The name of the provider (and so the key) the alias runs on; null when the model string carries its own or the provider is gone. */
+  provider: string | null;
 }
 
 export type OnboardingView =
@@ -52,14 +62,24 @@ export function useOnboarding(mode: 'wizard' | 'card'): OnboardingView {
   // the card is not needed to show a conversation: it waits for the messages (P51)
   const view = useQuery(`ob-view:${mode}`, () => (mode === 'card' ? whenContentDrawn() : Promise.resolve()).then(() => fetchSetupView(mode)).then(readSetupFacts));
 
+  // The Domain & HTTPS checks decide whether step 4 is done. Both the page and the card read them (the count is kept for ten minutes), so they agree.
+  const https = useQuery(`ob-https:${mode}`, () => readHttpsAttention(fetchWorkspaceHttps));
+
   const reloadRef = useRef(view.reload);
+  const reloadHttpsRef = useRef(https.reload);
   useEffect(() => {
     reloadRef.current = view.reload;
+    reloadHttpsRef.current = https.reload;
   });
   useEffect(() => {
     const on = (): void => reloadRef.current();
+    const onHttps = (): void => reloadHttpsRef.current();
+    window.addEventListener(HTTPS_CHANGED, onHttps);
     window.addEventListener(CHANGED, on);
-    return () => window.removeEventListener(CHANGED, on);
+    return () => {
+      window.removeEventListener(CHANGED, on);
+      window.removeEventListener(HTTPS_CHANGED, onHttps);
+    };
   }, []);
 
   // A question put to Brain, and a first delivery, are answered later and nobody on the page announces it: while one is waiting, read again every few seconds.
@@ -85,6 +105,7 @@ export function useOnboarding(mode: 'wizard' | 'card'): OnboardingView {
     projects: f.projects,
     runners: f.runners,
     secure: window.location.protocol === 'https:',
+    httpsAttention: https.status === 'ok' ? https.data : null,
     state: f.state,
     palette: session.person.appearance.palette,
     adminRunners: f.adminRunners,

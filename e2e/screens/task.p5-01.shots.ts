@@ -34,7 +34,7 @@ async function signIn(browser: Browser): Promise<Page> {
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   // the form leaves /sign-in once the session exists; a refusal would show an alert instead
   await expect(page, 'password sign-in as the lead (is the live password current?)').not.toHaveURL(/\/sign-in/);
   return page;

@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { DiscoveryError, discoverIssuer } from './protocol.ts';
 import {
   OIDC_KINDS,
+  callbackUrl,
   PROVIDER_COLUMNS,
   issuerFor,
   readConfig,
@@ -113,7 +114,7 @@ export function registerAdmin(ctx: PluginContext): void {
         `SELECT ${PROVIDER_COLUMNS} FROM app.auth_providers WHERE workspace_id = $1 AND kind = ANY($2::text[]) ORDER BY created_at, id`,
         [tx.actor.workspaceId, [...OIDC_KINDS]],
       );
-      return { body: { providers: res.rows.map(present) } };
+      return { body: { providers: res.rows.map(present), callbackUrl: callbackUrl(publicUrl) } };
     },
   });
 

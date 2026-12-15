@@ -34,7 +34,7 @@ async function signInThroughTheForm(browser: Browser, persona: Persona): Promise
     await page.goto('/sign-in');
     await page.getByLabel('Email').fill(EMAIL[persona]);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     // the form leaves /sign-in once the session exists; a refusal would show an alert instead
     await expect(page, `password sign-in as ${persona} (was the one-off password set?)`).not.toHaveURL(/\/sign-in/);
     return await context.storageState();

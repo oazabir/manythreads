@@ -48,7 +48,7 @@ export function PlainFrame({ title, children }: { title: ReactNode; children: Re
       <header className="plain-bar" data-landmark="header">
         <Link to="/" className="plain-brand"><Brand name={session.workspace.name} mark={session.workspace.name.slice(0, 1)} /></Link>
         <nav className="plain-links" aria-label="Main">
-          <Link to="/">Back to manythreads</Link>
+          <Link to="/">Back to the app</Link>
           <Link to="/teams">Teams</Link>
           {isAdmin(session) ? <Link to="/settings/workspace/general">Settings</Link> : null}
         </nav>
@@ -67,12 +67,12 @@ const TeamsContext = createContext<TeamsContextValue>({ teams: [], loading: true
 export const useTeams = (): TeamsContextValue => useContext(TeamsContext);
 
 type NavItem = { to: string; label: string; icon?: ComponentType<{ size?: number }>; quiet?: boolean };
-type NavGroup = { heading: string; to?: string; items: NavItem[]; empty?: string };
+type NavGroup = { heading: string; to?: string; items: NavItem[]; empty?: string; /** a small caption above the group that says whose settings follow (P56-01): the admin's workspace pages or one team's pages */ eyebrow?: string };
 
 /** The workspace pages an admin sees, in four groups (P21-19); the order inside a group is the order on screen. */
 export const WORKSPACE_NAV: ReadonlyArray<{ heading: string; items: ReadonlyArray<NavItem> }> = [
   {
-    heading: 'People',
+    heading: 'Workspace',
     items: [
       { to: '/settings/workspace/general', label: 'General', icon: SettingsGeneralIcon },
       { to: '/settings/workspace/members', label: 'Members', icon: SettingsMembersIcon },
@@ -105,7 +105,7 @@ export const WORKSPACE_NAV: ReadonlyArray<{ heading: string; items: ReadonlyArra
     items: [
       { to: '/onboarding', label: 'Setup', icon: SettingsSetupIcon },
       { to: '/settings/workspace/health', label: 'System health', icon: SettingsHealthIcon },
-      { to: '/settings/workspace/jobs', label: 'Jobs', icon: SettingsJobsIcon },
+      { to: '/settings/workspace/jobs', label: 'Job history', icon: SettingsJobsIcon },
       { to: '/settings/workspace/maintenance', label: 'Maintenance', icon: SettingsMaintenanceIcon },
       { to: '/settings/workspace/agent-updates', label: 'Agent updates', icon: SettingsAgentUpdatesIcon },
       { to: '/settings/workspace/backups', label: 'Backups', icon: SettingsBackupsIcon },
@@ -140,20 +140,21 @@ export function SettingsFrame() {
         { to: '/account/profile', label: 'Profile', icon: SettingsProfileIcon },
         ...(APPEARANCE_PAGE_READY ? [{ to: '/account/appearance', label: 'Appearance', icon: AppearanceIcon }] : []),
         { to: '/account/notifications', label: 'Notifications', icon: BellIcon },
-        { to: '/account/connections', label: 'Connections', icon: HookIcon },
-        ...(ACCOUNT_CHAT_APPS_READY ? [{ to: '/account/chat-apps', label: 'Chat apps', icon: ChatAppsIcon }] : []),
+        { to: '/account/connections', label: 'My connections', icon: HookIcon },
+        ...(ACCOUNT_CHAT_APPS_READY ? [{ to: '/account/chat-apps', label: 'My chat apps', icon: ChatAppsIcon }] : []),
         { to: '/account/security', label: 'Security', icon: SettingsSecurityIcon },
-        ...(session.role === 'guest' ? [] : [{ to: '/account/bots', label: 'Bots and Personal', icon: SettingsMemoryIcon }]),
+        ...(session.role === 'guest' ? [] : [{ to: '/account/bots', label: 'Personal space access', icon: SettingsMemoryIcon }]),
         ...(session.role === 'guest' ? [] : [{ to: '/account/routines', label: 'Routines', icon: ScheduledJobsIcon }, { to: '/account/action-items', label: 'Action items', icon: ApprovalsIcon }]),
       ],
     },
   ];
-  if (admin) groups.push(...WORKSPACE_NAV.map((g) => ({ heading: g.heading, items: [...g.items] })));
+  if (admin) groups.push(...WORKSPACE_NAV.map((g, i) => ({ heading: g.heading, items: [...g.items], ...(i === 0 ? { eyebrow: 'Admin settings' } : {}) })));
   // a guest has no teams to manage: only their Account pages are drawn
   if (session.role !== 'guest') {
     groups.push({
       heading: 'Teams',
       to: '/teams',
+      eyebrow: 'Team settings',
       items: [
         ...teams.map((t) => ({ to: `/settings/team/${t.slug}/roster`, label: t.name })),
         ...(admin ? [{ to: '/teams', label: 'New team', icon: AddIcon, quiet: true }] : []),
@@ -165,10 +166,10 @@ export function SettingsFrame() {
     groups.push({
       heading: activeTeam.name,
       items: [
-        { to: `/settings/team/${activeTeam.slug}/roster`, label: 'Roster', icon: SettingsMembersIcon },
+        { to: `/settings/team/${activeTeam.slug}/roster`, label: 'People and bots', icon: SettingsMembersIcon },
         { to: `/settings/team/${activeTeam.slug}/template`, label: 'Template', icon: SettingsTemplateIcon },
         { to: `/settings/team/${activeTeam.slug}/channels`, label: 'Channels', icon: HashIcon },
-        { to: `/settings/team/${activeTeam.slug}/connections`, label: 'Connections', icon: HookIcon },
+        { to: `/settings/team/${activeTeam.slug}/connections`, label: 'Team connections', icon: HookIcon },
         { to: `/settings/team/${activeTeam.slug}/usage`, label: 'Usage', icon: SettingsUsageIcon },
       ],
     });
@@ -189,7 +190,7 @@ export function SettingsFrame() {
           <PaneResizer spec={PANES.settingsNav} edge="end" />
           <div className="tabs-sticky">
             <Link to="/" className="tabs-brand"><Brand name={session.workspace.name} mark={session.workspace.name.slice(0, 1)} /></Link>
-            <Link to="/" className="tab back"><BackIcon size={12} /> Back to manythreads</Link>
+            <Link to="/" className="tab back"><BackIcon size={12} /> Back to the app</Link>
             <nav aria-label="Settings" className="tabs-nav">
               {groups.map((g) => (
                 <NavSection key={g.heading} group={g} />
@@ -224,6 +225,7 @@ function NavSection({ group: g }: { group: NavGroup }) {
   const headingId = useId();
   return (
     <div className="tgroup" role="group" aria-labelledby={headingId}>
+      {g.eyebrow ? <div className="tgrp-eyebrow" aria-hidden="true">{g.eyebrow}</div> : null}
       {g.to ? (
         <NavLink to={g.to} end id={headingId} className="tgrp tgrp-link">{g.heading}</NavLink>
       ) : (

@@ -3,6 +3,7 @@ import type { BotRunner, BotSummary, LlmAlias } from '@manythreads/shared';
 import { fetchLlmAliases, fetchTeams } from '../../../api/endpoints';
 import { useQuery } from '../../../app/useQuery';
 import { PageHeader } from '../../../components/PageHeader';
+import { Callout, StatusBadge, type StatusTone } from '../../../components/StatusBadge';
 import { QueryView } from '../../../components/states';
 import { fetchBots } from '../../bots/api';
 import { fetchBotRunners } from '../runners/api';
@@ -19,8 +20,10 @@ import {
   findWorkspaceBrain,
   modelLines,
   modelTitle,
+  modelUse,
   reachWords,
   runsOnWords,
+  unboundModels,
 } from './brainWords';
 
 /*
@@ -29,6 +32,8 @@ import {
  * (`GET /api/teams/:slug/bots` lists it with `scope: 'workspace'`). The runner list and the model names are admin reads the page can lose (a failed read is left out, not
  * an error for the whole page). Only an owner or admin opens the page (`AdminOnly`).
  */
+
+const TONES: Record<ReturnType<typeof brainState>['tone'], StatusTone> = { ok: 'ok', warn: 'warn', alert: 'bad' };
 
 type Loaded = { state: 'no-teams' } | { state: 'no-brain' } | { state: 'ok'; brain: BotSummary; runners: BotRunner[] | null; aliases: LlmAlias[] | null };
 
@@ -49,12 +54,13 @@ export function BrainSettings() {
   return (
     <>
       <PageHeader title="Brain" description="The one Brain for this workspace: what it is, what it runs on and what it may read." />
+      <Callout tone="info" testId="brain-read-only">{NOT_EDITABLE}</Callout>
       <QueryView q={q}>
         {(data) =>
           data.state === 'ok' ? (
             <BrainFacts brain={data.brain} runners={data.runners} aliases={data.aliases} />
           ) : (
-            <section className="block" aria-labelledby="bn-missing" data-testid="brain-missing" data-reason={data.state}>
+            <section className="block bn-card" aria-labelledby="bn-missing" data-testid="brain-missing" data-reason={data.state}>
               <h2 className="bh" id="bn-missing">{data.state === 'no-teams' ? 'No team yet' : 'Not set up yet'}</h2>
               <div className="block-body">
                 <p className="d">{data.state === 'no-teams' ? NO_TEAMS : NOT_SET_UP}</p>
@@ -69,20 +75,22 @@ export function BrainSettings() {
 }
 
 function BrainFacts({ brain, runners, aliases }: { brain: BotSummary; runners: BotRunner[] | null; aliases: LlmAlias[] | null }) {
-  const state = brainState(brain);
-  const reach = reachWords(brain);
   const models = modelLines(aliases);
+  const missing = unboundModels(models);
+  const state = brainState(brain, missing);
+  const reach = reachWords(brain);
   return (
     <>
-      <section className="block" aria-labelledby="bn-state" data-testid="brain-state">
+      <section className="block bn-card" aria-labelledby="bn-state" data-testid="brain-state">
         <h2 className="bh" id="bn-state">The Brain</h2>
         <ul className="rows">
           <li className="srow bn-row">
             <div className="bn-main">
-              <div><strong data-testid="brain-name">{brain.name}</strong> <span className={`chip ${state.tone}`} data-testid="brain-status" data-status={brain.status}>{state.label}</span></div>
+              <div><strong data-testid="brain-name">{brain.name}</strong> <span data-testid="brain-status" data-status={brain.status}><StatusBadge tone={TONES[state.tone]}>{state.label}</StatusBadge></span></div>
               {brain.role ? <div className="d" data-testid="brain-role">{brain.role}</div> : null}
               <div className="d" data-testid="brain-state-sentence">{state.sentence}</div>
             </div>
+            {brain.status !== 'disabled' && brain.status !== 'invalid' && missing.length > 0 ? <Link className="btn s" to="/settings/workspace/llm" data-testid="brain-state-llm-link">Choose a model</Link> : null}
           </li>
           <li className="srow bn-row">
             <div className="bn-main">
@@ -101,8 +109,9 @@ function BrainFacts({ brain, runners, aliases }: { brain: BotSummary; runners: B
         </ul>
       </section>
 
-      <section className="block" aria-labelledby="bn-model" data-testid="brain-model">
+      <section className="block bn-card" aria-labelledby="bn-model" data-testid="brain-model">
         <h2 className="bh" id="bn-model">Which AI it uses</h2>
+        <div className="block-body bn-intro"><p className="d">The Brain uses a careful model for questions and a quick one for small jobs. You choose the model behind each name on the <Link to="/settings/workspace/llm">LLM page</Link>.</p></div>
         {models === null ? (
           <div className="block-body"><p className="d" data-testid="brain-model-unknown">The model names could not be read just now.</p></div>
         ) : (
@@ -110,16 +119,20 @@ function BrainFacts({ brain, runners, aliases }: { brain: BotSummary; runners: B
             {models.map((m) => (
               <li className="srow bn-row" key={m.name} data-testid="brain-model-row" data-name={m.name}>
                 <div className="bn-main">
-                  <div>{modelTitle(m.name)}</div>
-                  <div className="d" data-testid="brain-model-bound">{m.bound ? `Uses ${m.bound}.` : 'No model is chosen for it yet, so a question that needs it fails.'}</div>
+                  <div>
+                    {modelTitle(m.name)} <span className="faint mono">{m.name}</span>{' '}
+                    <span data-testid="brain-model-state" data-bound={m.bound !== null}>
+                      <StatusBadge tone={m.bound ? 'ok' : 'warn'}>{m.bound ? 'Bound' : 'Unbound'}</StatusBadge>
+                    </span>
+                  </div>
+                  <div className="d">{modelUse(m.name)}</div>
+                  <div className="d" data-testid="brain-model-bound">{m.bound ? `Uses ${m.bound}.` : 'No model is chosen for it yet, so a task that needs it fails.'}</div>
                 </div>
+                <Link className="btn s" to="/settings/workspace/llm" aria-label={`Edit the ${m.name} model on the LLM page`} data-testid="brain-model-edit">Edit</Link>
               </li>
             ))}
           </ul>
         )}
-        <div className="block-body">
-          <p className="d">The Brain uses a careful model for questions and a quick one for small jobs. You choose the model behind each on the <Link to="/settings/workspace/llm">LLM page</Link>.</p>
-        </div>
       </section>
     </>
   );
@@ -128,7 +141,7 @@ function BrainFacts({ brain, runners, aliases }: { brain: BotSummary; runners: B
 function Rules() {
   return (
     <>
-      <section className="block" aria-labelledby="bn-reads" data-testid="brain-reads">
+      <section className="block bn-card" aria-labelledby="bn-reads" data-testid="brain-reads">
         <h2 className="bh" id="bn-reads">What it may read</h2>
         <ul className="rows">
           {READ_RULES.map((r) => (
@@ -143,20 +156,19 @@ function Rules() {
         <div className="block-body"><p className="d">{GUEST_RULE} The server checks these rules on every tool call; no setting on this page changes them.</p></div>
       </section>
 
-      <section className="block" aria-labelledby="bn-consent" data-testid="brain-consent">
+      <section className="block bn-card" aria-labelledby="bn-consent" data-testid="brain-consent">
         <h2 className="bh" id="bn-consent">Personal space: the default</h2>
         <div className="block-body">
           <p className="d" data-testid="brain-consent-default">{CONSENT_DEFAULT}</p>
-          <p className="d">Each person decides under <Link to="/account/bots" data-testid="brain-consent-link">Account, Bots</Link>.</p>
+          <p className="d">Each person decides under <Link to="/account/bots" data-testid="brain-consent-link">Personal space access</Link> in your account menu.</p>
         </div>
       </section>
 
-      <section className="block" aria-labelledby="bn-old" data-testid="brain-old">
+      <section className="block bn-card" aria-labelledby="bn-old" data-testid="brain-old">
         <h2 className="bh" id="bn-old">The old team Brains</h2>
         <div className="block-body"><p className="d" data-testid="brain-old-text">{RETIRED_TEAM_BRAINS}</p></div>
       </section>
 
-      <p className="d bn-foot" data-testid="brain-read-only">{NOT_EDITABLE}</p>
     </>
   );
 }

@@ -12,7 +12,7 @@ really true (a model that answered a test, a runner that answered a real questio
 | 0 Your sign-in | Nothing: you are signed in as the owner. | no |
 | 1 Pick a look | Try Classic, Graphite, Linen or Harbor, in light or dark. It is yours alone; everyone picks their own. | yes |
 | 2 Your organization | Name it, choose its short name and time zone, press Save. | no |
-| 3 Address and HTTPS | Read the address people use. To move to your own domain later, run `sudo manythreads set-domain <name>` on the machine. | yes |
+| 3 Domain & HTTPS | Read the address people use. To move to your own domain later, run `sudo manythreads set-domain <name>` on the machine. | yes |
 | 4 Models | Pick where the models come from (an API key, a coding plan, or a model on your own machine), paste the key and press Connect. Then press Test on `smart`. | no |
 | 5 Sign-in methods | Add Google or Microsoft sign-in, or confirm that passwords are what you want. | yes |
 | 6 Teams | Every team template is ticked. Untick what you do not want and press Make. | no |

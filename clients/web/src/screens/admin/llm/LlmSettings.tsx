@@ -23,6 +23,24 @@ import { PageHeader } from '../../../components/PageHeader';
  * change changes the fallback chains, and a limit changes what the other rows mean.
  */
 
+/** The five parts of the page, in order; the strip under the intro jumps to each, so a person who came to check spend does not scroll past three forms. */
+const PARTS: ReadonlyArray<{ id: string; label: string }> = [
+  { id: 'llm-providers', label: 'Providers' },
+  { id: 'llm-aliases', label: 'Aliases' },
+  { id: 'llm-limits', label: 'Limits' },
+  { id: 'llm-guard', label: 'Guard' },
+  { id: 'llm-spend', label: 'Spend' },
+];
+
+function jump(id: string): void {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // the heading is not a tab stop; put keyboard focus there so the next Tab continues from the part that was chosen
+  el.setAttribute('tabindex', '-1');
+  el.focus({ preventScroll: true });
+}
+
 export function LlmSettings() {
   const q = useQuery('llm-settings-page', async () => {
     const [providers, aliases, limits, settings, teams] = await Promise.all([
@@ -43,15 +61,19 @@ export function LlmSettings() {
 
   return (
     <>
-      <PageHeader title="LLM" />
-      <p className="lede">
-        Which models this workspace may call, what a bot asks for by name, and the limits the gateway enforces before a
-        call leaves it. Every change here is pushed to the gateway for this workspace only.
-      </p>
+      <PageHeader
+        title="LLM"
+        description="Which models this workspace may call, what a bot asks for by name, and the limits the gateway enforces before a call leaves it. A change here reaches the gateway for this workspace only."
+      />
+      <nav className="llm-jump" aria-label="Parts of this page" data-testid="llm-jump">
+        {PARTS.map((part) => (
+          <button key={part.id} type="button" className="btn sm" onClick={() => jump(part.id)}>{part.label}</button>
+        ))}
+      </nav>
       <QueryView q={q}>
         {(data) => (
           <>
-            <ProvidersSection providers={data.providers} reload={q.reload} />
+            <ProvidersSection providers={data.providers} aliases={data.aliases} reload={q.reload} />
             <AliasesSection providers={data.providers} aliases={data.aliases} reload={q.reload} />
             <LimitsSection limits={data.limits} teams={data.teams} reload={q.reload} />
             <GuardSection settings={data.settings} reload={q.reload} />

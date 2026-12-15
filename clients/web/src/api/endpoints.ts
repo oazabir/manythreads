@@ -327,7 +327,9 @@ import {
   ListOidcMethodsResponse,
   ListOidcProvidersResponse,
   ListSessionsResponse,
+  ListPendingInvitationsResponse,
   ListTeamInvitationsResponse,
+  RevokeInvitationResponse,
   ListTeamTagsResponse,
   ListTeamsResponse,
   ListTemplatesResponse,
@@ -433,7 +435,10 @@ import {
   listOidcMethodsRoute,
   listOidcProvidersRoute,
   listSessionsRoute,
+  listPendingInvitationsRoute,
   listTeamInvitationsRoute,
+  resendInvitationRoute,
+  revokeInvitationRoute,
   listTeamTagsRoute,
   listTeamsRoute,
   listTemplatesRoute,
@@ -697,6 +702,10 @@ export const acceptInvitation = (token: string, body: AcceptInvitationRequest) =
 
 export const createWorkspaceInvitation = (body: CreateInvitationRequest) =>
   call(createInvitationRoute, { request: CreateInvitationRequest, response: CreateInvitationResponse }, body);
+/** Members: the invitations nobody has accepted yet, and the two things an admin does with one. */
+export const fetchPendingInvitations = () => call(listPendingInvitationsRoute, { response: ListPendingInvitationsResponse });
+export const revokeInvitation = (id: string) => call(revokeInvitationRoute, { response: RevokeInvitationResponse }, undefined, { id });
+export const resendInvitation = (id: string) => call(resendInvitationRoute, { response: CreateInvitationResponse }, undefined, { id });
 
 // ---- workspace -----------------------------------------------------------------------------------------
 export const fetchWorkspaceMembers = () => call(listWorkspaceMembersRoute, { response: ListWorkspaceMembersResponse });

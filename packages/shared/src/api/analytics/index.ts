@@ -48,6 +48,8 @@ export const TeamUsageResponse = z.object({
   bots: z.array(UsageBotRow),
   /** The team's Brain, when it has one (the bot whose slug is `brain`); its page is the "Brain quality" part. */
   brainSlug: z.string().nullable(),
+  /** The team's live bots that did nothing in the range, so the Bots table can say how many it left out. */
+  idleBots: z.array(z.object({ slug: z.string(), name: z.string() })).default([]),
 });
 export type TeamUsageResponse = z.infer<typeof TeamUsageResponse>;
 export const teamUsageRoute = { method: 'GET', path: '/api/teams/:slug/usage' } as const satisfies ApiRoute;

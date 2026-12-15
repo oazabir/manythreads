@@ -3,32 +3,14 @@ import type { FakeOidc } from '@manythreads/test-utils';
 import { createProvider, signedInContext, startStack, type Stack } from '../../fixtures/stack.ts';
 import { OIDC_CLIENT, startIssuer } from '../../fixtures/oidc.ts';
 import { SEED_EMAILS } from '../../fixtures/seed.ts';
-import { comparePlate, openPage, type PlateSpec } from '../support/vt.ts';
+import { openPage } from '../support/vt.ts';
 
 /*
- * Workspace > Sign-in methods vs [proto §01 plate 1 · Step 1 · Sign-in methods] (section onboarding, plate 1). Class P-loose:
- * the plate is a richer state than the seed (a verified Google preset with domain kahf.co, a Microsoft preset waiting for its
- * tenant, "require email verification" and "allow self-signup" toggles, an Any-OIDC box), so what is held is landmark order and
- * presence and at most 12% differing pixels of the pane (see support/vt.ts for how the pane is cut). The live state is the
- * plate's: Google configured and verified against the fake issuer, Microsoft and Any-OIDC empty, password on.
+ * Workspace > Sign-in. The page was redrawn by the Settings review (P56-01): one column of cards (the provider list with status, who can join,
+ * username and password, two-factor authentication) instead of the prototype's two columns of presets (proto §01 plate 1), so it is no longer held
+ * to that plate's pixels. What is held is the order of the cards, that a provider shows its status, and that the redirect URL is offered before a
+ * provider exists. The live state: Google configured and verified against the fake issuer, password on.
  */
-const PLATE: PlateSpec = {
-  section: 'onboarding',
-  n: 1,
-  paneSelector: '.obr',
-  padding: [32, 40, 32, 40],
-  railWidth: 260,
-  regions: {
-    title: '.obr h3',
-    lede: '.obr .lede',
-    presets: '.obr .grid2 > .box:nth-child(1)',
-    'provider-google': '.obr .grid2 > .box:nth-child(1) > .box:nth-child(2)',
-    'provider-microsoft': '.obr .grid2 > .box:nth-child(1) > .box:nth-child(3)',
-    'provider-password': '.obr .grid2 > .box:nth-child(2)',
-    'provider-oidc': '.obr .grid2 > .box:nth-child(2) > .box',
-  },
-};
-
 let stack: Stack;
 let fake: FakeOidc;
 test.beforeAll(async ({ playwright }) => {
@@ -44,21 +26,24 @@ test.afterAll(async () => {
   await stack?.stop();
 });
 
-test('sign-in methods match the Step 1 · Sign-in methods plate (P-loose)', async ({ browser }, testInfo) => {
+test('sign-in page: the cards come in order, the provider shows On, the redirect URL has a copy button', async ({ browser }) => {
   const { page, close } = await openPage(browser, stack, 'omar');
   try {
     await page.goto('/settings/workspace/sign-in');
-    await expect(page.getByText('Username and password').first()).toBeVisible();
-    await comparePlate(page, browser, testInfo, {
-      cls: 'P-loose',
-      spec: PLATE,
-      liveRegion: '[data-landmark="signin-methods"]',
-      order: [
-        ['title', 'lede', 'presets', 'provider-password'],
-        ['provider-google', 'provider-microsoft'],
-        ['provider-password', 'provider-oidc'],
-      ],
-    });
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+    const order = ['signin-methods', 'presets', 'signin-join', 'provider-password', 'provider-mfa'];
+    const tops: number[] = [];
+    for (const landmark of order.slice(1)) {
+      const box = await page.locator(`[data-landmark="${landmark}"]`).first().boundingBox();
+      expect(box, landmark).not.toBeNull();
+      tops.push(box!.y);
+    }
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+    await expect(page.getByTestId('provider-row').getByTestId('provider-status')).toHaveText('On');
+    await page.getByTestId('add-provider').click();
+    const dialog = page.getByRole('dialog', { name: 'Add a sign-in provider' });
+    await expect(dialog.getByTestId('callback-url')).toContainText('/api/auth/oidc/callback');
+    await expect(dialog.getByRole('button', { name: 'Copy' })).toBeVisible();
   } finally {
     await close();
   }

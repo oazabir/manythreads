@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PluginContext, PluginTx } from '@manythreads/sdk';
 import {
+  JOB_HISTORY_DAYS,
   MAINTENANCE_DAYS,
   MAINTENANCE_TASKS,
   IsoDateTime,
@@ -54,16 +55,21 @@ async function loadRow(tx: PluginTx, workspaceId: string): Promise<SettingsRow |
   return (await tx.query<SettingsRow>(`SELECT ${SETTINGS_COLUMNS} FROM app.maintenance_settings WHERE workspace_id = $1::uuid`, [workspaceId])).rows[0];
 }
 
-/** Jobs and the outbox belong to the whole installation: the longest time any workspace asks for is the one kept. */
+/**
+ * Jobs and the outbox belong to the whole installation: the longest time any workspace asks for is the one kept. The days for jobs are not a maintenance
+ * setting: they are the one "days to keep" of Settings → Job history (`app.job_history_settings`, P56-01), so the hourly cleanup and this weekly task never disagree.
+ */
 async function installationDays(tx: PluginTx): Promise<{ outbox: number; jobs: number }> {
   const row = (
     await tx.query<{ outbox: number | null; jobs: number | null }>(
-      `SELECT max(coalesce(s.outbox_days, $1))::int AS outbox, max(coalesce(s.jobs_days, $2))::int AS jobs
-         FROM app.workspaces w LEFT JOIN app.maintenance_settings s ON s.workspace_id = w.id`,
-      [MAINTENANCE_DAYS.outbox.default, MAINTENANCE_DAYS.jobs.default],
+      `SELECT max(coalesce(s.outbox_days, $1))::int AS outbox, max(coalesce(h.keep_days, $2))::int AS jobs
+         FROM app.workspaces w
+         LEFT JOIN app.maintenance_settings s ON s.workspace_id = w.id
+         LEFT JOIN app.job_history_settings h ON h.workspace_id = w.id`,
+      [MAINTENANCE_DAYS.outbox.default, JOB_HISTORY_DAYS.default],
     )
   ).rows[0];
-  return { outbox: row?.outbox ?? MAINTENANCE_DAYS.outbox.default, jobs: row?.jobs ?? MAINTENANCE_DAYS.jobs.default };
+  return { outbox: row?.outbox ?? MAINTENANCE_DAYS.outbox.default, jobs: row?.jobs ?? JOB_HISTORY_DAYS.default };
 }
 
 export function registerRun(ctx: PluginContext): void {

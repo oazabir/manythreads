@@ -20,7 +20,7 @@ describe('states and days', () => {
   it('a state is a word and a shape', () => {
     expect(stateLook('ok')).toMatchObject({ tone: 'ok', label: 'Working' });
     expect(stateLook('needs_reconnect')).toMatchObject({ tone: 'warn', label: 'Has to sign in again' });
-    expect(stateLook('disabled')).toMatchObject({ tone: 'idle', label: 'Switched off' });
+    expect(stateLook('disabled')).toMatchObject({ tone: 'off', label: 'Switched off' });
   });
 
   it('shows a day, never a time, and says so when nothing was used', () => {

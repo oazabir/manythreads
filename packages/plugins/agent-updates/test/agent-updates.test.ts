@@ -51,7 +51,7 @@ describe('the schedule', () => {
       ['codex', false, [0], 4, null],
       ['hermes', false, [0], 4, null],
     ]);
-    expect(s.updater).toEqual({ keySet: false, connected: false, lastSeenAt: null });
+    expect(s.updater).toEqual({ keySet: false, keyCreatedAt: null, connected: false, lastSeenAt: null });
     expect(s.runs).toEqual([]);
   });
 
@@ -136,6 +136,7 @@ describe('the updater', () => {
     key = AgentUpdaterKeyResponse.parse(res.body).key;
     expect(await num('SELECT count(*) AS n FROM app.agent_updater WHERE key_hash = $1', [key])).toBe(0);
     expect((await state()).updater.keySet).toBe(true);
+    expect((await state()).updater.keyCreatedAt).toEqual(expect.any(String));
     const second = AgentUpdaterKeyResponse.parse((await w.call(omar, 'POST', `${URL}/updater-key`)).body).key;
     expect(second).not.toBe(key);
     expect((await updater('/api/agent-updater/claim', key, { versions: VERSIONS })).status).toBe(401);

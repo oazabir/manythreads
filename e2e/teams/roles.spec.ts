@@ -39,7 +39,10 @@ test('an owner makes Priya an admin; settings appear for her, and disappear agai
 
   const page = await (await browser.newContext({ storageState: await omar.storageState() })).newPage();
   await page.goto(`${stack.origin}/settings/workspace/members`);
-  await expect(page.getByRole('row', { name: /priya@kahf.example.*admin/ })).toBeVisible();
+  const priyaRow = page.getByRole('row', { name: /priya@kahf.example/ });
+  await expect(priyaRow).toBeVisible();
+  // the role is a select in the row (P56-01); the admin role is its value
+  await expect(priyaRow.getByRole('combobox')).toHaveValue('admin');
 
   expect((await patchRole(omar, SEED_EMAILS.priya, 'member')).status()).toBe(200);
   expect((await priya.get('/api/workspace/members')).status()).toBe(404);
@@ -72,7 +75,7 @@ test('a role tag given in Engineering shows on the Roles screen with its holder;
 
   const admin = await (await browser.newContext({ storageState: await omar.storageState() })).newPage();
   await admin.goto(`${stack.origin}/settings/workspace/roles`);
-  await expect(admin.getByRole('row', { name: /role:on-call.*engineering.*Priya/ })).toBeVisible();
+  await expect(admin.getByRole('row', { name: /on-call.*engineering.*Priya/i })).toBeVisible();
   await admin.context().close();
 
   const nadia = await signedInContext(playwright, stack, SEED_EMAILS.nadia);

@@ -1,0 +1,517 @@
+/* Settings review fixes (P56-01), area: people (General, Sign-in, Members, Roles). Shared classes (.block, .table, .btn, .fld, .st-badge, .callout, .danger-zone) are used, never redefined.
+   Classes: `ppl-` (switch rows, saved notes), `si-` (Sign-in), `mem-` (Members), `role-` (Roles). New rules sit after the ones they override in screens.css. */
+
+/* ---- switch rows: the state in words, the switch, and a "Saved" note ---- */
+.ppl-switch-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ppl-switch-ctl {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.ppl-state {
+  min-width: 2.5em;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  text-align: right;
+}
+
+.ppl-state.on {
+  color: var(--ok-ink);
+}
+
+.ppl-saved {
+  min-width: 3.2em;
+  font-size: var(--fs-caption);
+  text-align: right;
+}
+
+.ppl-reason {
+  margin-top: 4px;
+  color: var(--warn-ink);
+  font-size: var(--fs-caption);
+}
+
+.ppl-note {
+  margin: 0;
+  padding: 10px 15px 0;
+  font-size: var(--fs-caption);
+}
+
+/* ---- General: the name field and its Save button line up, and the field is not wider than a name needs ---- */
+.ppl-name-form {
+  align-items: flex-end;
+}
+
+/* the input and the Save button have the same height and are centred on each other */
+.ppl-name-form .fld input,
+.ppl-name-form .btn {
+  box-sizing: border-box;
+  min-height: 42px;
+}
+
+.ppl-name-hint {
+  margin: 6px 0 0;
+  font-size: var(--fs-caption);
+}
+
+.ppl-name-form .fld {
+  flex: 0 1 420px;
+}
+
+.ppl-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-height: 42px;
+  font-size: var(--fs-caption);
+}
+
+/* ---- Sign-in: one column of cards ---- */
+.si-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--table-head);
+}
+
+.si-head .bh {
+  flex: 1 1 auto;
+  border-bottom: 0;
+  background: none;
+}
+
+.si-block .empty,
+.role-block .empty {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.si-pad {
+  padding: 0 15px 12px;
+}
+
+.si-pad:empty {
+  display: none;
+}
+
+.si-policy {
+  margin: 8px 0 0;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.si-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.si-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--fs-small);
+}
+
+.si-row:last-child {
+  border-bottom: 0;
+}
+
+.si-row-main {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.si-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.si-reason {
+  margin-top: 4px;
+  color: var(--alert-ink);
+  font-size: var(--fs-caption);
+  overflow-wrap: anywhere;
+}
+
+.si-row-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* the add and edit dialog */
+.si-form {
+  display: grid;
+  gap: 4px;
+}
+
+.si-kinds {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.si-kinds legend {
+  margin-bottom: 4px;
+  padding: 0;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.si-kind {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.si-kind.on {
+  border-color: var(--human-border);
+  background: var(--human-wash);
+}
+
+.si-kind-d {
+  display: block;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.si-callback {
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--shell);
+}
+
+.si-callback-label {
+  margin-bottom: 6px;
+  color: var(--mute);
+  font-size: var(--fs-caption);
+}
+
+.si-callback-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.si-callback-url {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: var(--fs-small);
+}
+
+.si-help {
+  margin: 0 0 10px;
+  color: var(--mute);
+  font-size: var(--fs-small);
+}
+
+.si-help summary {
+  cursor: pointer;
+}
+
+.si-help ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* ---- Members ---- */
+.mem-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.mem-tools .mem-search {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+
+.mem-filter {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-caption);
+}
+
+.mem-filter label {
+  color: var(--mute);
+}
+
+.mem-you {
+  color: var(--mute);
+  font-weight: 400;
+}
+
+.mem-role,
+.mem-role-select {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 2px 9px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.mem-role.owner,
+.mem-role-select.owner {
+  border-color: var(--agent-border);
+  background: var(--agent-wash);
+  color: var(--agent-ink);
+}
+
+.mem-role.admin,
+.mem-role-select.admin {
+  border-color: var(--human-border);
+  background: var(--human-wash);
+  color: var(--ink);
+}
+
+.mem-role.guest,
+.mem-role-select.guest {
+  border-color: var(--warn-border);
+  background: var(--warn-wash);
+  color: var(--warn-ink);
+}
+
+/* the inline role menu keeps the badge look, with room for its arrow and the same height as other settings selects */
+.settings-main .mem-role-select {
+  min-height: 30px;
+  padding: 2px 26px 2px 9px;
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-caption);
+}
+
+/* search box and the two filters are one height */
+.mem-tools .mem-input,
+.mem-filter select {
+  box-sizing: border-box;
+  min-height: 42px;
+}
+
+.tagx-team {
+  color: var(--faint);
+}
+
+.mem-tags {
+  min-width: 0;
+}
+
+.mem-invites {
+  margin-top: 22px;
+}
+
+.mem-invites-h {
+  margin: 0 0 8px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.mem-inv-act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.mem-more {
+  margin: 14px 0 0;
+  font-size: var(--fs-caption);
+}
+
+/* the row menu button: a target of at least 32 x 32 on a desktop */
+.mem-wrap .table td.mem-act .btn {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+
+/* ---- Roles ---- */
+.role-block .table-wrap {
+  overflow-x: auto;
+}
+
+.role-table td {
+  vertical-align: middle;
+}
+
+.role-table td.num a {
+  font-weight: 600;
+}
+
+/* ---- phone: a person is two lines (avatar and name with the menu, then the address), then role, tags and last seen ---- */
+@media (width <= 600px) {
+  .mem-tools .mem-search {
+    flex-basis: 100%;
+  }
+
+  .mem-filter {
+    flex: 1 1 130px;
+  }
+
+  .mem-filter select {
+    width: 100%;
+  }
+
+  .mem-wrap .table tr.mem-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who act"
+      "email email"
+      "role tags"
+      "last last";
+    align-items: center;
+    gap: 2px 10px;
+    padding: 8px 12px;
+  }
+
+  .mem-wrap .table tr.mem-row td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .mem-wrap .table tr.mem-row td::before {
+    content: none;
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-who {
+    grid-area: who;
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-act {
+    grid-area: act;
+    width: auto;
+    padding: 0;
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-email {
+    grid-area: email;
+    font-size: var(--fs-caption);
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-role-cell {
+    grid-area: role;
+    padding-top: 4px;
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-tags {
+    grid-area: tags;
+    padding-top: 4px;
+    text-align: right;
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-last {
+    grid-area: last;
+    font-size: var(--fs-caption);
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-last::before {
+    content: "Last active ";
+  }
+
+  .mem-wrap .table tr.mem-row td.mem-last.plain::before {
+    content: none;
+  }
+
+  /* a person with no tags shows nothing on a phone, not a lone dash */
+  .mem-notags {
+    display: none;
+  }
+
+  /* a role pill hugs its text instead of filling the column */
+  .table td > .mem-role {
+    justify-self: start;
+  }
+
+  .si-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 0 0 12px;
+  }
+
+  .si-head .btn {
+    margin-inline: 15px;
+  }
+
+  .mem-wrap .table tr.mem-none {
+    display: block;
+  }
+
+  .mem-wrap .table tr.mem-inv-row .mem-inv-act {
+    padding-top: 6px;
+  }
+
+  .mem-inv-act .btn,
+  .si-row-act .btn,
+  .si-head .btn {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: var(--fs-small);
+  }
+
+  .ppl-switch-row {
+    flex-wrap: wrap;
+  }
+
+  .ppl-switch-ctl {
+    margin-left: auto;
+  }
+
+  .ppl-name-form .fld {
+    flex-basis: 100%;
+  }
+
+  .ppl-save {
+    margin-top: 0;
+  }
+
+  .si-callback-row .btn {
+    min-height: 44px;
+  }
+
+  /* the row menu button is a 44 px touch target on a phone (this restates screens.css, which the 32 px desktop rule above would otherwise beat) */
+  .mem-wrap .table td.mem-act .btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

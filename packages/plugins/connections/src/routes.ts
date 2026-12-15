@@ -11,6 +11,7 @@ import {
   DeliverMailParams,
   DeliverMailRequest,
   DeliverMailResponse,
+  ListConnectionUseResponse,
   ListConnectionsResponse,
   PutConnectionCredentialRequest,
   PutConnectionCredentialResponse,
@@ -21,11 +22,13 @@ import {
   createConnectionRoute,
   deleteConnectionRoute,
   deliverMailRoute,
+  listConnectionUseRoute,
   listConnectionsRoute,
   listMyConnectionsRoute,
   putConnectionCredentialRoute,
   updateConnectionRoute,
 } from '@manythreads/shared';
+import { z } from 'zod';
 import { revocableToken, revokeAtProvider, type OAuthDeps } from './oauth/store.ts';
 import { CONNECTION_COLUMNS, toConnection, type ConnectionRow } from './rows.ts';
 import { deleteConnectionAndSecrets, putConnectionSecret } from './secrets.ts';
@@ -35,6 +38,9 @@ import { WATCH_QUEUE } from './watch.ts';
 // workspace admin adds a team's connection (switched off, nothing stored), puts a credential in, switches it on and off, and removes it; a person removes their own.
 // The answer is always the strict `Connection` shape, which has no field for a credential; no route gives one back. Every change leaves one audit line (kind of
 // change, ids, short name; never a credential or a display name) through the `connections.connection.changed` event.
+
+/** The connections a bot's definition names (`app.bots.connections`, the bots loader's projection). */
+const BotConnections = z.array(z.object({ connection: z.string(), tools: z.array(z.string()) }));
 
 const READ_LIMIT = { limit: 120, windowMs: 60_000 };
 
@@ -129,6 +135,60 @@ export function registerRoutes(ctx: PluginContext, oauth: OAuthDeps): void {
         [team.id],
       );
       return json({ connections: rows.rows.map(toConnection) });
+    }),
+  });
+
+  // What the team settings page shows beside each connection (P56-01): the bots that name it in their definition, who set it up, when its credential was stored and the last
+  // day a tool call went through it. The bots come from the caller's own view of `app.bots`; the rest is read as the system role, because the application role has no
+  // privilege on the credential rows, the usage counter or the actors table. Counts, names and days only.
+  ctx.http.route({
+    ...listConnectionUseRoute,
+    schema: { response: ListConnectionUseResponse },
+    rateLimit: READ_LIMIT,
+    readOnly: true,
+    handler: route(async (req, tx) => {
+      const { slug } = ConnectionsTeamParams.parse(req.params);
+      const team = await requireTeam(tx, slug);
+      const connections = (await tx.query<{ id: string; slug: string; owner_id: string }>(`SELECT c.id, c.slug, c.owner_id FROM app.connections c WHERE c.scope = 'team' AND c.team_id = $1`, [team.id])).rows;
+      const bots = (await tx.query<{ slug: string; name: string; connections: unknown }>(`SELECT b.slug, b.name, b.connections FROM app.bots b WHERE b.team_id = $1 ORDER BY lower(b.name), b.slug`, [team.id])).rows;
+      const named = new Map<string, Array<{ slug: string; name: string; tools: string[] }>>();
+      for (const b of bots) {
+        const asked = BotConnections.safeParse(b.connections ?? []);
+        if (!asked.success) continue;
+        for (const entry of asked.data) {
+          const list = named.get(entry.connection) ?? [];
+          list.push({ slug: b.slug, name: b.name, tools: entry.tools });
+          named.set(entry.connection, list);
+        }
+      }
+      const ids = connections.map((c) => c.id);
+      const owners = [...new Set(connections.map((c) => c.owner_id))];
+      const facts =
+        ids.length === 0
+          ? { stored: new Map<string, Date>(), used: new Map<string, string>(), names: new Map<string, string>() }
+          : await oauth.db.system(
+              async (sys) => {
+                const stored = new Map<string, Date>();
+                for (const r of (await sys.query<{ connection_id: string; at: Date }>('SELECT connection_id, max(created_at) AS at FROM app.connection_secrets WHERE connection_id = ANY ($1::uuid[]) GROUP BY connection_id', [ids])).rows) stored.set(r.connection_id, r.at);
+                const used = new Map<string, string>();
+                for (const r of (await sys.query<{ connection_id: string; day: string }>("SELECT connection_id, to_char(max(day), 'YYYY-MM-DD') AS day FROM app.connection_usage_daily WHERE connection_id = ANY ($1::uuid[]) AND calls > 0 GROUP BY connection_id", [ids])).rows) used.set(r.connection_id, r.day);
+                const names = new Map<string, string>();
+                for (const r of (await sys.query<{ id: string; display_name: string }>("SELECT a.id, p.display_name FROM app.actors a JOIN app.people p ON p.id = a.ref_id WHERE a.kind = 'person' AND a.id = ANY ($1::uuid[])", [owners])).rows) names.set(r.id, r.display_name);
+                return { stored, used, names };
+              },
+              { workspaceId: team.workspace_id },
+            );
+      return json(
+        ListConnectionUseResponse.parse({
+          uses: connections.map((c) => ({
+            connectionId: c.id,
+            ownerName: facts.names.get(c.owner_id) ?? null,
+            credentialStoredAt: facts.stored.get(c.id)?.toISOString() ?? null,
+            lastUsedOn: facts.used.get(c.id) ?? null,
+            bots: named.get(c.slug) ?? [],
+          })),
+        }),
+      );
     }),
   });
 

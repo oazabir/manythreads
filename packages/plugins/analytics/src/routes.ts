@@ -10,7 +10,7 @@ import {
   teamUsageRoute,
   workspaceUsageRoute,
 } from '@manythreads/shared';
-import { aliasesOf, botRowsOf, budgetOf, dailyOf, namesOf, qualityOf, readSeries, signInsOf, teamRowsOf, totalsOf, usageRange } from './usage.ts';
+import { aliasesOf, botRowsOf, brainsOf, budgetOf, dailyOf, idleBotsOf, namesOf, qualityOf, qualityRowsOf, readSeries, signInsOf, teamRowsOf, totalsOf, usageRange } from './usage.ts';
 
 // The usage pages' three reads. They run as the signed-in person, so the table's row level security decides what there is to add up (a member reads the
 // teams they belong to, an admin the workspace, a guest nothing); the code only decides who may SEE money, and says so in the answer (null, not zero).
@@ -71,9 +71,10 @@ export function registerRoutes(ctx: PluginContext): void {
       const range = usageRange(now, days);
       const rows = await readSeries(tx, team.workspace_id, range, now, { teamId: team.id });
       const names = await namesOf(tx, rows.map((r) => r.bot_id).filter((id): id is string => id !== null), [team.id]);
-      // "Brain quality" is the quality of the team's Brain; a team without one gets the quality of all its answers
-      const brain = (await tx.query<{ id: string; slug: string }>(`SELECT id, slug FROM app.bots WHERE team_id = $1 AND slug = 'brain'`, [team.id])).rows[0];
-      const qualityRows = brain ? rows.filter((r) => r.bot_id === brain.id) : rows;
+      // "Brain quality" is the quality of the Brain that answers for this team: the workspace Brain (it has no team of its own and answers in any team's context) and
+      // the team's own old Brain, if one is left over. A team without any Brain gets the quality of all its answers.
+      const brains = await brainsOf(tx, team.workspace_id, team.id);
+      const qualityRows = qualityRowsOf(rows, brains);
       return json(
         TeamUsageResponse.parse({
           range,
@@ -85,7 +86,8 @@ export function registerRoutes(ctx: PluginContext): void {
           generatedAt: now.toISOString(),
           team: { id: team.id, slug: teamRow.slug, name: teamRow.name },
           bots: botRowsOf(rows, names, money),
-          brainSlug: brain?.slug ?? null,
+          brainSlug: brains[0]?.slug ?? null,
+          idleBots: await idleBotsOf(tx, team.id, rows),
         }),
       );
     }),

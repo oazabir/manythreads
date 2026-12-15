@@ -31,6 +31,17 @@ describe('collectVolumes', () => {
     }
   });
 
+  it('gives two folders of one disk the same device id, so a page counts the disk once', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ops-health-'));
+    try {
+      const [a, b] = await collectVolumes([{ name: 'blobs', path: dir }, { name: 'repos', path: dir }]);
+      expect(a?.device).toBeTruthy();
+      expect(a?.device).toBe(b?.device);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('leaves out a path it cannot read and says which', async () => {
     const failed: string[] = [];
     const out = await collectVolumes([{ name: 'gone', path: '/definitely/not/here' }], (name) => failed.push(name));

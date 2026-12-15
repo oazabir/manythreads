@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { OpsHealthCheck } from '@manythreads/shared';
-import { checkStatus, formatBytes, formatCheckValue, formatLimit, formatMs, formatSeconds, recallText, replicaText } from '../src/screens/health/format';
+import type { OpsHealthCheck, OpsVolume } from '@manythreads/shared';
+import { checkStatus, diskGroups, healthLines, linesSummary, updatedText, formatBytes, formatCheckValue, formatLimit, formatMs, formatSeconds, recallText, replicaText } from '../src/screens/health/format';
 
 const check = (over: Partial<OpsHealthCheck> = {}): OpsHealthCheck => ({
   name: 'outbox_lag',
@@ -65,5 +65,82 @@ describe('the team memory row (P42-07)', () => {
   it('words a time under a second in milliseconds', () => {
     expect(formatMs(95)).toBe('95 ms');
     expect(formatMs(1500)).toBe('1.5 s');
+  });
+});
+
+const GB = 1024 ** 3;
+const vol = (name: string, over: Partial<OpsVolume> = {}): OpsVolume => ({ name, totalBytes: 95.8 * GB, freeBytes: 11.5 * GB, usedPercent: 88, ...over });
+const volCheck = (name: string, value: number): OpsHealthCheck => named(`volume_${name}`, { label: `${name} used`, unit: 'percent', value, threshold: 85, breached: value > 85 });
+const jobs = (dead: number) => ({ ready: 0, running: 0, dead, oldestReadyAgeSeconds: 0, queues: [] });
+const proc = (uptimeSeconds: number) => ({ residentBytes: 1, heapUsedBytes: 1, eventLoopLagP99Seconds: 0, uptimeSeconds });
+
+const named = (name: string, over: Partial<OpsHealthCheck> = {}): OpsHealthCheck => check({ name, label: name, ...over });
+
+describe('one disk is counted once', () => {
+  it('joins two folders that report the same disk id', () => {
+    const g = diskGroups([vol('blobs', { device: '64769' }), vol('repos', { device: '64769' })]);
+    expect(g).toHaveLength(1);
+    expect(g[0]!.title).toBe('Disk for attachments and repositories');
+    expect(g[0]!.names).toEqual(['blobs', 'repos']);
+  });
+
+  it('keeps two disks apart when their ids differ, even with the same size and free space', () => {
+    expect(diskGroups([vol('blobs', { device: '1' }), vol('repos', { device: '2' })])).toHaveLength(2);
+  });
+
+  it('without disk ids (an older server), joins volumes of the same size and nearly the same free space only', () => {
+    expect(diskGroups([vol('blobs'), vol('repos', { freeBytes: 11.5 * GB + 4096 })])).toHaveLength(1);
+    expect(diskGroups([vol('blobs'), vol('repos', { freeBytes: 40 * GB, usedPercent: 50 })])).toHaveLength(2);
+    expect(diskGroups([vol('blobs')])[0]!.title).toBe('Attachment store');
+  });
+});
+
+describe('the lines of the Checks card', () => {
+  const snap = (over: { volumes?: OpsVolume[]; dead?: number; uptime?: number } = {}) => ({
+    jobs: jobs(over.dead ?? 0),
+    process: proc(over.uptime ?? 100_000),
+    volumes: over.volumes ?? [],
+  });
+
+  it('shows one shared disk as one problem, with the free space and a way to act', () => {
+    const lines = healthLines(
+      [volCheck('blobs', 88), volCheck('repos', 88), named('outbox_lag')],
+      snap({ volumes: [vol('blobs', { device: '7' }), vol('repos', { device: '7' })] }),
+    );
+    const disk = lines.filter((l) => l.key.includes('volume_'));
+    expect(disk).toHaveLength(1);
+    expect(disk[0]).toMatchObject({ tone: 'warn', word: 'Over limit', title: 'Disk for attachments and repositories' });
+    expect(disk[0]!.detail).toContain('88 %');
+    expect(disk[0]!.detail).toContain('11.5 GB free of 95.8 GB');
+    expect(disk[0]!.todo?.link?.to).toBe('/settings/workspace/maintenance');
+    expect(linesSummary(lines)).toEqual({ problems: 1, text: '1 problem' });
+  });
+
+  it('flags jobs that were given up on as a warning with a link, and not when there are none', () => {
+    const bad = healthLines([], snap({ dead: 108 })).find((l) => l.key === 'jobs_dead')!;
+    expect(bad).toMatchObject({ tone: 'warn', title: 'Background jobs given up on' });
+    expect(bad.detail).toContain('108 jobs');
+    expect(bad.todo?.link?.to).toBe('/settings/workspace/jobs');
+    expect(healthLines([], snap({ dead: 0 })).find((l) => l.key === 'jobs_dead')!.tone).toBe('ok');
+    expect(healthLines([], { jobs: null, process: proc(5000), volumes: [] }).some((l) => l.key === 'jobs_dead')).toBe(false);
+  });
+
+  it('notes a restart in the last quarter of an hour, which is not counted as a problem', () => {
+    const lines = healthLines([], snap({ uptime: 180 }));
+    const up = lines.find((l) => l.key === 'uptime')!;
+    expect(up).toMatchObject({ tone: 'note', word: 'Restarted' });
+    expect(up.detail).toBe('Running for 3 min');
+    expect(linesSummary(lines).problems).toBe(0);
+    expect(healthLines([], snap({ uptime: 3 * 86_400 })).find((l) => l.key === 'uptime')!.tone).toBe('ok');
+  });
+
+  it('puts the worst first and keeps the server order inside a group', () => {
+    const lines = healthLines([named('a'), named('b', { value: 90, breached: true }), named('c', { value: null })], snap({ dead: 2, uptime: 60 }));
+    expect(lines.map((l) => l.key)).toEqual(['c', 'b', 'jobs_dead', 'uptime', 'a']);
+  });
+
+  it('writes the time the numbers were taken the way the Audit page writes times', () => {
+    expect(updatedText('2026-12-09T20:15:12.000Z')).toBe('Updated 20:15 UTC');
+    expect(updatedText('nonsense')).toBe('');
   });
 });

@@ -23,3 +23,24 @@ export function spendRange(since: string, until: string): { since?: string; unti
   const to = afterDay(until);
   return { ...(from ? { since: from } : {}), ...(to ? { until: to } : {}) };
 }
+
+/** A number with thousands separators: 272967 becomes "272,967". */
+export const count = (n: number): string => n.toLocaleString('en-US');
+
+const dayString = (d: Date): string => d.toISOString().slice(0, 10);
+
+/** This month so far as two calendar days (UTC): the first of the month and today. What the date boxes show before anyone changes them. */
+export function monthToDate(now: Date): { since: string; until: string } {
+  const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  return { since: dayString(first), until: dayString(now) };
+}
+
+/**
+ * How many days back from today the chosen range is, when the daily chart can draw exactly that range: it must end today (the chart's days always end today) and be 1 to 366 days
+ * long. Null for any other range, and the chart then says it shows the last 30 days instead.
+ */
+export function chartWindow(since: string, until: string, today: string): number | null {
+  if (!since || !until || until !== today || since > until) return null;
+  const days = Math.round((Date.parse(`${until}T00:00:00.000Z`) - Date.parse(`${since}T00:00:00.000Z`)) / 86_400_000) + 1;
+  return days >= 1 && days <= 366 ? days : null;
+}

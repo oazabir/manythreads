@@ -39,7 +39,7 @@ async function newCtx(browser: Browser, w: number, h: number, mobile: boolean): 
 async function signIn(page: Page, who: string, next?: string): Promise<void> {
   await page.getByLabel('Email').fill(process.env[`${who}_EMAIL`] ?? '');
   await page.getByLabel('Password', { exact: true }).fill(process.env[`${who}_PASSWORD`] ?? '');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).not.toHaveURL(/\/sign-in/, { timeout: 20_000 });
   void next;
 }
@@ -168,7 +168,7 @@ test('2 router smoke', async ({ browser }) => {
   await shoot(anon.page, '02-signedout-deeplink-1440');
   await anon.page.getByLabel('Email').fill(process.env['OMAR_EMAIL'] ?? '');
   await anon.page.getByLabel('Password', { exact: true }).fill(process.env['OMAR_PASSWORD'] ?? '');
-  await anon.page.getByRole('button', { name: 'Sign in' }).click();
+  await anon.page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await anon.page.waitForTimeout(3500);
   log(`after sign-in -> ${anon.page.url().replace(BASE, '')} (expected ${botUrl}) bot-page=${await anon.page.getByTestId('bot-page').count()}`);
   await anon.ctx.close();

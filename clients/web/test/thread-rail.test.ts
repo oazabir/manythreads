@@ -9,7 +9,7 @@ import { attachmentKey, earlierLabel, forgetRailOpen, listStage, planOutputs, re
 // thread", the Outputs with two picture previews and a compact list, and what is remembered per person.
 
 const files = vi.fn();
-vi.mock('../src/taskview/api', () => ({ fetchThreadFiles: (...a: unknown[]) => files(...a) }));
+vi.mock('../src/taskview/api', () => ({ fetchThreadFiles: (...a: unknown[]) => files(...a), fetchChannelTodos: async () => ({ todos: [] }), fetchChannelApprovals: async () => ({ approvals: [] }), unwatchChannel: async () => undefined, watchChannel: async () => undefined }));
 const { ThreadRail } = await import('../src/taskview/ThreadRail');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

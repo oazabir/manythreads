@@ -121,8 +121,8 @@ describe('newBotKey', () => {
 });
 
 describe('the gateway queues', () => {
-  it('registers the config, sync-key, reconcile and boot-heal queues under the plugin namespace', () => {
-    expect([...jobs.keys()].sort()).toEqual(['gateway-llm.apply-config', 'gateway-llm.boot-heal', 'gateway-llm.reconcile', 'gateway-llm.sync-key']);
+  it('registers the config, sync-key, reconcile, boot-heal and key-check queues under the plugin namespace', () => {
+    expect([...jobs.keys()].sort()).toEqual(['gateway-llm.apply-config', 'gateway-llm.boot-heal', 'gateway-llm.key-check', 'gateway-llm.key-check-one', 'gateway-llm.reconcile', 'gateway-llm.sync-key']);
   });
 });
 

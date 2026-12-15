@@ -24,6 +24,11 @@ test('the admin adds a pattern, tries a text, and removes the pattern', async ({
     await expect(page.getByTestId('gr-dlp')).toBeVisible();
     await expect(page.getByTestId('gr-egress')).toBeVisible();
     await expect(page.getByTestId('gr-no-rules')).toBeVisible();
+    // "Workspace default" is explained once, and each row that follows it says what it comes to today
+    await expect(page.getByTestId('gr-default-explainer')).toContainText('Workspace default');
+    await expect(page.getByTestId('gr-effective').first()).toContainText('from');
+    // the page says what a team's limit holds, and does not promise more
+    await expect(page.getByTestId('gr-egress-scope')).toContainText('does not limit');
 
     await page.getByLabel('Name', { exact: true }).fill('ticket-code');
     await page.getByLabel('Pattern', { exact: true }).fill('TKT-[0-9]{4}');
@@ -44,6 +49,7 @@ test('the admin adds a pattern, tries a text, and removes the pattern', async ({
     expect(await noSidewaysScroll(page)).toBe(true);
 
     await page.locator('li', { hasText: 'ticket-code' }).getByRole('button', { name: 'Remove' }).click();
+    await page.getByTestId('confirm-yes').click();
     await expect(page.getByText('Removed ticket-code.')).toBeVisible();
     await expect(page.getByTestId('gr-no-rules')).toBeVisible();
   } finally {

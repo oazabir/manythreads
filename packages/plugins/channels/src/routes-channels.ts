@@ -14,6 +14,7 @@ import {
   ListChannelMembersResponse,
   NavChannelDirectory,
   RemoveChannelMemberResponse,
+  TeamChannelOverview,
   TeamSlugParams,
   UpdateChannelRequest,
   UpdateChannelResponse,
@@ -27,6 +28,7 @@ import {
   listChannelMembersRoute,
   navChannelDirectoryRoute,
   removeChannelMemberRoute,
+  teamChannelOverviewRoute,
   unarchiveChannelRoute,
   updateChannelRoute,
 } from '@manythreads/shared';
@@ -117,6 +119,43 @@ export function registerChannelRoutes(deps: Deps): void {
         g.channels.push({ id: r.id, name: r.name, isPrivate: r.private, unread: unread.get(r.id) ?? 0, lastActivityAt: r.last_activity.toISOString() });
       }
       return json(NavChannelDirectory.parse({ groups: [...groups.values()] }));
+    }),
+  });
+
+  // The team's channels for the team settings page (P56-01): the real channels of the team the caller can see, archived ones too, with how many people are in each.
+  ctx.http.route({
+    ...teamChannelOverviewRoute,
+    schema: { response: TeamChannelOverview },
+    readOnly: true,
+    handler: route(async (req, tx) => {
+      const { slug } = TeamSlugParams.parse(req.params);
+      const team = await requireTeam(tx, slug);
+      const canManage = (await tx.query<{ ok: boolean }>("SELECT app.can_in_team($1, 'manage') AS ok", [team.id])).rows[0]?.ok === true;
+      const rows = (
+        await tx.query<OverviewRow>(
+          `SELECT c.id, c.name, c.purpose, c.private, c.archived_at, c.created_at, ${LAST_ACTIVITY} AS last_activity,
+                  (SELECT count(*) FROM app.channel_members m WHERE m.channel_id = c.id) AS member_count
+             FROM app.channels c
+            WHERE c.team_id = $1 AND c.kind = 'channel'
+            ORDER BY (c.archived_at IS NOT NULL), lower(c.name), c.id`,
+          [team.id],
+        )
+      ).rows;
+      return json(
+        TeamChannelOverview.parse({
+          canManage: canManage && !team.archived_at,
+          channels: rows.map((r) => ({
+            id: r.id,
+            name: r.name,
+            purpose: r.purpose,
+            private: r.private,
+            archivedAt: r.archived_at ? r.archived_at.toISOString() : null,
+            createdAt: r.created_at.toISOString(),
+            lastActivityAt: r.last_activity.toISOString(),
+            memberCount: Number(r.member_count),
+          })),
+        }),
+      );
     }),
   });
 
@@ -346,6 +385,17 @@ export function registerChannelRoutes(deps: Deps): void {
     }),
   });
 }
+
+type OverviewRow = {
+  id: string;
+  name: string;
+  purpose: string;
+  private: boolean;
+  archived_at: Date | null;
+  created_at: Date;
+  last_activity: Date;
+  member_count: string | number;
+};
 
 type DirectoryRow = {
   id: string;

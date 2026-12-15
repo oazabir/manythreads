@@ -98,6 +98,9 @@ test('the workspace Memory sharing switch is on; an admin turns it off and on; a
     await expect(page.getByTestId('memory-sharing-state')).toHaveText('on');
     const toggle = page.getByRole('switch', { name: 'Let teams share memory' });
     await toggle.click();
+    // turning sharing off asks first and says what it touches (P56-01)
+    await expect(page.getByTestId('memory-sharing-confirm-text')).toContainText('nothing is deleted');
+    await page.getByTestId('confirm-yes').click();
     await expect(page.getByTestId('memory-sharing-state')).toHaveText('off');
     await page.goto(PATH);
     await expect(page.getByTestId('sharing-off')).toBeVisible();

@@ -5,6 +5,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
+import { openManage } from '../pages/runner-manage.ts';
 
 /*
  * The helpers of the fresh-install journey (task P38-05b). `fresh-install.journey.ts` runs them against a freshly installed site and
@@ -447,7 +448,7 @@ async function tryPassword(page: Page, email: string, password: string): Promise
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   const outcome = await Promise.race([
     page.waitForURL((u) => !/\/sign-in/.test(u.pathname), { timeout: 30_000 }).then(() => 'in' as const),
     page.getByRole('alert').first().waitFor({ timeout: 30_000 }).then(() => 'refused' as const),
@@ -872,6 +873,7 @@ export async function uploadSignin(j: Journey, kind: 'claude_cli' | 'codex_cli',
     return 'a sign-in file is already uploaded';
   }
   // a pod runner with no file offers the page's own sign-in first; the file is one button inside it
+  await openManage(row);
   const direct = row.getByTestId('runner-signin-open');
   if ((await direct.count()) > 0) await direct.click();
   else {

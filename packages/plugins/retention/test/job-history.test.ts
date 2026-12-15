@@ -55,7 +55,7 @@ const OTHER = 'runtime-hermes.run';
 
 describe('job history', () => {
   it('answers 7 days to a workspace admin, and refuses a member', async () => {
-    expect(await settings()).toEqual({ keepDays: 7, cleanupOn: true, lastCleanup: null, updatedAt: null });
+    expect(await settings()).toEqual({ keepDays: 7, cleanupOn: true, lastCleanup: null, updatedAt: null, jobsTable: { bytes: expect.any(Number), rows: expect.any(Number) } });
     expect((await w.call(nadia, 'GET', URL)).status).toBe(403);
     expect((await w.call(nadia, 'PUT', URL, { keepDays: 1 })).status).toBe(403);
   });

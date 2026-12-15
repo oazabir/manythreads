@@ -66,6 +66,7 @@ until the limit and `429` after). "Before" is the limit before task P10-14; "non
 | `POST /api/auth/passkeys/register/verify` | none | 10 per 60 s | 60 s | person | none |
 | `POST /api/teams/:slug/invitations` | none | 30 per 60 s | 60 s | person | none |
 | `POST /api/invitations` | none | 30 per 60 s | 60 s | person | none |
+| `POST /api/workspace/invitations/:id/resend` | none | 30 per 60 s | 60 s | person | none |
 | `POST /api/teams/:slug/bots/:botSlug/pairing-tokens` | 10 per 60 s | 10 per 60 s | 60 s | person | none |
 | `POST /api/teams/:slug/bots/:botSlug/pairing-tokens/rotate` | 10 per 60 s | 10 per 60 s | 60 s | person | none |
 | `DELETE /api/teams/:slug/bots/:botSlug/pairing-tokens` | 30 per 60 s | 30 per 60 s | 60 s | person | none |

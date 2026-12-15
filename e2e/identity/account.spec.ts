@@ -25,7 +25,7 @@ async function signIn(browser: Browser, email: string, password: string): Promis
   await page.goto('/sign-in');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expectInApp(page);
   return page;
 }
@@ -97,27 +97,36 @@ test('changing the password needs the current one, ends the other sessions and k
   // the old password no longer signs in, the new one does
   await elsewhere.getByLabel('Email').fill(SEED_EMAILS.nadia);
   await elsewhere.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-  await elsewhere.getByRole('button', { name: 'Sign in' }).click();
+  await elsewhere.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(elsewhere.getByRole('alert')).toHaveText(/Incorrect email or password\./);
   await elsewhere.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
-  await elsewhere.getByRole('button', { name: 'Sign in' }).click();
+  await elsewhere.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expectInApp(elsewhere);
 
   await here.context().close();
   await elsewhere.context().close();
 });
 
-test('workspace admins edit the General settings; the name follows into the brand', async ({ browser }) => {
+test('workspace admins edit the General settings; the name follows into the brand; sign-up lives on Sign-in', async ({ browser }) => {
   const page = await signIn(browser, SEED_EMAILS.omar, PERSONA_PASSWORD);
   await page.goto('/settings/workspace/general');
+  const save = page.getByRole('button', { name: 'Save name' });
+  await expect(save).toBeDisabled();
+  await expect(page.getByText('No changes')).toBeVisible();
   await page.getByLabel('Workspace name').fill('Kahf Group');
-  await page.getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Workspace name saved.')).toBeVisible();
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
   await expect(page.locator('.tabs-brand')).toContainText('Kahf Group');
-  await page.getByRole('switch', { name: 'Let people create their own account' }).click();
-  await expect(page.getByText('Self sign-up is on.')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Workspace name')).toHaveValue('Kahf Group');
-  await expect(page.getByRole('switch', { name: 'Let people create their own account' })).toBeChecked();
+  // the sign-up and password switches are not on General any more: one fact, one place
+  await expect(page.getByRole('switch', { name: 'Let people create their own account' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Members can sign in with a password' })).toHaveCount(0);
+
+  // on Sign-in the sign-up switch is off and cannot be turned on until a single sign-on provider is on, and says why
+  await page.goto('/settings/workspace/sign-in');
+  const signUp = page.getByRole('switch', { name: 'Let people create their own account' });
+  await expect(signUp).toBeDisabled();
+  await expect(page.getByText('Needs a single sign-on provider that is on.')).toBeVisible();
   await page.context().close();
 });

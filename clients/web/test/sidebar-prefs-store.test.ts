@@ -6,7 +6,7 @@ import { REFRESH_EVERY_MS, SidebarPrefsStore } from '../src/shell/sidebarPrefsSt
 // undoes one the server refuses, and never lets an old answer overwrite a newer state.
 
 const uuid = (n: number): string => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const SAVED = { starred: [uuid(1)], sort: 'name', hideIdle: true, groupOrder: [] };
+const SAVED = { starred: [uuid(1)], sort: 'name', hideIdle: true, groupOrder: [], pinnedNav: [] };
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
 };

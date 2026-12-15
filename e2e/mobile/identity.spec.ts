@@ -17,11 +17,11 @@ test('sign-in fits the phone: a wrong password is an alert, the right one lands 
   await noSideScroll(page);
   await page.getByLabel('Email').fill(personaEmail('nadia'));
   await page.getByLabel('Password', { exact: true }).fill('not-the-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
 
   await page.getByLabel('Password', { exact: true }).fill(PERSONA_PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.locator('[data-landmark="header"]')).toContainText('Kahf Software');
   await noSideScroll(page);
 });
@@ -63,7 +63,7 @@ test.describe('Omar on settings', () => {
     await expect(page.getByText('lena@kahf.example')).toBeVisible();
     await noSideScroll(page);
     await select.selectOption('/settings/workspace/sign-in');
-    await expect(page.getByRole('heading', { name: 'How will people sign in?' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
   });
 });
 
