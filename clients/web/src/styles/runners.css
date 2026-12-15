@@ -541,3 +541,44 @@ p.rn-place {
   display: flex;
   gap: 8px;
 }
+
+/* One rhythm for the whole dialog: 12px between blocks, 8px inside a block. The shared .fld brings its own 12px bottom margin; here the grid gap does the spacing. */
+.rn-signin {
+  gap: 12px;
+}
+
+.rn-signin > .fld-hint {
+  margin: -6px 0 0;
+}
+
+.rn-signin .fld {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.rn-signin .fld label {
+  margin: 0;
+}
+
+.rn-signin .rn-sub {
+  margin: 4px 0 0;
+}
+
+.rn-signin .rn-auth-attempt {
+  gap: 12px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.rn-signin .rn-auth-attempt .rn-actions {
+  margin: 0;
+}
+
+.rn-signin .rn-auth-methods {
+  gap: 10px;
+}
+
+.rn-signin .rn-auth-methods .fld-hint {
+  margin: 0;
+}

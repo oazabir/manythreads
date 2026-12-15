@@ -200,7 +200,7 @@ export function AgentSignInView({ runner, team, auth, attempt, error, busy, text
   const home = auth ? homeWords(auth, runner, team) : '';
 
   return (
-    <div className="rn-form">
+    <div className="rn-form rn-signin">
       {auth ? (
         <p className="dlg-text" role="status" data-testid="agent-auth-status" data-state={auth.state}>{statusWords(auth)}</p>
       ) : error ? null : (
@@ -242,10 +242,11 @@ export function AgentSignInView({ runner, team, auth, attempt, error, busy, text
               />
               <div className="rn-actions">
                 <button type="submit" className="btn primary sm" disabled={busy || problem !== null} data-testid="agent-auth-send">Send</button>
+                <button type="button" className="btn sm" onClick={onCancel} disabled={busy} data-testid="agent-auth-cancel">Cancel the sign-in</button>
               </div>
             </form>
           ) : null}
-          {live || asking ? (
+          {live && !asking ? (
             <div className="rn-actions">
               <button type="button" className="btn sm" onClick={onCancel} disabled={busy} data-testid="agent-auth-cancel">Cancel the sign-in</button>
             </div>
