@@ -61,6 +61,8 @@ export interface OnboardingInput {
    * (the sidebar card, or the read failed): the step then goes by `secure` alone.
    */
   httpsAttention?: number | null;
+  /** The plain titles of those checks, in page order, so the step can name them. */
+  httpsProblems?: readonly string[];
   state: OnboardingState;
   /** The palette the signed-in admin uses (`classic` until they pick another). */
   palette?: string;
@@ -277,7 +279,7 @@ export function onboardingSteps(input: OnboardingInput): OnboardingSummary {
       httpsDone
         ? 'This site is served over HTTPS and the checks on Domain & HTTPS pass.'
         : httpsAttention > 0
-          ? `This site is served over HTTPS, but ${plural(httpsAttention, 'check')} on Domain & HTTPS ${httpsAttention === 1 ? 'needs' : 'need'} attention. Open that page to see which.`
+          ? `This site is served over HTTPS, but ${plural(httpsAttention, 'check')} on Domain & HTTPS ${httpsAttention === 1 ? 'needs' : 'need'} attention. ${(input.httpsProblems ?? []).length > 0 ? `Needs a look: ${(input.httpsProblems ?? []).join('; ')}.` : 'Open that page to see which.'} The site works; these compare how it is set up with how visitors reach it.`
           : 'Optional. See how people reach this site and move it to your own domain when you have one. A private trial runs fine without it.',
       httpsAttention > 0 ? `${plural(httpsAttention, 'check')} on Domain & HTTPS ${httpsAttention === 1 ? 'needs' : 'need'} attention` : null,
     ),

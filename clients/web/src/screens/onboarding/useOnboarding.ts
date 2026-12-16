@@ -5,7 +5,7 @@ import { fetchSetupView } from '../../api/views';
 import { whenContentDrawn } from '../../app/firstContent';
 import { useSession } from '../../app/session';
 import { useQuery } from '../../app/useQuery';
-import { forgetHttpsAttention, readHttpsAttention } from './httpsFact';
+import { forgetHttpsAttention, readHttpsProblems } from './httpsFact';
 import { readSetupFacts } from './setupFacts';
 import { onboardingSteps, type OnboardingSummary, type RunnerFact } from './steps';
 
@@ -63,7 +63,7 @@ export function useOnboarding(mode: 'wizard' | 'card'): OnboardingView {
   const view = useQuery(`ob-view:${mode}`, () => (mode === 'card' ? whenContentDrawn() : Promise.resolve()).then(() => fetchSetupView(mode)).then(readSetupFacts));
 
   // The Domain & HTTPS checks decide whether step 4 is done. Both the page and the card read them (the count is kept for ten minutes), so they agree.
-  const https = useQuery(`ob-https:${mode}`, () => readHttpsAttention(fetchWorkspaceHttps));
+  const https = useQuery(`ob-https:${mode}`, () => readHttpsProblems(fetchWorkspaceHttps));
 
   const reloadRef = useRef(view.reload);
   const reloadHttpsRef = useRef(https.reload);
@@ -105,7 +105,8 @@ export function useOnboarding(mode: 'wizard' | 'card'): OnboardingView {
     projects: f.projects,
     runners: f.runners,
     secure: window.location.protocol === 'https:',
-    httpsAttention: https.status === 'ok' ? https.data : null,
+    httpsAttention: https.status === 'ok' ? (https.data?.n ?? null) : null,
+    httpsProblems: https.status === 'ok' ? (https.data?.titles ?? []) : [],
     state: f.state,
     palette: session.person.appearance.palette,
     adminRunners: f.adminRunners,

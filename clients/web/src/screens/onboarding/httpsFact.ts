@@ -12,6 +12,9 @@ export function httpsAttention(res: Pick<GetWorkspaceHttpsResponse, 'checks'>): 
 const TTL_MS = 10 * 60_000;
 const KEY = 'mt.setup.https';
 
+/** What the Setup step shows: how many checks need attention and their plain titles ("Visitor address is read correctly"). */
+export type HttpsProblems = { n: number; titles: string[] };
+
 /** Drops the kept count, so the next read runs the checks. */
 export function forgetHttpsAttention(): void {
   try {
@@ -22,26 +25,32 @@ export function forgetHttpsAttention(): void {
 }
 
 /**
- * The checks run live against the site's own address and may take several seconds, and the checklist card is in the sidebar of every page. The count is kept for
+ * The checks run live against the site's own address and may take several seconds, and the checklist card is in the sidebar of every page. The answer is kept for
  * ten minutes in this tab, so the card and the setup page say the same thing without a new round of checks on every page.
  */
-export async function readHttpsAttention(fetchHttps: () => Promise<Pick<GetWorkspaceHttpsResponse, 'checks'>>, now: number = Date.now()): Promise<number | null> {
+export async function readHttpsProblems(fetchHttps: () => Promise<Pick<GetWorkspaceHttpsResponse, 'checks'>>, now: number = Date.now()): Promise<HttpsProblems | null> {
   try {
-    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { at: number; n: number } | null;
-    if (kept && now - kept.at < TTL_MS && Number.isInteger(kept.n)) return kept.n;
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { at: number; n: number; titles?: string[] } | null;
+    if (kept && now - kept.at < TTL_MS && Number.isInteger(kept.n) && Array.isArray(kept.titles)) return { n: kept.n, titles: kept.titles };
   } catch {
     /* no kept answer: read it */
   }
   try {
-    const n = httpsAttention(await fetchHttps());
+    const verdict = httpsVerdict((await fetchHttps()).checks);
+    const answer: HttpsProblems = { n: verdict.ids.length, titles: verdict.failing };
     try {
-      sessionStorage.setItem(KEY, JSON.stringify({ at: now, n }));
+      sessionStorage.setItem(KEY, JSON.stringify({ at: now, ...answer }));
     } catch {
       /* the answer lasts until the next read */
     }
-    return n;
+    return answer;
   } catch {
     // the checks could not be read (a member's 404, a network error): the step goes by the address alone
     return null;
   }
+}
+
+/** The count alone. */
+export async function readHttpsAttention(fetchHttps: () => Promise<Pick<GetWorkspaceHttpsResponse, 'checks'>>, now: number = Date.now()): Promise<number | null> {
+  return (await readHttpsProblems(fetchHttps, now))?.n ?? null;
 }

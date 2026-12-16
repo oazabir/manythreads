@@ -182,7 +182,7 @@ export function HttpsStep({ step, secure, setAside }: { step: OnboardingStep; se
           {step.attention}. The step is done when the checks on Domain & HTTPS pass.
         </Callout>
       ) : null}
-      {step.done ? null : (
+      {step.done || step.attention ? null : (
         <p className="ob-hint">
           To use your own domain (for example <span className="mono">manythreads.example.com</span>), point its DNS record at this machine, then run{' '}
           <span className="mono">sudo manythreads set-domain manythreads.example.com</span> on it. It gets a Let's Encrypt certificate by itself and this page

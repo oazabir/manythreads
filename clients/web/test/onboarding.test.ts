@@ -116,6 +116,9 @@ describe('the setup wizard', () => {
     expect(bad.status).toBe('todo');
     expect(bad.attention).toBe('2 checks on Domain & HTTPS need attention');
     expect(bad.hint).toContain('need attention');
+    expect(step({ ...secure, httpsAttention: 2, httpsProblems: ['Visitor address is read correctly', 'Request path matches the chosen mode'] }, 'infrastructure').hint).toContain(
+      'Needs a look: Visitor address is read correctly; Request path matches the chosen mode.',
+    );
     expect(step({ ...secure, httpsAttention: 1 }, 'infrastructure').attention).toBe('1 check on Domain & HTTPS needs attention');
     // an optional step: it never holds the checklist open, and not reading the checks goes by the address alone
     expect(step({ ...secure, httpsAttention: 2 }, 'infrastructure').optional).toBe(true);
