@@ -52,7 +52,13 @@ describe('times and lengths', () => {
   it('says how long a meeting ran', () => {
     expect(lengthWords(null)).toBe('Still going');
     expect(lengthWords(20)).toBe('Under a minute');
+    expect(lengthWords(59.5)).toBe('Under a minute');
+    expect(lengthWords(60)).toBe('1 min');
+    expect(lengthWords(65)).toBe('1 min');
+    expect(lengthWords(90)).toBe('2 min');
     expect(lengthWords(25 * 60)).toBe('25 min');
+    expect(lengthWords(3569)).toBe('59 min');
+    expect(lengthWords(3570)).toBe('1 h');
     expect(lengthWords(60 * 60)).toBe('1 h');
     expect(lengthWords(95 * 60)).toBe('1 h 35 min');
   });

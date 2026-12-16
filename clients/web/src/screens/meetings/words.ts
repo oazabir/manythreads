@@ -1,5 +1,6 @@
 import type { GetMeetingTranscriptResponse, MeetingNoteItem, MeetingNotes, MeetingOverview } from '@manythreads/shared';
 import { isApiError } from '../../api/client';
+import { durationWords } from '../../lib/duration-words';
 
 /*
  * The plain rules and words of the meeting page (PLAN P15-20), kept apart from React so a test can read them. Nothing here touches the network.
@@ -22,10 +23,7 @@ export function lengthWords(seconds: number | null): string {
   if (seconds === null) return 'Still going';
   if (seconds < 60) return 'Under a minute';
   const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  return durationWords(minutes * 60_000);
 }
 
 export const peopleWords = (n: number): string => (n === 1 ? '1 person' : `${n} people`);
